@@ -200,6 +200,10 @@ async function runBuild() {
 
   // Also support compiled games on main if any are added later
   buildPackagedGames(siteDir, "main");
+  const mainGenScript = path.join(siteDir, "scripts", "generate-games.mjs");
+  if (fs.existsSync(mainGenScript)) {
+    execFileSync("node", ["scripts/generate-games.mjs"], { cwd: siteDir, stdio: "inherit" });
+  }
 
   console.log(`Fetching open PRs for ${REPO}...`);
   const pulls = await ghApi(`/repos/${REPO}/pulls?state=open&per_page=50`);

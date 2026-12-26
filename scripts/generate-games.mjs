@@ -21,6 +21,7 @@ const IGNORED_DIRS = new Set([
   ".github",
   "assets",
   "node_modules",
+  "preview",
   "scripts",
 ]);
 

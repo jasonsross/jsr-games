@@ -44,9 +44,8 @@ jobs:
           rm -rf _site previews-manifest.json
           # Always clone main into _site/ so production at / always reflects main
           git "${GIT_AUTH[@]}" clone --depth=1 --branch main "https://github.com/${REPO}.git" _site
-          (cd _site && node scripts/generate-games.mjs)
 
-          # Build isolated /preview/pr-<N>/ subfolders for every open same-repo PR
+          # Build main packaged games, regenerate games.json, and build /preview/pr-<N>/ for open PRs
           node _site/scripts/build-pages-previews.mjs build _site previews-manifest.json
 
           # Keep build-pages-previews.mjs aside for the post-deploy comment step,
