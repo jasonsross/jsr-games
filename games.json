@@ -1,0 +1,17 @@
+{
+  "games": [
+    {
+      "slug": "zoo-break",
+      "title": "Zoo Break",
+      "tagline": "Run past the enclosures. Escape the gates.",
+      "description": "Pick your animal, slip past patrolling keepers, grab the keys, and break free from cages before lockdown in this fast-paced top-down escape game.",
+      "genre": "Arcade Escape",
+      "controls": "Keyboard & Touch",
+      "href": "zoo-break/index.html",
+      "cover": "zoo-break/cover.jpg",
+      "accent": "#182b1e",
+      "featured": true,
+      "order": 1
+    }
+  ]
+}
