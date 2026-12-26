@@ -7,6 +7,7 @@ let game!: SavannaDiorama;
 const ui = new GameUI({
   onRetry: () => game?.resetSlice(),
   onQualityChange: (mode) => game?.setQuality(mode),
+  onBreakFreeTap: () => game?.handleBreakFreeTap(),
 });
 
 const root = document.getElementById('game-root')!;
