@@ -1,6 +1,6 @@
 import { WORLD, Vec2, isWalkable } from './layout';
 
-const CELL = 0.42;
+const CELL = 0.65;
 const COLS = Math.ceil(WORLD.width / CELL);
 const ROWS = Math.ceil(WORLD.depth / CELL);
 

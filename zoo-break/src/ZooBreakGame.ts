@@ -134,6 +134,7 @@ export class ZooBreakGame {
   private rafId = 0;
   private lastTs = 0;
   private elapsed = 0;
+  private started = false;
   private finished = false;
 
   private currentLevel: LevelDef = LEVELS[0];
@@ -218,7 +219,7 @@ export class ZooBreakGame {
 
     this.scene = new THREE.Scene();
     this.scene.add(this.worldGroup);
-    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 95);
+    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 130);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
@@ -232,14 +233,15 @@ export class ZooBreakGame {
     this.sun = new THREE.DirectionalLight(0xffe8ae, 1.65);
     this.sun.position.set(11, 15, 7);
     this.sun.castShadow = true;
-    this.sun.shadow.camera.left = -12;
-    this.sun.shadow.camera.right = 12;
-    this.sun.shadow.camera.top = 10;
-    this.sun.shadow.camera.bottom = -10;
+    this.sun.shadow.camera.left = -14;
+    this.sun.shadow.camera.right = 14;
+    this.sun.shadow.camera.top = 12;
+    this.sun.shadow.camera.bottom = -12;
     this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 38;
+    this.sun.shadow.camera.far = 42;
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     const rim = new THREE.DirectionalLight(0xb2e0ff, 0.35);
     rim.position.set(-10, 7, -8);
@@ -449,9 +451,9 @@ export class ZooBreakGame {
 
   private buildLevelGround(): void {
     const pal = this.activeBiome.palette;
-    const meadowTex = makeSeamlessMeadowTexture(28, 28, pal);
+    const meadowTex = makeSeamlessMeadowTexture(36, 36, pal);
     const meadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(160, 160),
+      new THREE.PlaneGeometry(220, 220),
       new THREE.MeshStandardMaterial({ map: meadowTex, roughness: 0.94 })
     );
     meadowPlane.rotation.x = -Math.PI / 2;
@@ -484,19 +486,19 @@ export class ZooBreakGame {
     pathOverlay.receiveShadow = true;
     this.worldGroup.add(pathOverlay);
 
-    // Outer background park scenery blending smoothly into the horizon fog
+    // Outer background park scenery ring well beyond the 36x24m park (zero awkward edge!)
     const outerTrees: [number, number, number][] = [
-      [-11.5, -6.5, 1.3],
-      [-7.2, -8.5, 1.25],
-      [-1.2, -9.2, 1.35],
-      [4.8, -8.4, 1.25],
-      [10.8, -6.2, 1.3],
-      [12.2, -0.5, 1.2],
-      [11.4, 5.8, 1.15],
-      [-11.8, 0.8, 1.22],
-      [-10.6, 6.2, 1.1],
-      [-3.5, 7.6, 1.05],
-      [3.8, 7.8, 1.08],
+      [-22, -14, 1.5],
+      [-12, -15.5, 1.45],
+      [0, -16, 1.55],
+      [12, -15.2, 1.45],
+      [22, -13.5, 1.5],
+      [23.5, -2, 1.4],
+      [22.5, 12.5, 1.4],
+      [-23, 0, 1.45],
+      [-21.5, 13.5, 1.35],
+      [-9, 15.2, 1.35],
+      [8, 15.4, 1.38],
     ];
     outerTrees.forEach(([tx, tz, sc], idx) => {
       const tree = buildSmoothPropCard('./assets/tree.png', 3.55 * sc, 3.35 * sc, -0.08);
@@ -509,14 +511,14 @@ export class ZooBreakGame {
     const rockMat = toonMat(0x9a8f7b);
     const bushMat = toonMat(pal.grassBladeColor);
     const outerProps: [number, number, number, boolean][] = [
-      [-9.4, -3.5, 0.55, false],
-      [-9.8, 3.2, 0.62, true],
-      [9.6, -3.8, 0.58, false],
-      [9.4, 4.1, 0.52, true],
-      [-5.2, -6.4, 0.65, true],
-      [2.6, -6.8, 0.54, false],
-      [-1.8, 5.8, 0.48, true],
-      [6.4, 5.6, 0.55, false],
+      [-19.5, -6, 0.7, false],
+      [-20.0, 6.5, 0.78, true],
+      [19.8, -6.5, 0.72, false],
+      [19.5, 7.2, 0.68, true],
+      [-6.5, -13.5, 0.8, true],
+      [6.5, -13.8, 0.72, false],
+      [-4.2, 13.4, 0.68, true],
+      [9.4, 13.2, 0.72, false],
     ];
     outerProps.forEach(([px, pz, r, isBush]) => {
       const m = new THREE.Mesh(
@@ -800,7 +802,23 @@ export class ZooBreakGame {
     this.targetZoomMult = ZOOM_MULTS[preset];
   }
 
+  startCampaign(): void {
+    this.started = true;
+    this.loadLevel('savanna');
+  }
+
+  startLevel(id: BiomeId): void {
+    this.started = true;
+    this.loadLevel(id);
+  }
+
+  pauseForMenu(): void {
+    this.started = false;
+    this.pointerTarget = null;
+  }
+
   nextLevel(): void {
+    this.started = true;
     const nextIdx = (this.currentLevel.index + 1) % LEVELS.length;
     this.loadLevel(LEVELS[nextIdx].id);
   }
@@ -1091,7 +1109,7 @@ export class ZooBreakGame {
     this.elapsed += dt;
     this.updateCamera(dt);
 
-    if (!this.finished) {
+    if (this.started && !this.finished) {
       this.updatePlayer(dt);
       this.updateTraps(dt);
       this.keepers.forEach((k) => this.updateKeeper(k, dt));
@@ -1845,6 +1863,13 @@ export class ZooBreakGame {
       ctx.fill();
     });
 
+    ctx.fillStyle = 'rgba(196, 176, 106, 0.52)';
+    this.currentLevel.enclosures.forEach((enc) => {
+      ctx.beginPath();
+      ctx.ellipse(mx(enc.x), mz(enc.z), 7, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
     ctx.fillStyle = this.gateOpen ? '#7ef08c' : '#e07a5f';
     ctx.fillRect(mx(this.currentLevel.gatePos.x) - 2, mz(this.currentLevel.gatePos.z) - 6, 4, 12);
 
@@ -1879,11 +1904,19 @@ export class ZooBreakGame {
   }
 
   private updateCamera(dt: number): void {
-    const desiredX = Math.max(-3.8, Math.min(4.6, this.playerX + Math.sin(this.playerYaw) * 0.55));
-    const desiredZ = Math.max(-2.2, Math.min(2.2, this.playerZ + Math.cos(this.playerYaw) * 0.3));
+    const desiredX = this.started
+      ? Math.max(-WORLD.halfW + 4.5, Math.min(WORLD.halfW - 3.5, this.playerX + Math.sin(this.playerYaw) * 0.65))
+      : Math.sin(this.elapsed * 0.18) * 6.5;
+    const desiredZ = this.started
+      ? Math.max(-WORLD.halfD + 3.0, Math.min(WORLD.halfD - 2.5, this.playerZ + Math.cos(this.playerYaw) * 0.35))
+      : Math.cos(this.elapsed * 0.14) * 3.5;
     this.camTarget.x += (desiredX - this.camTarget.x) * Math.min(1, dt * 6);
     this.camTarget.z += (desiredZ - this.camTarget.z) * Math.min(1, dt * 6);
     this.zoomMult += (this.targetZoomMult - this.zoomMult) * Math.min(1, dt * 7);
+
+    // Keep directional sun shadow frustum centered on the active view across the full 36x24m park!
+    this.sun.target.position.set(this.camTarget.x, 0, this.camTarget.z);
+    this.sun.position.set(this.camTarget.x + 11, 15, this.camTarget.z + 7);
 
     const dist = this.camDistScale * this.zoomMult;
     this.camera.position.set(

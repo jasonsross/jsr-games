@@ -27,14 +27,15 @@
       </div>
       <div class="hud-right-col">
         <div class="hud-group hud-right">
-          <button class="pill pill-btn pill-level" id="level-btn" type="button" title="Select any of the 6 zoo levels">☀️ 1/6 Savanna</button>
+          <button class="pill pill-btn pill-menu" id="menu-btn" type="button" title="Return to Title Screen">🏠 Menu</button>
+          <button class="pill pill-btn pill-level" id="level-btn" type="button" title="Select any of the 6 zoo parks">☀️ 1/6 Savanna</button>
           <button class="pill pill-btn pill-animal" id="animal-btn" type="button" title="Switch playable animal">🐒 Monkey</button>
           <button class="pill pill-btn pill-zoom" id="zoom-btn" type="button" title="Cycle camera zoom (Close / Med / Wide)">🔍 Med</button>
           <button class="pill pill-btn" id="mute-btn" type="button" title="Toggle sound">🔊</button>
           <button class="pill pill-btn" id="quality-btn" type="button" title="Toggle graphics quality">Quality: Auto</button>
           <div class="pill pill-fps" id="fps-pill">-- fps</div>
         </div>
-        <canvas class="minimap" id="minimap" width="124" height="84" aria-label="Park minimap"></canvas>
+        <canvas class="minimap" id="minimap" width="156" height="104" aria-label="Park minimap"></canvas>
       </div>
     </div>
 
@@ -69,9 +70,32 @@
     </div>
   </div>
 
+  <div class="splash-overlay" id="splash-screen">
+    <div class="splash-card">
+      <div class="splash-hero">
+        <img src="./assets/cover.jpg" alt="Zoo Break cover art" class="splash-cover" />
+        <div class="splash-hero-scrim"></div>
+        <div class="splash-hero-text">
+          <div class="overlay-badge">6 Biomes · 5 Playable Animals · 3D Stealth Escape</div>
+          <h1 class="splash-title">ZOO BREAK</h1>
+          <p class="splash-sub">Outsmart patrolling zookeepers, collect every gate key, and break out across six sprawling zoo parks.</p>
+        </div>
+      </div>
+      <div class="splash-body">
+        <div class="splash-section-label">Choose Your Animal</div>
+        <div class="splash-animals" id="splash-animals"></div>
+        <div class="splash-selected-desc" id="splash-animal-desc"></div>
+        <div class="splash-actions">
+          <button class="primary-btn splash-start-btn" id="splash-start-btn" type="button">Start Escape — Park 1: Savanna</button>
+          <button class="pill pill-btn splash-levels-btn" id="splash-levels-btn" type="button">🗺️ Select Park</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="level-modal">
     <div class="overlay-card animal-modal-card">
-      <div class="overlay-badge">Zoo Break · 6 Biomes</div>
+      <div class="overlay-badge">Zoo Break · 6 Escalating Parks</div>
       <h2 class="animal-modal-title">Select Park Level</h2>
       <div class="animal-grid" id="level-grid"></div>
       <button class="pill pill-btn animal-close-btn" id="level-close-btn" type="button">Close</button>

@@ -44,10 +44,10 @@ export interface EnclosureDef {
 }
 
 export const WORLD = {
-  width: 16,
-  depth: 10.5,
-  halfW: 8,
-  halfD: 5.25,
+  width: 36,
+  depth: 24,
+  halfW: 18,
+  halfD: 12,
 };
 
 export const SPAWN: Vec2 = { x: -5.8, z: 1.55 };

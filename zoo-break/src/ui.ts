@@ -15,6 +15,8 @@ export interface InputState {
 }
 
 export interface HudCallbacks {
+  onStartCampaign: () => void;
+  onShowMenu: () => void;
   onRetry: () => void;
   onNextLevel: () => void;
   onQualityChange: (mode: QualityMode) => void;
@@ -44,11 +46,17 @@ export class GameUI {
   private keyPill = document.getElementById('key-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
+  private menuBtn = document.getElementById('menu-btn') as HTMLButtonElement;
   private levelBtn = document.getElementById('level-btn') as HTMLButtonElement;
   private animalBtn = document.getElementById('animal-btn') as HTMLButtonElement;
   private zoomBtn = document.getElementById('zoom-btn') as HTMLButtonElement;
   private muteBtn = document.getElementById('mute-btn') as HTMLButtonElement;
   private qualityBtn = document.getElementById('quality-btn') as HTMLButtonElement;
+  private splashScreen = document.getElementById('splash-screen')!;
+  private splashAnimals = document.getElementById('splash-animals')!;
+  private splashAnimalDesc = document.getElementById('splash-animal-desc')!;
+  private splashStartBtn = document.getElementById('splash-start-btn') as HTMLButtonElement;
+  private splashLevelsBtn = document.getElementById('splash-levels-btn') as HTMLButtonElement;
   private levelModal = document.getElementById('level-modal')!;
   private levelGrid = document.getElementById('level-grid')!;
   private levelCloseBtn = document.getElementById('level-close-btn') as HTMLButtonElement;
@@ -111,6 +119,13 @@ export class GameUI {
         e.preventDefault();
       }
       if (!e.repeat) {
+        if (!this.splashScreen.classList.contains('hidden')) {
+          if (k === 'enter' || k === ' ') {
+            this.hideSplash();
+            this.callbacks.onStartCampaign();
+          }
+          return;
+        }
         if (k === 'escape') {
           this.animalModal.classList.add('hidden');
           this.levelModal.classList.add('hidden');
@@ -134,6 +149,20 @@ export class GameUI {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
+
+    this.splashStartBtn.addEventListener('click', () => {
+      this.hideSplash();
+      this.callbacks.onStartCampaign();
+    });
+    this.splashLevelsBtn.addEventListener('click', () => {
+      this.renderLevelGrid();
+      this.levelModal.classList.remove('hidden');
+    });
+    this.menuBtn.addEventListener('click', () => {
+      this.hideOverlay();
+      this.showSplash();
+      this.callbacks.onShowMenu();
+    });
 
     this.retryBtn.addEventListener('click', () => {
       this.hideOverlay();
@@ -196,8 +225,34 @@ export class GameUI {
     });
 
     this.bindJoystick();
+    this.renderSplashAnimals();
     this.renderAnimalGrid();
     this.renderLevelGrid();
+  }
+
+  showSplash(): void {
+    this.renderSplashAnimals();
+    this.splashScreen.classList.remove('hidden');
+  }
+
+  hideSplash(): void {
+    this.splashScreen.classList.add('hidden');
+  }
+
+  private renderSplashAnimals(): void {
+    this.splashAnimals.innerHTML = '';
+    for (const animal of PLAYABLE_ANIMALS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `splash-animal-pill${animal.id === this.currentAnimalId ? ' selected' : ''}`;
+      btn.innerHTML = `<span class="splash-animal-emoji">${animal.emoji}</span><span>${animal.name}</span>`;
+      btn.addEventListener('click', () => {
+        this.callbacks.onAnimalSelect(animal.id);
+      });
+      this.splashAnimals.appendChild(btn);
+    }
+    const cur = PLAYABLE_ANIMALS.find((a) => a.id === this.currentAnimalId) ?? PLAYABLE_ANIMALS[0];
+    this.splashAnimalDesc.innerHTML = `<strong>${cur.emoji} ${cur.name}</strong> — <em>${cur.abilityIcon} ${cur.abilityName}</em>: ${cur.desc} <span style="opacity:0.78">(${cur.meta})</span>`;
   }
 
   getZoomPreset(): ZoomPreset {
@@ -248,6 +303,7 @@ export class GameUI {
       `;
       btn.addEventListener('click', () => {
         this.levelModal.classList.add('hidden');
+        this.hideSplash();
         this.hideOverlay();
         this.callbacks.onLevelSelect(lvl.id);
       });
@@ -291,6 +347,7 @@ export class GameUI {
     this.dashIcon.textContent = def.abilityIcon;
     this.dashLabel.textContent = def.abilityName;
     this.dashBtn.title = `${def.name} ${def.abilityName} (Shift / Space)`;
+    this.renderSplashAnimals();
     this.renderAnimalGrid();
   }
 

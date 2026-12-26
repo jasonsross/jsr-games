@@ -5,12 +5,14 @@ import { GameUI } from './ui';
 let game!: ZooBreakGame;
 
 const ui = new GameUI({
+  onStartCampaign: () => game?.startCampaign(),
+  onShowMenu: () => game?.pauseForMenu(),
   onRetry: () => game?.resetLevel(),
   onNextLevel: () => game?.nextLevel(),
   onQualityChange: (mode) => game?.setQuality(mode),
   onZoomChange: (preset) => game?.setZoomPreset(preset),
   onAnimalSelect: (id) => game?.selectAnimal(id),
-  onLevelSelect: (id) => game?.loadLevel(id),
+  onLevelSelect: (id) => game?.startLevel(id),
   onMuteToggle: () => game?.toggleMute() ?? false,
   onBreakFreeTap: () => game?.handleBreakFreeTap(),
   onDashTrigger: () => game?.triggerDash(),
