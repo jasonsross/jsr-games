@@ -1,0 +1,75 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "preview/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Pages site (main at /, active feature branch at /preview/)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)"
+          GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}")
+
+          rm -rf _site _preview
+          # Always clone main into _site/ so production stays untouched
+          git "${GIT_AUTH[@]}" clone --depth=1 --branch main "https://github.com/${REPO}.git" _site
+          (cd _site && node scripts/generate-games.mjs)
+
+          # If triggered from a feature/preview branch, publish it under _site/preview/
+          if [ "$REF_NAME" != "main" ]; then
+            echo "Publishing branch '${REF_NAME}' to /preview/"
+            git "${GIT_AUTH[@]}" clone --depth=1 --branch "$REF_NAME" "https://github.com/${REPO}.git" _preview
+            (cd _preview && node scripts/generate-games.mjs)
+            rm -rf _preview/.git _preview/.github _preview/scripts
+            mv _preview _site/preview
+            # Drop a tiny banner file so preview metadata is easy to inspect
+            printf '{"branch":"%s"}\n' "$REF_NAME" > _site/preview/preview.json
+          fi
+
+          # Strip non-site files from the deployed artifact
+          rm -rf _site/.git _site/.github _site/scripts
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
