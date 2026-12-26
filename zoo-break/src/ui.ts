@@ -11,13 +11,18 @@ export interface InputState {
 export interface HudCallbacks {
   onRetry: () => void;
   onQualityChange: (mode: QualityMode) => void;
+  onBreakFreeTap: () => void;
 }
 
 export class GameUI {
+  private cagesPill = document.getElementById('cages-pill')!;
   private keyPill = document.getElementById('key-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
   private qualityBtn = document.getElementById('quality-btn') as HTMLButtonElement;
+  private breakfreeBanner = document.getElementById('breakfree-banner')!;
+  private breakfreeBtn = document.getElementById('breakfree-btn') as HTMLButtonElement;
+  private breakfreeFill = document.getElementById('breakfree-fill')!;
   private overlay = document.getElementById('overlay')!;
   private overlayBadge = document.getElementById('overlay-badge')!;
   private overlayTitle = document.getElementById('overlay-title')!;
@@ -35,8 +40,11 @@ export class GameUI {
   private qualityMode: QualityMode = 'auto';
   private fpsAccum = 0;
   private fpsFrames = 0;
+  private onBreakFreeTap: () => void;
 
   constructor(callbacks: HudCallbacks) {
+    this.onBreakFreeTap = callbacks.onBreakFreeTap;
+
     if (detectMobileTouch()) {
       document.body.classList.add('is-touch');
     }
@@ -45,6 +53,9 @@ export class GameUI {
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
         e.preventDefault();
+      }
+      if (!e.repeat && [' ', 'shift', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        this.onBreakFreeTap();
       }
       this.keys.add(k);
     });
@@ -59,6 +70,8 @@ export class GameUI {
       this.hideOverlay();
       callbacks.onRetry();
     });
+
+    this.breakfreeBtn.addEventListener('click', () => this.onBreakFreeTap());
 
     this.qualityBtn.addEventListener('click', () => {
       const order: QualityMode[] = ['auto', 'high', 'eco'];
@@ -117,6 +130,7 @@ export class GameUI {
       e.preventDefault();
       this.touchSprint = true;
       this.sprintBtn.classList.add('active');
+      this.onBreakFreeTap();
     });
     const endSprint = () => {
       this.touchSprint = false;
@@ -146,16 +160,30 @@ export class GameUI {
     return { dx, dz, sprint };
   }
 
+  setCages(used: number, max = 3): void {
+    const slots = this.cagesPill.querySelectorAll('.cage-slot');
+    slots.forEach((slot, i) => {
+      slot.classList.toggle('used', i < used);
+    });
+    this.cagesPill.title = `${Math.max(0, max - used)} of ${max} cage escapes left`;
+  }
+
+  setBreakFree(active: boolean, progress = 0): void {
+    this.breakfreeBanner.classList.toggle('hidden', !active);
+    this.breakfreeFill.style.width = `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`;
+  }
+
   setKeys(collected: number, total: number): void {
     this.keyPill.innerHTML = `🔑 <span>${collected} / ${total}</span>`;
   }
 
-  setStatus(text: string, variant: 'default' | 'hidden' | 'alert' | 'open'): void {
+  setStatus(text: string, variant: 'default' | 'hidden' | 'alert' | 'open' | 'invuln'): void {
     this.statusPill.textContent = text;
     this.statusPill.className = 'pill pill-status';
     if (variant === 'hidden') this.statusPill.classList.add('hidden-state');
     if (variant === 'alert') this.statusPill.classList.add('alert-state');
     if (variant === 'open') this.statusPill.classList.add('open-state');
+    if (variant === 'invuln') this.statusPill.classList.add('invuln-state');
   }
 
   tickFps(dt: number): void {
@@ -169,15 +197,17 @@ export class GameUI {
     }
   }
 
-  showResult(won: boolean, elapsedSec: number, engineLabel: string, hiddenSec: number): void {
+  showResult(won: boolean, elapsedSec: number, engineLabel: string, hiddenSec: number, cagesUsed: number): void {
+    this.setBreakFree(false, 0);
     this.overlayBadge.textContent = engineLabel;
-    this.overlayTitle.textContent = won ? 'Escaped!' : 'Spotted!';
+    this.overlayTitle.textContent = won ? 'Escaped!' : 'Caged!';
     this.overlayDesc.textContent = won
-      ? 'You slipped through the tall grass, unlocked the brick archway, and broke out of the Savanna courtyard.'
-      : 'The zookeeper caught sight of you on the open path. Duck into the tall-grass alcove along the fence bend!';
+      ? 'You slipped through the tall grass, shook off the keeper, and broke out of the Savanna courtyard.'
+      : 'Caught three times! Duck into the tall grass along the fence bend to break the keeper’s line of sight.';
     this.overlayStats.innerHTML = `
       <span class="stat-chip">Time: ${elapsedSec.toFixed(1)}s</span>
       <span class="stat-chip">Stealth cover: ${hiddenSec.toFixed(1)}s</span>
+      <span class="stat-chip">Cages: ${cagesUsed} / 3</span>
     `;
     this.overlay.classList.remove('hidden');
   }

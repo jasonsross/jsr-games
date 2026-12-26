@@ -8,6 +8,7 @@ let scene!: SavannaScene;
 const ui = new GameUI({
   onRetry: () => scene?.resetSlice(),
   onQualityChange: (mode) => scene?.setQuality(mode),
+  onBreakFreeTap: () => scene?.handleBreakFreeTap(),
 });
 
 scene = new SavannaScene(ui);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Zoo Break — Phaser 3 Savanna Slice</title>
-  <meta name="description" content="Playable Savanna courtyard mini-slice built with Phaser 3 WebGL." />
+  <meta name="description" content="Playable Savanna courtyard mini-slice built with Phaser 3 WebGL and illustrated sprites." />
   <meta name="theme-color" content="#2d5a31" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232d5a31'/%3E%3Ccircle cx='32' cy='34' r='17' fill='%23f4b63f'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,18 +17,30 @@
   <div class="hud" aria-live="polite">
     <div class="hud-top">
       <div class="hud-group">
+        <div class="pill pill-cages" id="cages-pill" title="Cage strikes remaining (3rd catch loses)">
+          <span class="cage-slot" data-idx="0"></span>
+          <span class="cage-slot" data-idx="1"></span>
+          <span class="cage-slot" data-idx="2"></span>
+        </div>
         <div class="pill pill-key" id="key-pill">🔑 <span>0 / 1</span></div>
         <div class="pill pill-status" id="status-pill">Exposed</div>
       </div>
       <div class="hud-group hud-right">
-        <div class="pill pill-engine">Phaser 3 · 2D WebGL</div>
+        <div class="pill pill-engine">Phaser 3 · Illustrated 2D</div>
         <button class="pill pill-btn" id="quality-btn" type="button" title="Toggle graphics quality">Quality: Auto</button>
         <div class="pill pill-fps" id="fps-pill">-- fps</div>
       </div>
     </div>
 
+    <div class="breakfree-banner hidden" id="breakfree-banner">
+      <button class="breakfree-btn" id="breakfree-btn" type="button">
+        <strong>CAGED!</strong> Tap <span>Space / Sprint</span> to Break Free
+        <span class="breakfree-bar"><span class="breakfree-fill" id="breakfree-fill"></span></span>
+      </button>
+    </div>
+
     <div class="hint-bar" id="hint-bar">
-      Grab the golden key, hide in the tall grass, escape through the brick gate · <strong>WASD / Arrows</strong> &amp; <strong>Shift</strong>
+      Grab the golden key, hide in tall grass to shake the keeper, escape through the brick gate · <strong>WASD / Arrows</strong> &amp; <strong>Shift</strong>
     </div>
 
     <div class="touch-controls" id="touch-controls">
