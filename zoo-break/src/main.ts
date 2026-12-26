@@ -7,6 +7,8 @@ let game!: SavannaDiorama;
 const ui = new GameUI({
   onRetry: () => game?.resetSlice(),
   onQualityChange: (mode) => game?.setQuality(mode),
+  onZoomChange: (preset) => game?.setZoomPreset(preset),
+  onAnimalSelect: (id) => game?.selectAnimal(id),
   onBiomeToggle: () => game?.toggleBiome(),
   onMuteToggle: () => game?.toggleMute() ?? false,
   onBreakFreeTap: () => game?.handleBreakFreeTap(),

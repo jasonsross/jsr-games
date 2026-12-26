@@ -11,7 +11,12 @@ import {
 } from './materials';
 import { AnimalAnimState, BaseAnimalRig } from './rigs/BaseAnimalRig';
 
-export { makeBrickTexture, makeGroundAndPathTexture, toonMat } from './materials';
+export {
+  makeBrickTexture,
+  makePathOverlayTexture,
+  makeSeamlessMeadowTexture,
+  toonMat,
+} from './materials';
 
 const texLoader = new THREE.TextureLoader();
 
@@ -566,10 +571,40 @@ export function buildKeeper3D(): ArticulatedKeeper {
 
 export interface LiveEnclosure {
   group: THREE.Group;
-  giraffes: THREE.Group[];
+  animals: BaseAnimalRig[];
 }
 
-export function buildGiraffeEnclosure3D(x: number, z: number, rx: number, rz: number): LiveEnclosure {
+export function buildMonkeyRig(): BaseAnimalRig {
+  return new MonkeyRig();
+}
+
+export function buildBananaPeel3D(): THREE.Group {
+  const g = new THREE.Group();
+  const yellow = toonMat(0xf5cf38);
+  const tipMat = toonMat(0x5a3b1a);
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.16, 6, 8), yellow);
+    petal.rotation.z = 1.25;
+    petal.rotation.y = ang;
+    petal.position.set(Math.cos(ang) * 0.09, 0.05, Math.sin(ang) * 0.09);
+    petal.castShadow = true;
+    addInkOutline(petal, 1.12, true);
+    g.add(petal);
+  }
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.09, 6), tipMat);
+  stem.position.y = 0.1;
+  g.add(stem);
+  return g;
+}
+
+export function buildGiraffeEnclosure3D(
+  x: number,
+  z: number,
+  rx: number,
+  rz: number,
+  animals: BaseAnimalRig[] = []
+): LiveEnclosure {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
 
@@ -635,76 +670,19 @@ export function buildGiraffeEnclosure3D(x: number, z: number, rx: number, rz: nu
   sign.position.set(0, 0.42, rz + 0.06);
   group.add(sign);
 
-  // Two cute toon-shaded 3D giraffes!
-  const buildGiraffe = (gx: number, gz: number, rotY: number, scale: number): THREE.Group => {
-    const g = new THREE.Group();
-    g.position.set(gx, 0.05, gz);
-    g.rotation.y = rotY;
-    g.scale.setScalar(scale);
+  // Place high-detail BaseAnimalRig spectators inside enclosure
+  const placements: [number, number, number][] = [
+    [-0.48, -0.08, 0.72],
+    [0.44, 0.1, -0.85],
+  ];
+  animals.forEach((rig, idx) => {
+    const [gx, gz, rotY] = placements[idx % placements.length];
+    rig.root.position.set(gx, 0.05, gz);
+    rig.root.rotation.y = rotY;
+    group.add(rig.root);
+  });
 
-    const coat = toonMat(0xf0be54);
-    const spot = toonMat(0x9a5624);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.3, 6, 10), coat);
-    body.rotation.z = Math.PI / 2;
-    body.position.y = 0.54;
-    body.castShadow = true;
-    addInkOutline(body, 1.07, false);
-    g.add(body);
-
-    // 4 slender legs
-    [
-      [-0.14, -0.09],
-      [0.14, -0.09],
-      [-0.14, 0.09],
-      [0.14, 0.09],
-    ].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.48, 7), coat);
-      leg.position.set(lx, 0.24, lz);
-      leg.castShadow = true;
-      g.add(leg);
-    });
-
-    // Long neck + spots + head + ossicones
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.72, 9), coat);
-    neck.position.set(0.22, 0.92, 0);
-    neck.rotation.z = -0.18;
-    neck.castShadow = true;
-    addInkOutline(neck, 1.08, false);
-    g.add(neck);
-
-    const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.12, 6, 10), coat);
-    head.rotation.z = Math.PI / 2;
-    head.position.set(0.32, 1.28, 0);
-    head.castShadow = true;
-    addInkOutline(head, 1.08, false);
-    g.add(head);
-
-    [-0.04, 0.04].forEach((oz) => {
-      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.1, 6), spot);
-      horn.position.set(0.27, 1.38, oz);
-      g.add(horn);
-    });
-
-    // Cute brown spots on torso & neck
-    [
-      [0, 0.62, 0.16],
-      [-0.12, 0.56, 0.16],
-      [0.2, 0.88, 0.08],
-      [0.24, 1.06, 0.07],
-    ].forEach(([sx, sy, sz]) => {
-      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), spot);
-      sp.position.set(sx, sy, sz);
-      g.add(sp);
-    });
-
-    return g;
-  };
-
-  const g1 = buildGiraffe(-0.48, -0.1, 0.65, 0.96);
-  const g2 = buildGiraffe(0.45, 0.08, -2.2, 0.82);
-  group.add(g1, g2);
-
-  return { group, giraffes: [g1, g2] };
+  return { group, animals };
 }
 
 export interface ParkLamp {

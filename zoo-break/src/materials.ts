@@ -305,7 +305,103 @@ function buildCobbleTile(): HTMLCanvasElement {
   return tile;
 }
 
-export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.CanvasTexture {
+/**
+ * Seamlessly tileable painted meadow texture (toroidal wrap) so the vast ground plane
+ * has lush grass tufts, warm sunlit mottling, clover, and wildflowers with zero edges.
+ */
+export function makeSeamlessMeadowTexture(repeatX = 24, repeatY = 24): THREE.CanvasTexture {
+  const S = 512;
+  const tex = makeCanvasTex(
+    S,
+    S,
+    (ctx, w, h) => {
+      const rand = seeded(9042);
+      ctx.fillStyle = '#7ca242';
+      ctx.fillRect(0, 0, w, h);
+
+      const drawWrapped = (x: number, y: number, fn: (ox: number, oy: number) => void) => {
+        for (const dx of [-w, 0, w]) {
+          for (const dy of [-h, 0, h]) {
+            fn(x + dx, y + dy);
+          }
+        }
+      };
+
+      // Soft sunlit & shaded organic ground mottling
+      for (let i = 0; i < 42; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 38 + rand() * 72;
+        const warm = rand() > 0.45;
+        drawWrapped(x, y, (ox, oy) => {
+          if (ox + r < 0 || ox - r > w || oy + r < 0 || oy - r > h) return;
+          const rg = ctx.createRadialGradient(ox, oy, 4, ox, oy, r);
+          rg.addColorStop(0, warm ? 'rgba(196, 206, 98, 0.24)' : 'rgba(54, 92, 34, 0.2)');
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(ox, oy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Layered painted grass blades & clover tufts
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 480; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const blades = 2 + Math.floor(rand() * 2);
+        const col =
+          rand() > 0.55
+            ? 'rgba(176, 206, 86, 0.44)'
+            : rand() > 0.25
+              ? 'rgba(72, 114, 40, 0.38)'
+              : 'rgba(52, 86, 30, 0.34)';
+        const len = 7 + rand() * 8;
+        const lean = (rand() - 0.5) * 6;
+        drawWrapped(x, y, (ox, oy) => {
+          if (ox < -20 || ox > w + 20 || oy < -20 || oy > h + 20) return;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.8;
+          for (let b = 0; b < blades; b++) {
+            const bx = ox + (b - 0.5) * 4;
+            ctx.beginPath();
+            ctx.moveTo(bx, oy);
+            ctx.lineTo(bx + lean + (b - 0.5) * 2.5, oy - len);
+            ctx.stroke();
+          }
+        });
+      }
+
+      // Subtle pebbles & tiny wildflower accents
+      const flowerCols = ['#fff4c2', '#f7d86c', '#f2a7b8', '#d9eef8'];
+      for (let i = 0; i < 36; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const isFlower = rand() > 0.42;
+        const col = isFlower ? flowerCols[Math.floor(rand() * flowerCols.length)] : 'rgba(118, 102, 74, 0.42)';
+        const r = isFlower ? 2.2 + rand() * 1.4 : 2.6 + rand() * 2;
+        drawWrapped(x, y, (ox, oy) => {
+          if (ox < -8 || ox > w + 8 || oy < -8 || oy > h + 8) return;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(ox, oy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    },
+    repeatX,
+    repeatY
+  );
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Transparent courtyard path & soil-bed overlay that blends directly onto the vast
+ * seamless meadow plane — completely eliminating any rectangular playfield seam!
+ */
+export function makePathOverlayTexture(slabW: number, slabD: number): THREE.CanvasTexture {
   const W = 2048;
   const H = 1344;
   const c = document.createElement('canvas');
@@ -318,41 +414,10 @@ export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.Ca
   const toV = (z: number) => ((z + slabD / 2) / slabD) * H;
   const pxPerM = W / slabW;
 
-  // 1. Seamless golden-hour savanna meadow
-  const g = ctx.createLinearGradient(0, H, W, 0);
-  g.addColorStop(0, '#6a9039');
-  g.addColorStop(0.5, '#82a545');
-  g.addColorStop(1, '#a6ba55');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  // Transparent base — lets the seamless detailed meadow show through everywhere!
+  ctx.clearRect(0, 0, W, H);
 
-  for (let i = 0; i < 260; i++) {
-    const x = rand() * W;
-    const y = rand() * H;
-    const r = 48 + rand() * 110;
-    const warm = rand() > 0.45;
-    const rg = ctx.createRadialGradient(x, y, 4, x, y, r);
-    rg.addColorStop(0, warm ? 'rgba(222, 214, 110, 0.17)' : 'rgba(46, 80, 30, 0.16)');
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 1300; i++) {
-    const x = rand() * W;
-    const y = rand() * H;
-    ctx.strokeStyle = rand() > 0.5 ? 'rgba(182, 208, 88, 0.34)' : 'rgba(54, 88, 32, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (rand() - 0.5) * 6, y - 6 - rand() * 8);
-    ctx.stroke();
-  }
-
-  // Soft dirt apron under keeper kiosk
+  // 1. Soft dirt apron under keeper kiosk
   const kg = ctx.createRadialGradient(
     toU(KIOSK_POS.x - 0.3),
     toV(KIOSK_POS.z + 0.35),
@@ -361,8 +426,8 @@ export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.Ca
     toV(KIOSK_POS.z + 0.35),
     230
   );
-  kg.addColorStop(0, 'rgba(176, 134, 82, 0.74)');
-  kg.addColorStop(0.65, 'rgba(154, 122, 72, 0.34)');
+  kg.addColorStop(0, 'rgba(176, 134, 82, 0.78)');
+  kg.addColorStop(0.65, 'rgba(154, 122, 72, 0.36)');
   kg.addColorStop(1, 'rgba(154, 122, 72, 0)');
   ctx.fillStyle = kg;
   ctx.beginPath();
@@ -383,7 +448,7 @@ export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.Ca
     });
   };
 
-  strokePaths(ctx, 42, 'rgba(54, 68, 28, 0.32)');
+  strokePaths(ctx, 44, 'rgba(54, 68, 28, 0.34)');
   strokePaths(ctx, 26, '#c2aa85');
   strokePaths(ctx, 4, '#6e563a');
 
@@ -407,7 +472,7 @@ export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.Ca
   ctx.drawImage(pathLayer, 0, 0);
 
   // Painted grass tufts hugging the cobblestone curb edges for organic blending
-  for (let i = 0; i < 84; i++) {
+  for (let i = 0; i < 96; i++) {
     const seg = PATHS[Math.floor(rand() * (PATHS.length - 1))];
     const t = rand();
     const p = quadPoint(seg, t);

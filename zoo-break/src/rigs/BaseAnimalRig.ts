@@ -6,12 +6,16 @@ export interface AnimalAnimState {
   sprinting: boolean;
   hidden: boolean;
   caged: boolean;
+  sliding?: boolean;
+  charging?: boolean;
+  cheer?: boolean;
+  camoAlpha?: number;
 }
 
 /**
- * Base class for all playable 3D animal rigs.
- * Subclasses implement buildGeometry() and animateLimbs() while inheriting
- * smooth bounce, stealth crouch, sprint lean, and optional .glb model swap hooks.
+ * Base class for ALL 3D articulated animal rigs (both playable and spectator species).
+ * Subclasses build sculpted toon-shaded + ink-outlined geometry and animate limbs,
+ * while inheriting shared opacity/camo control and future .glb swap hooks.
  */
 export abstract class BaseAnimalRig {
   readonly root = new THREE.Group();
@@ -22,4 +26,22 @@ export abstract class BaseAnimalRig {
   }
 
   abstract updateAnimation(state: AnimalAnimState): void;
+
+  /** Smoothly adjusts translucency for Chameleon Camo or stealth feedback. */
+  setAlpha(alpha: number): void {
+    const transparent = alpha < 0.98;
+    this.root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh || !m.material) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        if (m.userData.isOutline) {
+          m.visible = alpha > 0.55;
+        } else {
+          mat.transparent = transparent;
+          mat.opacity = alpha;
+        }
+      }
+    });
+  }
 }

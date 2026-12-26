@@ -1,6 +1,8 @@
 import { detectMobileTouch } from './layout';
+import { PLAYABLE_ANIMALS, PlayableAnimalDef, PlayableAnimalId } from './animals/AnimalCatalog';
 
 export type QualityMode = 'auto' | 'high' | 'eco';
+export type ZoomPreset = 'close' | 'med' | 'wide';
 
 export interface InputState {
   dx: number;
@@ -11,6 +13,8 @@ export interface InputState {
 export interface HudCallbacks {
   onRetry: () => void;
   onQualityChange: (mode: QualityMode) => void;
+  onZoomChange: (preset: ZoomPreset) => void;
+  onAnimalSelect: (id: PlayableAnimalId) => void;
   onBiomeToggle: () => void;
   onMuteToggle: () => boolean;
   onBreakFreeTap: () => void;
@@ -18,14 +22,26 @@ export interface HudCallbacks {
   onItemTrigger: () => void;
 }
 
+const ZOOM_ORDER: ZoomPreset[] = ['close', 'med', 'wide'];
+const ZOOM_LABELS: Record<ZoomPreset, string> = {
+  close: '🔍 Close',
+  med: '🔍 Med',
+  wide: '🔍 Wide',
+};
+
 export class GameUI {
   private netsPill = document.getElementById('nets-pill')!;
   private keyPill = document.getElementById('key-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
+  private animalBtn = document.getElementById('animal-btn') as HTMLButtonElement;
+  private zoomBtn = document.getElementById('zoom-btn') as HTMLButtonElement;
   private biomeBtn = document.getElementById('biome-btn') as HTMLButtonElement;
   private muteBtn = document.getElementById('mute-btn') as HTMLButtonElement;
   private qualityBtn = document.getElementById('quality-btn') as HTMLButtonElement;
+  private animalModal = document.getElementById('animal-modal')!;
+  private animalGrid = document.getElementById('animal-grid')!;
+  private animalCloseBtn = document.getElementById('animal-close-btn') as HTMLButtonElement;
   private breakfreeBanner = document.getElementById('breakfree-banner')!;
   private breakfreeBtn = document.getElementById('breakfree-btn') as HTMLButtonElement;
   private breakfreeFill = document.getElementById('breakfree-fill')!;
@@ -38,6 +54,7 @@ export class GameUI {
   private joystick = document.getElementById('joystick')!;
   private joystickKnob = document.getElementById('joystick-knob')!;
   private dashBtn = document.getElementById('dash-btn') as HTMLButtonElement;
+  private dashIcon = document.getElementById('dash-icon')!;
   private dashLabel = document.getElementById('dash-label')!;
   private itemBtn = document.getElementById('item-btn') as HTMLButtonElement;
   private itemLabel = document.getElementById('item-label')!;
@@ -47,6 +64,9 @@ export class GameUI {
   private stickVec = { x: 0, z: 0 };
   private stickPointerId: number | null = null;
   private qualityMode: QualityMode = 'auto';
+  private zoomPreset: ZoomPreset = 'med';
+  private currentAnimalId: PlayableAnimalId = 'monkey';
+  private currentAbilityName = 'Peel';
   private fpsAccum = 0;
   private fpsFrames = 0;
   private callbacks: HudCallbacks;
@@ -58,12 +78,31 @@ export class GameUI {
       document.body.classList.add('is-touch');
     }
 
+    // Restore persisted zoom preference if valid
+    try {
+      const savedZoom = window.localStorage.getItem('zb_zoom') as ZoomPreset | null;
+      if (savedZoom && ZOOM_ORDER.includes(savedZoom)) {
+        this.zoomPreset = savedZoom;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    this.zoomBtn.textContent = ZOOM_LABELS[this.zoomPreset];
+
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
         e.preventDefault();
       }
       if (!e.repeat) {
+        if (k === 'escape' && !this.animalModal.classList.contains('hidden')) {
+          this.animalModal.classList.add('hidden');
+          return;
+        }
+        if (k === 'z') {
+          this.cycleZoom();
+          return;
+        }
         if ([' ', 'shift', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
           this.callbacks.onBreakFreeTap();
         }
@@ -87,6 +126,21 @@ export class GameUI {
     });
 
     this.breakfreeBtn.addEventListener('click', () => this.callbacks.onBreakFreeTap());
+
+    this.zoomBtn.addEventListener('click', () => this.cycleZoom());
+
+    this.animalBtn.addEventListener('click', () => {
+      this.renderAnimalGrid();
+      this.animalModal.classList.remove('hidden');
+    });
+    this.animalCloseBtn.addEventListener('click', () => {
+      this.animalModal.classList.add('hidden');
+    });
+    this.animalModal.addEventListener('click', (e) => {
+      if (e.target === this.animalModal) {
+        this.animalModal.classList.add('hidden');
+      }
+    });
 
     this.biomeBtn.addEventListener('click', () => this.callbacks.onBiomeToggle());
 
@@ -121,6 +175,54 @@ export class GameUI {
     });
 
     this.bindJoystick();
+    this.renderAnimalGrid();
+  }
+
+  getZoomPreset(): ZoomPreset {
+    return this.zoomPreset;
+  }
+
+  private cycleZoom(): void {
+    this.zoomPreset = ZOOM_ORDER[(ZOOM_ORDER.indexOf(this.zoomPreset) + 1) % ZOOM_ORDER.length];
+    this.zoomBtn.textContent = ZOOM_LABELS[this.zoomPreset];
+    try {
+      window.localStorage.setItem('zb_zoom', this.zoomPreset);
+    } catch {
+      // ignore
+    }
+    this.callbacks.onZoomChange(this.zoomPreset);
+  }
+
+  private renderAnimalGrid(): void {
+    this.animalGrid.innerHTML = '';
+    for (const animal of PLAYABLE_ANIMALS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `animal-card${animal.id === this.currentAnimalId ? ' selected' : ''}`;
+      btn.innerHTML = `
+        <div class="animal-card-head">
+          <span>${animal.emoji} ${animal.name}</span>
+          <span class="animal-card-ability">${animal.abilityIcon} ${animal.abilityName}</span>
+        </div>
+        <div class="animal-card-meta">${animal.meta}</div>
+        <div class="animal-card-desc">${animal.desc}</div>
+      `;
+      btn.addEventListener('click', () => {
+        this.animalModal.classList.add('hidden');
+        this.callbacks.onAnimalSelect(animal.id);
+      });
+      this.animalGrid.appendChild(btn);
+    }
+  }
+
+  setAnimal(def: PlayableAnimalDef): void {
+    this.currentAnimalId = def.id;
+    this.currentAbilityName = def.abilityName;
+    this.animalBtn.textContent = `${def.emoji} ${def.name}`;
+    this.dashIcon.textContent = def.abilityIcon;
+    this.dashLabel.textContent = def.abilityName;
+    this.dashBtn.title = `${def.name} ${def.abilityName} (Shift / Space)`;
+    this.renderAnimalGrid();
   }
 
   private bindJoystick(): void {
@@ -192,6 +294,15 @@ export class GameUI {
   }
 
   setNets(used: number, max = 3): void {
+    if (this.netsPill.children.length !== max) {
+      this.netsPill.innerHTML = '';
+      for (let i = 0; i < max; i++) {
+        const span = document.createElement('span');
+        span.className = 'net-slot';
+        span.dataset.idx = String(i);
+        this.netsPill.appendChild(span);
+      }
+    }
     const slots = this.netsPill.querySelectorAll('.net-slot');
     slots.forEach((slot, i) => {
       slot.classList.toggle('used', i < used);
@@ -202,7 +313,7 @@ export class GameUI {
   setDashCooldown(remainingSec: number): void {
     const onCd = remainingSec > 0.05;
     this.dashBtn.classList.toggle('cooldown', onCd);
-    this.dashLabel.textContent = onCd ? `${remainingSec.toFixed(1)}s` : 'Dash';
+    this.dashLabel.textContent = onCd ? `${remainingSec.toFixed(1)}s` : this.currentAbilityName;
   }
 
   setItemState(hasBox: boolean, disguiseRemaining: number): void {
@@ -246,17 +357,17 @@ export class GameUI {
     }
   }
 
-  showResult(won: boolean, elapsedSec: number, biomeLabel: string, hiddenSec: number, netsUsed: number): void {
+  showResult(won: boolean, elapsedSec: number, biomeLabel: string, hiddenSec: number, netsUsed: number, maxNets = 3): void {
     this.setBreakFree(false, 0);
-    this.overlayBadge.textContent = `${biomeLabel} · Vertical Slice`;
+    this.overlayBadge.textContent = `${biomeLabel} · Zoo Break`;
     this.overlayTitle.textContent = won ? 'Escaped!' : 'Netted!';
     this.overlayDesc.textContent = won
-      ? 'You outsmarted the keeper, dodged the net, and broke out through the brick archway.'
-      : 'Caught in the net three times! Use tall grass, fences, Dash, or the Cardboard Box disguise to shake the keeper.';
+      ? 'You outsmarted the keeper, dodged the net, and broke out through the courtyard gate.'
+      : `Caught in the net ${maxNets} times! Use tall grass, fences, your animal ability, or the Cardboard Box disguise to shake the keeper.`;
     this.overlayStats.innerHTML = `
       <span class="stat-chip">Time: ${elapsedSec.toFixed(1)}s</span>
       <span class="stat-chip">Stealth: ${hiddenSec.toFixed(1)}s</span>
-      <span class="stat-chip">Nets: ${netsUsed} / 3</span>
+      <span class="stat-chip">Nets: ${netsUsed} / ${maxNets}</span>
     `;
     this.overlay.classList.remove('hidden');
   }

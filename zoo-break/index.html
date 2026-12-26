@@ -27,6 +27,8 @@
       </div>
       <div class="hud-right-col">
         <div class="hud-group hud-right">
+          <button class="pill pill-btn pill-animal" id="animal-btn" type="button" title="Switch playable animal">🐒 Monkey</button>
+          <button class="pill pill-btn pill-zoom" id="zoom-btn" type="button" title="Cycle camera zoom (Close / Med / Wide)">🔍 Med</button>
           <button class="pill pill-btn pill-biome" id="biome-btn" type="button" title="Switch Savanna Day / Twilight Night">☀️ Savanna</button>
           <button class="pill pill-btn" id="mute-btn" type="button" title="Toggle sound">🔊</button>
           <button class="pill pill-btn" id="quality-btn" type="button" title="Toggle graphics quality">Quality: Auto</button>
@@ -51,7 +53,7 @@
       </div>
 
       <div class="hint-bar" id="hint-bar">
-        <strong>WASD / Click-Drag</strong> to steer · <strong>Shift</strong> Dash · <strong>E</strong> Box Disguise
+        <strong>WASD / Click-Drag</strong> steer · <strong>Shift/Space</strong> Ability · <strong>E</strong> Item · <strong>Z</strong> Zoom
       </div>
 
       <div class="action-buttons">
@@ -59,17 +61,26 @@
           <span class="action-icon" id="item-icon">📦</span>
           <span class="action-label" id="item-label">Empty</span>
         </button>
-        <button class="action-btn dash-btn" id="dash-btn" type="button" title="Monkey Dash (Shift / Space)">
-          <span class="action-icon">⚡</span>
-          <span class="action-label" id="dash-label">Dash</span>
+        <button class="action-btn dash-btn" id="dash-btn" type="button" title="Animal Ability (Shift / Space)">
+          <span class="action-icon" id="dash-icon">🍌</span>
+          <span class="action-label" id="dash-label">Peel</span>
         </button>
       </div>
     </div>
   </div>
 
+  <div class="overlay hidden" id="animal-modal">
+    <div class="overlay-card animal-modal-card">
+      <div class="overlay-badge">Choose Your Escapee</div>
+      <h2 class="animal-modal-title">Select Animal</h2>
+      <div class="animal-grid" id="animal-grid"></div>
+      <button class="pill pill-btn animal-close-btn" id="animal-close-btn" type="button">Close</button>
+    </div>
+  </div>
+
   <div class="overlay hidden" id="overlay">
     <div class="overlay-card">
-      <div class="overlay-badge" id="overlay-badge">Savanna Vertical Slice</div>
+      <div class="overlay-badge" id="overlay-badge">Savanna Courtyard</div>
       <h1 id="overlay-title">Escaped!</h1>
       <p id="overlay-desc">You slipped past the keeper and broke free through the courtyard gate.</p>
       <div class="overlay-stats" id="overlay-stats"></div>
