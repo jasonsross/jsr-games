@@ -10,6 +10,12 @@ import {
   toonMat,
 } from './materials';
 import { AnimalAnimState, BaseAnimalRig } from './rigs/BaseAnimalRig';
+import {
+  JointedLimb,
+  addDetailedEyes,
+  buildJointedLimb,
+  buildLatheMesh,
+} from './animals/AnatomyHelpers';
 
 export {
   makeBrickTexture,
@@ -79,10 +85,10 @@ export function buildSmoothPropCard(
 export class MonkeyRig extends BaseAnimalRig {
   private head: THREE.Group;
   private tail: THREE.Group;
-  private legL: THREE.Group;
-  private legR: THREE.Group;
-  private armL: THREE.Group;
-  private armR: THREE.Group;
+  private legL: JointedLimb;
+  private legR: JointedLimb;
+  private armL: JointedLimb;
+  private armR: JointedLimb;
 
   constructor() {
     super();
@@ -93,46 +99,56 @@ export class MonkeyRig extends BaseAnimalRig {
     const cream = toonMat(0xf5dab0);
     const cheekMat = toonMat(0xf09d82);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x20150e });
-    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const noseMat = toonMat(0xc97b58);
 
-    // Torso + warm belly patch
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.21, 8, 14), fur);
-    torso.position.y = 0.35;
-    torso.castShadow = true;
-    addInkOutline(torso, 1.075, true);
+    // Anatomically tapered monkey torso (narrow waist -> broad chest -> sculpted shoulders)
+    const torso = buildLatheMesh(
+      [
+        [0.01, 0.16],
+        [0.145, 0.19],
+        [0.165, 0.27],
+        [0.145, 0.37],
+        [0.175, 0.47],
+        [0.155, 0.54],
+        [0.085, 0.58],
+        [0.01, 0.59],
+      ],
+      fur,
+      16,
+      1.065
+    );
     this.body.add(torso);
 
     const belly = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), cream);
-    belly.scale.set(0.95, 1.15, 0.68);
-    belly.position.set(0, 0.34, 0.128);
+    belly.scale.set(0.92, 1.22, 0.62);
+    belly.position.set(0, 0.37, 0.12);
     this.body.add(belly);
 
     // Expressive sculpted Head group
     this.head = new THREE.Group();
-    this.head.position.set(0, 0.66, 0.04);
+    this.head.position.set(0, 0.68, 0.04);
     this.body.add(this.head);
 
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), fur);
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.215, 18, 16), fur);
+    cranium.scale.set(1.0, 0.96, 1.04);
     cranium.castShadow = true;
-    addInkOutline(cranium, 1.07, true);
+    addInkOutline(cranium, 1.065, true);
     this.head.add(cranium);
 
-    // Heart-shaped cream face mask + sculpted muzzle
-    const upperFaceL = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), cream);
-    upperFaceL.position.set(-0.06, 0.02, 0.145);
-    upperFaceL.scale.set(1.0, 1.08, 0.55);
+    // Heart-shaped cream face mask + sculpted cheekbones & muzzle
+    const upperFaceL = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), cream);
+    upperFaceL.position.set(-0.06, 0.025, 0.145);
+    upperFaceL.scale.set(1.0, 1.06, 0.55);
     const upperFaceR = upperFaceL.clone();
     upperFaceR.position.x = 0.06;
-    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), cream);
-    muzzle.position.set(0, -0.055, 0.16);
-    muzzle.scale.set(1.12, 0.78, 0.78);
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.132, 14, 12), cream);
+    muzzle.position.set(0, -0.055, 0.165);
+    muzzle.scale.set(1.12, 0.78, 0.82);
     this.head.add(upperFaceL, upperFaceR, muzzle);
 
-    // Cute nose & happy smile arc
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), noseMat);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), noseMat);
     nose.scale.set(1.25, 0.8, 0.75);
-    nose.position.set(0, -0.02, 0.255);
+    nose.position.set(0, -0.02, 0.262);
     this.head.add(nose);
 
     const smile = new THREE.Mesh(
@@ -140,85 +156,108 @@ export class MonkeyRig extends BaseAnimalRig {
       eyeMat
     );
     smile.rotation.z = Math.PI * 1.075;
-    smile.position.set(0, -0.068, 0.242);
+    smile.position.set(0, -0.068, 0.248);
     this.head.add(smile);
 
-    // Big expressive eyes with white glints & warm brows
-    [-0.072, 0.072].forEach((ex, i) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), eyeMat);
-      eye.position.set(ex, 0.028, 0.215);
-      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), glintMat);
-      glint.position.set(ex + 0.013, 0.042, 0.248);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), cheekMat);
+    addDetailedEyes(this.head, 0.07, 0.032, 0.205, 0.038, darkFur);
+    [-0.105, 0.105].forEach((cx) => {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), cheekMat);
       cheek.scale.set(1.2, 0.72, 0.4);
-      cheek.position.set(ex * 1.48, -0.045, 0.205);
-      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.045, 4, 6), darkFur);
-      brow.rotation.z = Math.PI / 2 + (i === 0 ? -0.18 : 0.18);
-      brow.position.set(ex, 0.095, 0.21);
-      this.head.add(eye, glint, cheek, brow);
+      cheek.position.set(cx, -0.045, 0.205);
+      this.head.add(cheek);
     });
 
-    // Big round storybook ears with ink outlines
-    [-0.22, 0.22].forEach((ex) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), fur);
-      ear.scale.set(0.95, 1.0, 0.62);
+    // Big sculpted ears with inner ear rims
+    [-0.215, 0.215].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10), fur);
+      ear.scale.set(0.95, 1.02, 0.58);
       ear.position.set(ex, 0.01, 0.01);
       ear.castShadow = true;
-      addInkOutline(ear, 1.1, true);
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), cream);
-      inner.scale.set(0.92, 0.95, 0.45);
-      inner.position.set(ex, 0.01, 0.052);
+      addInkOutline(ear, 1.09, true);
+      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), cream);
+      inner.scale.set(0.92, 0.95, 0.42);
+      inner.position.set(ex, 0.01, 0.05);
       this.head.add(ear, inner);
     });
 
     // Swept head fur tufts
-    const tuft1 = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.13, 6), darkFur);
-    tuft1.position.set(-0.01, 0.23, 0.01);
+    const tuft1 = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.13, 6), darkFur);
+    tuft1.position.set(-0.01, 0.225, 0.01);
     tuft1.rotation.set(-0.22, 0, 0.15);
-    const tuft2 = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.1, 6), fur);
-    tuft2.position.set(0.045, 0.21, 0.02);
+    const tuft2 = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.1, 6), fur);
+    tuft2.position.set(0.045, 0.205, 0.02);
     tuft2.rotation.set(-0.18, 0, -0.25);
     this.head.add(tuft1, tuft2);
 
-    // Articulated Legs with tan paws
-    const buildLeg = (x: number): THREE.Group => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, 0.23, 0);
-      const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.14, 6, 10), fur);
-      limb.position.y = -0.09;
-      limb.castShadow = true;
-      addInkOutline(limb, 1.1, true);
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), cream);
-      paw.scale.set(0.95, 0.62, 1.35);
-      paw.position.set(0, -0.18, 0.035);
-      pivot.add(limb, paw);
-      return pivot;
-    };
-    this.legL = buildLeg(-0.105);
-    this.legR = buildLeg(0.105);
-    this.body.add(this.legL, this.legR);
+    // 2-Joint Articulated Legs (thigh -> knee -> shin -> grasping foot)
+    this.legL = buildJointedLimb({
+      x: -0.105,
+      y: 0.24,
+      z: 0,
+      upperLen: 0.12,
+      lowerLen: 0.11,
+      upperRTop: 0.056,
+      upperRBot: 0.046,
+      lowerRTop: 0.044,
+      lowerRBot: 0.038,
+      upperMat: fur,
+      footMat: cream,
+      footSize: [0.1, 0.058, 0.15],
+    });
+    this.legR = buildJointedLimb({
+      x: 0.105,
+      y: 0.24,
+      z: 0,
+      upperLen: 0.12,
+      lowerLen: 0.11,
+      upperRTop: 0.056,
+      upperRBot: 0.046,
+      lowerRTop: 0.044,
+      lowerRBot: 0.038,
+      upperMat: fur,
+      footMat: cream,
+      footSize: [0.1, 0.058, 0.15],
+    });
+    this.body.add(this.legL.hip, this.legR.hip);
 
-    // Articulated Arms with tan hands
-    const buildArm = (x: number, tilt: number): THREE.Group => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, 0.44, 0.03);
-      const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.14, 6, 10), fur);
-      limb.position.y = -0.08;
-      limb.rotation.z = tilt;
-      limb.castShadow = true;
-      addInkOutline(limb, 1.1, true);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), cream);
-      hand.position.set(-tilt * 0.1, -0.17, 0.02);
-      pivot.add(limb, hand);
-      return pivot;
-    };
-    this.armL = buildArm(-0.2, 0.24);
-    this.armR = buildArm(0.2, -0.24);
-    this.body.add(this.armL, this.armR);
+    // 2-Joint Articulated Arms (upper arm -> elbow -> forearm -> nimble hand)
+    this.armL = buildJointedLimb({
+      x: -0.19,
+      y: 0.49,
+      z: 0.02,
+      upperLen: 0.12,
+      lowerLen: 0.115,
+      upperRTop: 0.046,
+      upperRBot: 0.038,
+      lowerRTop: 0.036,
+      lowerRBot: 0.032,
+      upperMat: fur,
+      footMat: cream,
+      footSize: [0.085, 0.065, 0.095],
+      footOffsetZ: 0.015,
+    });
+    this.armL.hip.rotation.z = 0.22;
+    this.armR = buildJointedLimb({
+      x: 0.19,
+      y: 0.49,
+      z: 0.02,
+      upperLen: 0.12,
+      lowerLen: 0.115,
+      upperRTop: 0.046,
+      upperRBot: 0.038,
+      lowerRTop: 0.036,
+      lowerRBot: 0.032,
+      upperMat: fur,
+      footMat: cream,
+      footSize: [0.085, 0.065, 0.095],
+      footOffsetZ: 0.015,
+    });
+    this.armR.hip.rotation.z = -0.22;
+    this.body.add(this.armL.hip, this.armR.hip);
 
-    // Expressive curled storybook tail
+    // Expressive curled prehensile tail
     this.tail = new THREE.Group();
-    this.tail.position.set(0, 0.26, -0.15);
+    this.tail.position.set(0, 0.25, -0.14);
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 0.06, -0.24),
@@ -226,7 +265,7 @@ export class MonkeyRig extends BaseAnimalRig {
       new THREE.Vector3(0, 0.46, -0.24),
       new THREE.Vector3(0, 0.39, -0.13),
     ]);
-    const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.038, 8, false), darkFur);
+    const tailMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.036, 8, false), darkFur);
     tailMesh.castShadow = true;
     addInkOutline(tailMesh, 1.12, true);
     this.tail.add(tailMesh);
@@ -234,23 +273,36 @@ export class MonkeyRig extends BaseAnimalRig {
   }
 
   updateAnimation(state: AnimalAnimState): void {
-    const { elapsed, moving, sprinting, hidden, caged } = state;
+    const { elapsed, moving, sprinting, hidden, caged, cheer } = state;
     const activeMove = moving && !caged;
-    const animSpd = sprinting ? 16.5 : 11.5;
+    const animSpd = sprinting ? 17 : 12;
     const stride = activeMove ? Math.sin(elapsed * animSpd) : 0;
-    const hop = activeMove ? Math.abs(stride) * (sprinting ? 0.14 : 0.1) : 0;
-    const crouchY = hidden ? 0.8 : 1.0;
+    const hop = cheer
+      ? Math.abs(Math.sin(elapsed * 8.5)) * 0.14
+      : activeMove
+        ? Math.abs(stride) * (sprinting ? 0.13 : 0.09)
+        : 0;
+    const crouchY = hidden ? 0.82 : 1.0;
     const breathe = activeMove ? 1 : 1 + Math.sin(elapsed * 3.6) * 0.025;
 
     this.body.position.y = hop;
     this.body.scale.set(1, crouchY * breathe, 1);
-    this.body.rotation.x = activeMove ? (sprinting ? 0.16 : 0.08) : 0;
+    this.body.rotation.x = activeMove ? (sprinting ? 0.2 : 0.1) : 0;
 
     this.head.rotation.z = activeMove ? Math.sin(elapsed * animSpd * 0.5) * 0.06 : Math.sin(elapsed * 2.2) * 0.04;
-    this.legL.rotation.x = stride * 0.72;
-    this.legR.rotation.x = -stride * 0.72;
-    this.armL.rotation.x = -stride * 0.62;
-    this.armR.rotation.x = stride * 0.62;
+    this.head.rotation.y = activeMove ? 0 : Math.sin(elapsed * 1.6) * 0.14;
+
+    // 2-joint knee & elbow articulation!
+    this.legL.hip.rotation.x = stride * 0.78;
+    this.legL.knee.rotation.x = activeMove ? Math.max(0, -stride) * 0.85 + 0.12 : 0.1;
+    this.legR.hip.rotation.x = -stride * 0.78;
+    this.legR.knee.rotation.x = activeMove ? Math.max(0, stride) * 0.85 + 0.12 : 0.1;
+
+    this.armL.hip.rotation.x = -stride * 0.68;
+    this.armL.knee.rotation.x = activeMove ? -0.35 - Math.max(0, stride) * 0.45 : -0.18;
+    this.armR.hip.rotation.x = stride * 0.68;
+    this.armR.knee.rotation.x = activeMove ? -0.35 - Math.max(0, -stride) * 0.45 : -0.18;
+
     this.tail.rotation.z = Math.sin(elapsed * (activeMove ? 8.5 : 4.2)) * 0.28;
     this.tail.rotation.x = activeMove ? -0.15 : 0;
   }
@@ -292,8 +344,11 @@ function getNetTexture(): THREE.CanvasTexture {
 
 export interface ArticulatedKeeper {
   root: THREE.Group;
+  headGroup: THREE.Group;
   legL: THREE.Group;
+  kneeL: THREE.Group;
   legR: THREE.Group;
+  kneeR: THREE.Group;
   armL: THREE.Group;
   netGroup: THREE.Group;
   netRig: THREE.Group;
@@ -314,106 +369,174 @@ export function buildKeeper3D(): ArticulatedKeeper {
   const root = new THREE.Group();
   const khakiTex = makeKhakiTexture();
   const khaki = toonMat(0xffffff, { map: khakiTex });
+  const darkKhaki = toonMat(0x9a8255);
   const trousers = toonMat(0x88724e);
-  const bootMat = toonMat(0x634022);
+  const bootMat = toonMat(0x5c391d);
   const skin = toonMat(0xf5cda4);
-  const hairMat = toonMat(0x5c3a1f);
-  const hatMat = toonMat(0xe4cb96);
+  const hairMat = toonMat(0x543318);
+  const hatMat = toonMat(0xe7cf9a);
   const bandMat = toonMat(0x6e4b28);
   const buckleMat = toonMat(0xf2c249);
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x221710 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  const buildKeeperLeg = (x: number): THREE.Group => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, 0.34, 0);
-    const shortLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.078, 0.16, 10), trousers);
-    shortLeg.position.y = -0.06;
-    shortLeg.castShadow = true;
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.056, 0.14, 10), skin);
-    calf.position.y = -0.19;
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.17), bootMat);
-    boot.position.set(0, -0.28, 0.03);
-    boot.castShadow = true;
-    addInkOutline(boot, 1.09, true);
-    pivot.add(shortLeg, calf, boot);
-    return pivot;
-  };
+  // 2-Joint Articulated Legs (khaki safari shorts -> knee -> calf -> hiking boot!)
+  const legLimbL = buildJointedLimb({
+    x: -0.105,
+    y: 0.36,
+    z: 0,
+    upperLen: 0.16,
+    lowerLen: 0.15,
+    upperRTop: 0.082,
+    upperRBot: 0.072,
+    lowerRTop: 0.056,
+    lowerRBot: 0.048,
+    upperMat: trousers,
+    lowerMat: skin,
+    footMat: bootMat,
+    footSize: [0.115, 0.09, 0.185],
+    footOffsetZ: 0.032,
+  });
+  const legLimbR = buildJointedLimb({
+    x: 0.105,
+    y: 0.36,
+    z: 0,
+    upperLen: 0.16,
+    lowerLen: 0.15,
+    upperRTop: 0.082,
+    upperRBot: 0.072,
+    lowerRTop: 0.056,
+    lowerRBot: 0.048,
+    upperMat: trousers,
+    lowerMat: skin,
+    footMat: bootMat,
+    footSize: [0.115, 0.09, 0.185],
+    footOffsetZ: 0.032,
+  });
+  root.add(legLimbL.hip, legLimbR.hip);
 
-  const legL = buildKeeperLeg(-0.11);
-  const legR = buildKeeperLeg(0.11);
-  root.add(legL, legR);
-
-  // Safari shirt torso + belt + brass buckle
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.225, 0.44, 14), khaki);
-  torso.position.y = 0.54;
-  torso.castShadow = true;
-  addInkOutline(torso, 1.07, true);
+  // Tapered safari jacket torso with sculpted shoulders, collar, epaulettes & utility belt
+  const torso = buildLatheMesh(
+    [
+      [0.01, 0.31],
+      [0.215, 0.33],
+      [0.195, 0.43],
+      [0.225, 0.57],
+      [0.235, 0.69],
+      [0.19, 0.76],
+      [0.09, 0.79],
+      [0.01, 0.8],
+    ],
+    khaki,
+    16,
+    1.06
+  );
   root.add(torso);
 
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.232, 0.065, 14), bandMat);
-  belt.position.y = 0.37;
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.075, 0.05), buckleMat);
-  buckle.position.set(0, 0.37, 0.225);
-  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.08), bandMat);
-  pouch.position.set(-0.22, 0.36, 0.04);
+  // Collar & shoulder epaulettes
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.028, 8, 14), darkKhaki);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.775;
+  root.add(collar);
+  [-0.2, 0.2].forEach((sx) => {
+    const ep = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.055), bandMat);
+    ep.position.set(sx, 0.755, 0);
+    ep.rotation.z = sx > 0 ? -0.22 : 0.22;
+    root.add(ep);
+  });
+
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.208, 0.212, 0.068, 16), bandMat);
+  belt.position.y = 0.42;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.078, 0.052), buckleMat);
+  buckle.position.set(0, 0.42, 0.205);
+  const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.115, 0.08), bandMat);
+  pouch.position.set(-0.215, 0.41, 0.04);
   root.add(belt, buckle, pouch);
 
-  // Expressive head with eyes, brows, nose & friendly smile
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 14), skin);
-  head.position.y = 0.9;
+  // Articulated Head Group (turns left/right during scans & locks onto target!)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.91, 0);
+  root.add(headGroup);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.1, 10), skin);
+  neck.position.y = -0.11;
+  headGroup.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), skin);
+  head.scale.set(0.98, 1.04, 1.0);
   head.castShadow = true;
-  addInkOutline(head, 1.07, true);
-  root.add(head);
+  addInkOutline(head, 1.065, true);
+  headGroup.add(head);
 
-  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.198, 12, 10, 0, Math.PI * 2, 0.35, 1.3), hairMat);
-  hairBack.position.set(0, 0.91, -0.025);
-  root.add(hairBack);
+  const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.195, 12, 10, 0, Math.PI * 2, 0.35, 1.35), hairMat);
+  hairBack.position.set(0, 0.01, -0.025);
+  headGroup.add(hairBack);
 
-  [-0.062, 0.062].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
-    eye.position.set(ex, 0.91, 0.175);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), glintMat);
-    glint.position.set(ex + 0.009, 0.92, 0.198);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.015, 0.018), hairMat);
-    brow.position.set(ex, 0.96, 0.172);
-    root.add(eye, glint, brow);
+  [-0.185, 0.185].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skin);
+    ear.scale.set(0.55, 1.0, 0.8);
+    ear.position.set(ex, 0.0, 0);
+    headGroup.add(ear);
   });
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), toonMat(0xe5ae84));
-  nose.position.set(0, 0.875, 0.195);
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 10, Math.PI * 0.8), eyeMat);
-  smile.rotation.z = Math.PI * 1.1;
-  smile.position.set(0, 0.84, 0.182);
-  root.add(nose, smile);
 
-  // Pith safari helmet with ink outline
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.042, 18), hatMat);
-  brim.position.y = 1.03;
-  brim.castShadow = true;
-  addInkOutline(brim, 1.06, true);
+  addDetailedEyes(headGroup, 0.062, 0.022, 0.165, 0.029, hairMat);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), toonMat(0xe5ae84));
+  nose.scale.set(0.95, 1.15, 1.1);
+  nose.position.set(0, -0.015, 0.192);
+  const stacheL = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.045, 4, 6), hairMat);
+  stacheL.rotation.z = Math.PI / 2 - 0.2;
+  stacheL.position.set(-0.032, -0.052, 0.185);
+  const stacheR = stacheL.clone();
+  stacheR.rotation.z = Math.PI / 2 + 0.2;
+  stacheR.position.x = 0.032;
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.008, 6, 10, Math.PI * 0.8), eyeMat);
+  smile.rotation.z = Math.PI * 1.1;
+  smile.position.set(0, -0.068, 0.176);
+  headGroup.add(nose, stacheL, stacheR, smile);
+
+  // Sculpted pith safari helmet with curved contoured brim & top vent button
+  const brim = buildLatheMesh(
+    [
+      [0.19, 0.12],
+      [0.28, 0.115],
+      [0.345, 0.095],
+      [0.35, 0.115],
+      [0.27, 0.145],
+      [0.205, 0.15],
+    ],
+    hatMat,
+    20,
+    1.055
+  );
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.206, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
     hatMat
   );
-  dome.position.y = 1.03;
+  dome.position.y = 0.125;
   dome.castShadow = true;
-  addInkOutline(dome, 1.07, true);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.052, 16), bandMat);
-  band.position.y = 1.05;
-  root.add(brim, dome, band);
+  addInkOutline(dome, 1.065, true);
+  const hatButton = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.025, 10), hatMat);
+  hatButton.position.y = 0.335;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.214, 0.054, 18), bandMat);
+  band.position.y = 0.15;
+  headGroup.add(brim, dome, hatButton, band);
 
   // Left arm (swings freely in daytime; holds warm flashlight in Twilight night mode!)
   const armL = new THREE.Group();
-  armL.position.set(-0.24, 0.68, 0);
-  const sleeveL = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 6, 8), khaki);
-  sleeveL.position.y = -0.11;
+  armL.position.set(-0.24, 0.71, 0);
+  const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.14, 8), khaki);
+  sleeveL.position.y = -0.07;
   sleeveL.castShadow = true;
-  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
-  handL.position.y = -0.24;
-  armL.add(sleeveL, handL);
+  addInkOutline(sleeveL, 1.09, true);
+  const forearmL = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.13, 8), skin);
+  forearmL.position.y = -0.18;
+  forearmL.castShadow = true;
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skin);
+  handL.position.y = -0.255;
+  armL.add(sleeveL, forearmL, handL);
 
   const flashlightGroup = new THREE.Group();
-  flashlightGroup.position.set(0, -0.23, 0.08);
+  flashlightGroup.position.set(0, -0.245, 0.08);
   const torchBody = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.18, 8), toonMat(0x2d3439));
   torchBody.rotation.x = Math.PI / 2;
   const torchLens = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), new THREE.MeshBasicMaterial({ color: 0xfff2b2 }));
@@ -427,13 +550,14 @@ export function buildKeeper3D(): ArticulatedKeeper {
 
   // Right arm holding the capture net pole (swings down & pins the animal directly with its own net!)
   const netGroup = new THREE.Group();
-  netGroup.position.set(0.22, 0.66, 0.02);
+  netGroup.position.set(0.22, 0.69, 0.02);
 
   const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 6, 8), khaki);
   armR.position.set(0, -0.09, 0.07);
   armR.rotation.x = 0.62;
   armR.castShadow = true;
-  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
+  addInkOutline(armR, 1.09, true);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), skin);
   handR.position.set(0, -0.18, 0.16);
   netGroup.add(armR, handR);
 
@@ -478,16 +602,16 @@ export function buildKeeper3D(): ArticulatedKeeper {
   netGroup.add(netRig);
   root.add(netGroup);
 
-  // Wider ~110° awareness wedge (r=4.1m; soft white in day, warm amber when suspicious, red when chasing)
-  const r = 4.0;
-  const half = 0.96;
-  const coneGeo = new THREE.CircleGeometry(r, 28, -half, half * 2);
+  // Extended ~120° long-range awareness wedge (r=6.2m; soft white in day, warm amber when suspicious, red when chasing)
+  const r = 6.2;
+  const half = 1.06;
+  const coneGeo = new THREE.CircleGeometry(r, 32, -half, half * 2);
   coneGeo.rotateX(-Math.PI / 2);
   coneGeo.rotateY(-Math.PI / 2);
   const visionMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.09,
+    opacity: 0.08,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -500,17 +624,17 @@ export function buildKeeper3D(): ArticulatedKeeper {
     const a = -half + (half * 2 * i) / 24;
     rimPts.push(new THREE.Vector3(Math.sin(a) * r, 0.035, Math.cos(a) * r));
   }
-  const visionRimMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
+  const visionRimMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 });
   const visionRim = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rimPts), visionRimMat);
   root.add(visionRim);
 
   // Subtle 360° close awareness / hearing ring around the keeper
-  const hearGeo = new THREE.RingGeometry(1.62, 1.72, 32);
+  const hearGeo = new THREE.RingGeometry(1.94, 2.04, 36);
   hearGeo.rotateX(-Math.PI / 2);
   const hearingMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.16,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -550,8 +674,11 @@ export function buildKeeper3D(): ArticulatedKeeper {
 
   return {
     root,
-    legL,
-    legR,
+    headGroup,
+    legL: legLimbL.hip,
+    kneeL: legLimbL.knee,
+    legR: legLimbR.hip,
+    kneeR: legLimbR.knee,
     armL,
     netGroup,
     netRig,

@@ -1190,25 +1190,28 @@ export class SavannaDiorama {
     const dashing = this.dashTimer > 0;
     const clearLOS = hasLineOfSight(this.keeperX, this.keeperZ, this.playerX, this.playerZ);
     const stealthFactor = camo ? 0.24 : this.animalDef.stealthMult;
+    const motionBonus = !inGrass && !camo && (this.playerMoving || dashing) ? (dashing ? 1.6 : 0.9) : 0;
     const sightRange = disguised
       ? 0
-      : this.activeBiome.getSightRange(this.playerX, this.playerZ, inGrass, LAMPS) * stealthFactor;
+      : (this.activeBiome.getSightRange(this.playerX, this.playerZ, inGrass, LAMPS) + motionBonus) * stealthFactor;
 
-    // 360° close awareness / hearing ring (expands when Dashing loudly; shrinks if still, Camo, or hidden!)
+    // 360° close awareness / hearing ring (alert at mid-close range, expands strongly when Dashing!)
     const hearingRadius = disguised
       ? 0
       : camo
-        ? 0.65
+        ? 0.72
         : dashing
-          ? 2.85
+          ? 3.6
           : inGrass
             ? this.playerMoving
-              ? 1.25
-              : 0.75
-            : 1.72 * this.animalDef.stealthMult;
-    const inVisionCone = !this.netted && !disguised && this.invulnTimer <= 0 && clearLOS && toPDist < sightRange && angDiff < 0.96;
-    const heardClose = !this.netted && !disguised && this.invulnTimer <= 0 && toPDist < hearingRadius && (clearLOS || dashing);
-    const instantSpot = inVisionCone && toPDist < 1.95;
+              ? 1.45
+              : 0.85
+            : (this.playerMoving ? 2.35 : 1.9) * this.animalDef.stealthMult;
+    const inVisionCone =
+      !this.netted && !disguised && this.invulnTimer <= 0 && clearLOS && toPDist < sightRange && angDiff < 1.06;
+    const heardClose =
+      !this.netted && !disguised && this.invulnTimer <= 0 && toPDist < hearingRadius && (clearLOS || dashing);
+    const instantSpot = inVisionCone && toPDist < (dashing ? 4.8 : 3.6);
 
     // Elephant Charge knocks the keeper dizzy into recover!
     if (this.chargeTimer > 0 && this.keeperMode !== 'recover' && this.keeperMode !== 'pinning' && toPDist < 1.25) {
@@ -1260,16 +1263,16 @@ export class SavannaDiorama {
         if (isWalkable(this.keeperX, bz, false)) this.keeperZ = bz;
       }
       if (this.actionTimer <= 0) {
-        this.keeperMode = inVisionCone ? 'chase' : 'patrol';
+        this.keeperMode = inVisionCone || heardClose ? 'chase' : 'patrol';
       }
     } else if (this.keeperMode === 'windup') {
-      // Telegraphed 0.25s wind-up — player can Dash or sidestep to dodge!
+      // Telegraphed 0.24s wind-up — player can Dash or sidestep to dodge!
       this.actionTimer -= dt;
       const toSwYaw = Math.atan2(this.swipeTarget.x - this.keeperX, this.swipeTarget.z - this.keeperZ);
       this.keeperYaw += normalizeAngleDiff(toSwYaw, this.keeperYaw) * Math.min(1, dt * 14);
       this.swipeRing.visible = true;
       this.swipeRing.position.set(this.swipeTarget.x, 0.045, this.swipeTarget.z);
-      this.swipeRing.scale.setScalar(0.88 + (1 - Math.max(0, this.actionTimer / 0.25)) * 0.25);
+      this.swipeRing.scale.setScalar(0.88 + (1 - Math.max(0, this.actionTimer / 0.24)) * 0.25);
       if (this.actionTimer <= 0) {
         this.keeperMode = 'swipe';
         this.actionTimer = 0.16;
@@ -1285,8 +1288,8 @@ export class SavannaDiorama {
       const ldz = this.swipeTarget.z - this.keeperZ;
       const ld = Math.hypot(ldx, ldz);
       if (ld > 0.92) {
-        const nx = this.keeperX + (ldx / ld) * 1.4 * dt;
-        const nz = this.keeperZ + (ldz / ld) * 1.4 * dt;
+        const nx = this.keeperX + (ldx / ld) * 1.55 * dt;
+        const nz = this.keeperZ + (ldz / ld) * 1.55 * dt;
         if (isWalkable(nx, this.keeperZ, false)) this.keeperX = nx;
         if (isWalkable(this.keeperX, nz, false)) this.keeperZ = nz;
       }
@@ -1299,7 +1302,7 @@ export class SavannaDiorama {
           !disguised &&
           this.invulnTimer <= 0 &&
           clearLOS &&
-          distFromImpact < 0.86;
+          distFromImpact < 0.88;
         if (hit) {
           this.applyNetCapture();
           return;
@@ -1313,7 +1316,7 @@ export class SavannaDiorama {
       if (this.actionTimer <= 0) {
         this.swipeRing.visible = false;
         this.keeperMode = 'recover';
-        this.actionTimer = 0.55;
+        this.actionTimer = 0.52;
       }
     } else if (this.keeperMode === 'patrol') {
       this.swipeRing.visible = false;
@@ -1325,38 +1328,40 @@ export class SavannaDiorama {
         this.sfx.playAlert();
       } else if (inVisionCone || heardClose) {
         this.keeperMode = 'suspicious';
-        this.suspicion = 0.25;
+        this.suspicion = 0.35;
         this.lastKnownPos = { x: this.playerX, z: this.playerZ };
         this.sfx.playSuspicious();
       } else if (this.patrolPauseTimer > 0) {
-        // Brief corner scan (glancing left & right!)
+        // Deliberate wide left-right courtyard scan at junctions!
         this.patrolPauseTimer -= dt;
-        this.keeperYaw += Math.sin(this.elapsed * 3.8) * 1.15 * dt;
+        this.keeperYaw += Math.sin(this.elapsed * 3.4) * 1.75 * dt;
       } else {
         const wp = KEEPER_ROUTE[this.keeperRouteIdx];
         const d = Math.hypot(wp.x - this.keeperX, wp.z - this.keeperZ);
-        if (d < 0.26) {
+        if (d < 0.28) {
           this.keeperRouteIdx = (this.keeperRouteIdx + 1) % KEEPER_ROUTE.length;
-          this.patrolPauseTimer = 0.65;
+          this.patrolPauseTimer = 0.85;
         } else {
-          keeperWalking = this.steerKeeperToward(wp.x, wp.z, 1.5, dt, false);
+          keeperWalking = this.steerKeeperToward(wp.x, wp.z, 1.72, dt, false);
         }
       }
     } else if (this.keeperMode === 'suspicious') {
-      // Turns & steps cautiously toward disturbance while '?' fills (0.5s window to duck away!)
+      // Turns & briskly investigates disturbance; fills quickly if player stays in sight!
       if (instantSpot) {
         this.suspicion = 1;
       } else if (inVisionCone || heardClose) {
-        this.suspicion = Math.min(1, this.suspicion + dt * (inVisionCone ? 2.0 : 1.55));
+        const fillRate = inVisionCone ? (this.playerMoving ? 2.6 : 2.1) : 1.85;
+        this.suspicion = Math.min(1, this.suspicion + dt * fillRate);
         this.lastKnownPos = { x: this.playerX, z: this.playerZ };
       } else {
-        this.suspicion = Math.max(0, this.suspicion - dt * 1.1);
+        this.suspicion = Math.max(0, this.suspicion - dt * 0.45);
       }
 
       const toLastYaw = Math.atan2(this.lastKnownPos.x - this.keeperX, this.lastKnownPos.z - this.keeperZ);
-      this.keeperYaw += normalizeAngleDiff(toLastYaw, this.keeperYaw) * Math.min(1, dt * 8);
-      if (Math.hypot(this.lastKnownPos.x - this.keeperX, this.lastKnownPos.z - this.keeperZ) > 0.7) {
-        keeperWalking = this.steerKeeperToward(this.lastKnownPos.x, this.lastKnownPos.z, 1.25, dt, true);
+      this.keeperYaw += normalizeAngleDiff(toLastYaw, this.keeperYaw) * Math.min(1, dt * 9);
+      const distLast = Math.hypot(this.lastKnownPos.x - this.keeperX, this.lastKnownPos.z - this.keeperZ);
+      if (distLast > 0.65) {
+        keeperWalking = this.steerKeeperToward(this.lastKnownPos.x, this.lastKnownPos.z, 1.62, dt, true);
       }
 
       if (this.suspicion >= 1) {
@@ -1374,20 +1379,25 @@ export class SavannaDiorama {
       // Within net-pole reach & unobstructed LOS -> start telegraphed swipe!
       if (toPDist <= NET_REACH && clearLOS && !disguised && this.invulnTimer <= 0) {
         this.keeperMode = 'windup';
-        this.actionTimer = 0.25;
-        // Aim slightly toward player's current spot at pole reach
-        const aimDist = Math.min(1.08, Math.max(0.75, toPDist));
+        this.actionTimer = 0.24;
+        const aimDist = Math.min(1.1, Math.max(0.75, toPDist));
         this.swipeTarget = {
           x: this.keeperX + (toPDx / (toPDist || 1)) * aimDist,
           z: this.keeperZ + (toPDz / (toPDist || 1)) * aimDist,
         };
       } else if (!inVisionCone && !heardClose) {
-        // Lost sight -> run to Last Known Position and search!
+        // Lost sight -> sprint to Last Known Position and search thoroughly!
         this.keeperMode = 'search';
-        this.searchTimer = 2.6;
+        this.searchTimer = 3.0;
         this.pathRecalcTimer = 0;
       } else {
-        keeperWalking = this.steerKeeperToward(this.playerX, this.playerZ, 2.22, dt, true);
+        // Predictive intercept: slightly lead moving player's heading for smarter A* corner-cutting!
+        const lead = this.playerMoving && toPDist > 1.8 ? 0.55 : 0;
+        const predX = this.playerX + Math.sin(this.playerYaw) * lead;
+        const predZ = this.playerZ + Math.cos(this.playerYaw) * lead;
+        const tx = isWalkable(predX, predZ, false) ? predX : this.playerX;
+        const tz = isWalkable(predX, predZ, false) ? predZ : this.playerZ;
+        keeperWalking = this.steerKeeperToward(tx, tz, 2.42, dt, true);
       }
     } else if (this.keeperMode === 'search') {
       if (inVisionCone || heardClose) {
@@ -1418,11 +1428,20 @@ export class SavannaDiorama {
 
     // Slight rattle on keeper when animal is struggling inside their pinned net
     const pinRattle = this.keeperMode === 'pinning' ? Math.sin(this.elapsed * 52) * this.netShake * 0.04 : 0;
-    this.keeper.root.position.set(this.keeperX + pinRattle, 0.02, this.keeperZ);
+    this.keeper.root.position.set(this.keeperX + pinRattle, 0.02 + Math.abs(walk) * 0.03, this.keeperZ);
     this.keeper.root.rotation.y = this.keeperYaw;
-    this.keeper.legL.rotation.x = walk * 0.52;
-    this.keeper.legR.rotation.x = -walk * 0.52;
+    this.keeper.legL.rotation.x = walk * 0.62;
+    this.keeper.kneeL.rotation.x = keeperWalking ? Math.max(0, -walk) * 0.78 + 0.08 : 0.06;
+    this.keeper.legR.rotation.x = -walk * 0.62;
+    this.keeper.kneeR.rotation.x = keeperWalking ? Math.max(0, walk) * 0.78 + 0.08 : 0.06;
     this.keeper.armL.rotation.x = isNight ? -0.85 : this.keeperMode === 'pinning' ? 0.5 : -walk * 0.45;
+    const targetHeadYaw =
+      this.keeperMode === 'patrol'
+        ? Math.sin(this.elapsed * 2.2) * 0.28
+        : this.keeperMode === 'search'
+          ? Math.sin(this.elapsed * 5.8) * 0.42
+          : 0;
+    this.keeper.headGroup.rotation.y += (targetHeadYaw - this.keeper.headGroup.rotation.y) * Math.min(1, dt * 8);
 
     // Smooth net pole rotation, centered two-hand hold & resizing to fit animal when pinning!
     let targetGroupX = isChase ? -0.22 + Math.sin(this.elapsed * 14) * 0.14 : Math.sin(this.elapsed * 4) * 0.05;
