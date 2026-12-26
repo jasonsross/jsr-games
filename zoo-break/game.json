@@ -1,10 +1,10 @@
 {
-  "title": "Zoo Break",
-  "tagline": "Run past the enclosures. Escape the gates.",
-  "description": "Pick your animal, slip past patrolling keepers, grab the keys, and break free from cages before lockdown in this fast-paced top-down escape game.",
-  "genre": "Arcade Escape",
-  "controls": "Keyboard & Touch",
-  "accent": "#182b1e",
+  "title": "Zoo Break (Phaser 3)",
+  "tagline": "Savanna mini-slice · 2D WebGL storybook prototype",
+  "description": "Playable Savanna courtyard mini-slice built with Phaser 3, TypeScript, and Vite featuring organic tall-grass alcoves, depth-sorted foliage, and WebGL golden-hour lighting.",
+  "genre": "Stealth Prototype",
+  "controls": "WASD / Arrows · Touch Stick · Shift Sprint",
+  "accent": "#2d5a31",
   "featured": true,
   "order": 1
 }
