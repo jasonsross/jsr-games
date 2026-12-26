@@ -132,11 +132,74 @@ function renderPreviewIndexHtml(previews) {
 `;
 }
 
+function buildPackagedGames(siteRoot, label) {
+  const entries = fs.readdirSync(siteRoot, { withFileTypes: true });
+  const skip = new Set([".git", ".github", "scripts", "assets", "node_modules", "preview"]);
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith(".") || skip.has(entry.name)) continue;
+    const gameDir = path.join(siteRoot, entry.name);
+    const pkgPath = path.join(gameDir, "package.json");
+    if (!fs.existsSync(pkgPath)) continue;
+
+    let pkg;
+    try {
+      pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+    } catch (err) {
+      console.warn(`Warning: failed to parse ${pkgPath}: ${err.message}`);
+      continue;
+    }
+    if (!pkg.scripts || !pkg.scripts.build) continue;
+
+    console.log(`[${label}] Installing & building game "${entry.name}"...`);
+    const hasLock = fs.existsSync(path.join(gameDir, "package-lock.json"));
+    execFileSync("npm", [hasLock ? "ci" : "install", "--no-audit", "--no-fund"], {
+      cwd: gameDir,
+      stdio: "inherit",
+    });
+    execFileSync("npm", ["run", "build"], {
+      cwd: gameDir,
+      stdio: "inherit",
+    });
+
+    const distDir = path.join(gameDir, "dist");
+    if (!fs.existsSync(path.join(distDir, "index.html"))) {
+      console.warn(`Warning: "${entry.name}" build did not produce dist/index.html; leaving folder as-is.`);
+      rmDirSafe(path.join(gameDir, "node_modules"));
+      continue;
+    }
+
+    // Stage dist/ plus metadata files (game.json & cover.*) so only static site output ships
+    const stageDir = path.join(siteRoot, `.stage-${entry.name}-${Date.now()}`);
+    fs.cpSync(distDir, stageDir, { recursive: true });
+
+    const gameJsonPath = path.join(gameDir, "game.json");
+    if (fs.existsSync(gameJsonPath) && !fs.existsSync(path.join(stageDir, "game.json"))) {
+      fs.copyFileSync(gameJsonPath, path.join(stageDir, "game.json"));
+    }
+    for (const file of fs.readdirSync(gameDir)) {
+      if (/^(cover|thumbnail|preview)\.(jpg|jpeg|png|webp)$/i.test(file)) {
+        const destFile = path.join(stageDir, file);
+        if (!fs.existsSync(destFile)) {
+          fs.copyFileSync(path.join(gameDir, file), destFile);
+        }
+      }
+    }
+
+    rmDirSafe(gameDir);
+    fs.renameSync(stageDir, gameDir);
+    console.log(`[${label}] Promoted built static site for "${entry.name}".`);
+  }
+}
+
 async function runBuild() {
   const siteDir = path.resolve(arg1 || "_site");
   const manifestPath = path.resolve(arg2 || "previews-manifest.json");
   const previewRoot = path.join(siteDir, "preview");
   rmDirSafe(previewRoot);
+
+  // Also support compiled games on main if any are added later
+  buildPackagedGames(siteDir, "main");
 
   console.log(`Fetching open PRs for ${REPO}...`);
   const pulls = await ghApi(`/repos/${REPO}/pulls?state=open&per_page=50`);
@@ -174,6 +237,14 @@ async function runBuild() {
       );
     } catch (err) {
       console.warn(`Skipping PR #${pr.number} (${branch}): clone failed: ${err.message}`);
+      rmDirSafe(destDir);
+      continue;
+    }
+
+    try {
+      buildPackagedGames(destDir, `PR #${pr.number}`);
+    } catch (err) {
+      console.warn(`Skipping PR #${pr.number} (${branch}): game build failed: ${err.message}`);
       rmDirSafe(destDir);
       continue;
     }
