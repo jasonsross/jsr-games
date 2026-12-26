@@ -251,12 +251,48 @@ export class MonkeyRig extends BaseAnimalRig {
   }
 }
 
+function makeNetMeshTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = 'rgba(246, 236, 206, 0.24)';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(130, 106, 72, 0.85)';
+  ctx.lineWidth = 3;
+  const step = 16;
+  for (let i = -128; i <= 256; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 128, 128);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i, 128);
+    ctx.lineTo(i + 128, 0);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+let cachedNetTex: THREE.CanvasTexture | null = null;
+function getNetTexture(): THREE.CanvasTexture {
+  if (!cachedNetTex) cachedNetTex = makeNetMeshTexture();
+  return cachedNetTex;
+}
+
 export interface ArticulatedKeeper {
   root: THREE.Group;
   legL: THREE.Group;
   legR: THREE.Group;
   armL: THREE.Group;
   netGroup: THREE.Group;
+  flashlightGroup: THREE.Group;
+  flashlightLight: THREE.PointLight;
   visionArc: THREE.Mesh;
   visionMat: THREE.MeshBasicMaterial;
   visionRim: THREE.Line;
@@ -298,7 +334,7 @@ export function buildKeeper3D(): ArticulatedKeeper {
   const legR = buildKeeperLeg(0.11);
   root.add(legL, legR);
 
-  // Safari shirt torso + collar + belt + brass buckle
+  // Safari shirt torso + belt + brass buckle
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.225, 0.44, 14), khaki);
   torso.position.y = 0.54;
   torso.castShadow = true;
@@ -356,7 +392,7 @@ export function buildKeeper3D(): ArticulatedKeeper {
   band.position.y = 1.05;
   root.add(brim, dome, band);
 
-  // Free swinging left arm
+  // Left arm (swings freely in daytime; holds warm flashlight in Twilight night mode!)
   const armL = new THREE.Group();
   armL.position.set(-0.24, 0.68, 0);
   const sleeveL = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 6, 8), khaki);
@@ -365,40 +401,69 @@ export function buildKeeper3D(): ArticulatedKeeper {
   const handL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
   handL.position.y = -0.24;
   armL.add(sleeveL, handL);
+
+  const flashlightGroup = new THREE.Group();
+  flashlightGroup.position.set(0, -0.23, 0.08);
+  const torchBody = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.18, 8), toonMat(0x2d3439));
+  torchBody.rotation.x = Math.PI / 2;
+  const torchLens = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), new THREE.MeshBasicMaterial({ color: 0xfff2b2 }));
+  torchLens.position.z = 0.095;
+  const flashlightLight = new THREE.PointLight(0xffe194, 2.2, 5.5, 1.4);
+  flashlightLight.position.set(0, 0.05, 0.32);
+  flashlightGroup.add(torchBody, torchLens, flashlightLight);
+  flashlightGroup.visible = false;
+  armL.add(flashlightGroup);
   root.add(armL);
 
-  // Right arm holding daytime capture net (NO flashlight!)
+  // Right arm holding a naturally proportioned wooden capture net (pivots cleanly to swing down on catch!)
   const netGroup = new THREE.Group();
-  netGroup.position.set(0.24, 0.62, 0.08);
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.2, 6, 8), khaki);
-  armR.rotation.x = Math.PI / 2.6;
-  armR.position.set(0, 0, 0.08);
+  netGroup.position.set(0.24, 0.66, 0.02);
+
+  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 6, 8), khaki);
+  armR.position.set(0, -0.09, 0.07);
+  armR.rotation.x = 0.62;
   armR.castShadow = true;
-  netGroup.add(armR);
+  const handR = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), skin);
+  handR.position.set(0, -0.18, 0.16);
+  netGroup.add(armR, handR);
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.92, 8), toonMat(0x7d4f28));
-  pole.rotation.x = Math.PI / 3.2;
-  pole.position.set(0.02, 0.16, 0.36);
+  // Natural angled wooden handle tucked neatly in hand
+  const netRig = new THREE.Group();
+  netRig.position.set(0.02, -0.18, 0.17);
+  netRig.rotation.x = 0.58;
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.78, 8), toonMat(0x82532a));
+  pole.position.y = 0.28;
   pole.castShadow = true;
-  netGroup.add(pole);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.07, 8), toonMat(0xd4aa4a));
+  ferrule.position.y = 0.66;
 
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.024, 8, 18), toonMat(0x9a6434));
-  hoop.position.set(0.02, 0.45, 0.7);
-  hoop.rotation.x = 0.35;
+  // Oval wooden hoop + soft curved translucent woven net scoop (NOT a spiky wireframe!)
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 18), toonMat(0x9a6434));
+  hoop.scale.set(0.92, 1.12, 1);
+  hoop.position.y = 0.87;
   hoop.castShadow = true;
   addInkOutline(hoop, 1.12, true);
-  netGroup.add(hoop);
 
-  const meshBag = new THREE.Mesh(
-    new THREE.ConeGeometry(0.185, 0.36, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xf4ecd8, wireframe: true, transparent: true, opacity: 0.78 })
-  );
-  meshBag.position.set(0.02, 0.35, 0.82);
-  meshBag.rotation.x = -Math.PI * 0.62;
-  netGroup.add(meshBag);
+  const scoopGeo = new THREE.SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const scoopMat = new THREE.MeshStandardMaterial({
+    map: getNetTexture(),
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+    roughness: 0.9,
+    depthWrite: false,
+  });
+  const scoop = new THREE.Mesh(scoopGeo, scoopMat);
+  scoop.rotation.x = -Math.PI / 2;
+  scoop.scale.set(0.92, 1.25, 1.08);
+  scoop.position.set(0, 0.87, -0.02);
+
+  netRig.add(pole, ferrule, hoop, scoop);
+  netGroup.add(netRig);
   root.add(netGroup);
 
-  // Subtle daytime awareness wedge
+  // Subtle awareness wedge (soft white in daytime; brighter warm beam in Twilight night mode)
   const r = 3.2;
   const half = 0.72;
   const coneGeo = new THREE.CircleGeometry(r, 24, -half, half * 2);
@@ -437,34 +502,255 @@ export function buildKeeper3D(): ArticulatedKeeper {
   alertBadge.visible = false;
   root.add(alertBadge);
 
-  return { root, legL, legR, armL, netGroup, visionArc, visionMat, visionRim, visionRimMat, alertBadge };
+  return {
+    root,
+    legL,
+    legR,
+    armL,
+    netGroup,
+    flashlightGroup,
+    flashlightLight,
+    visionArc,
+    visionMat,
+    visionRim,
+    visionRimMat,
+    alertBadge,
+  };
 }
 
-export function buildCage3D(): THREE.Group {
+/**
+ * Natural draped 3D capture net that resizes to fit any animal (Monkey -> Elephant!)
+ * when the keeper swings their net down over them.
+ */
+export function buildCaptureNet3D(fitRadius = 0.56, fitHeight = 1.05): THREE.Group {
   const g = new THREE.Group();
-  const iron = toonMat(0x283036);
-  const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 7, 18), iron);
-  topRing.rotation.x = Math.PI / 2;
-  topRing.position.y = 0.96;
-  const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.025, 7, 18), iron);
-  midRing.rotation.x = Math.PI / 2;
-  midRing.position.y = 0.5;
-  const botRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.032, 7, 18), iron);
-  botRing.rotation.x = Math.PI / 2;
-  botRing.position.y = 0.06;
-  g.add(topRing, midRing, botRing);
 
-  const barGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.94, 6);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const b = new THREE.Mesh(barGeo, iron);
-    b.position.set(Math.cos(a) * 0.46, 0.51, Math.sin(a) * 0.46);
-    b.castShadow = true;
-    g.add(b);
+  const domeGeo = new THREE.SphereGeometry(fitRadius, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54);
+  const domeMat = new THREE.MeshStandardMaterial({
+    map: getNetTexture(),
+    transparent: true,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    roughness: 0.9,
+    depthWrite: false,
+  });
+  const dome = new THREE.Mesh(domeGeo, domeMat);
+  dome.scale.set(1.06, fitHeight / fitRadius, 1.06);
+  dome.position.y = 0.04;
+  g.add(dome);
+
+  // Braided rope weighted hem resting on the ground around the animal
+  const ropeMat = toonMat(0xb8945e);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(fitRadius * 1.04, 0.042, 8, 22), ropeMat);
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = 0.05;
+  hem.castShadow = true;
+  addInkOutline(hem, 1.08, true);
+  g.add(hem);
+
+  // Top knotted drawstring peak
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), ropeMat);
+  knot.position.y = fitHeight + 0.02;
+  g.add(knot);
+
+  return g;
+}
+
+export interface LiveEnclosure {
+  group: THREE.Group;
+  giraffes: THREE.Group[];
+}
+
+export function buildGiraffeEnclosure3D(x: number, z: number, rx: number, rz: number): LiveEnclosure {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+
+  // Warm savanna meadow floor inside enclosure
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(rx, rx * 1.03, 0.08, 24),
+    toonMat(0xc4b06a)
+  );
+  floor.scale.set(1, 1, rz / rx);
+  floor.position.y = 0.02;
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // Rustic wooden oval fence posts & rails around enclosure
+  const woodMat = toonMat(0x8f5f35);
+  const railMat = toonMat(0xaa7846);
+  const posts = 14;
+  for (let i = 0; i < posts; i++) {
+    const a1 = (i / posts) * Math.PI * 2;
+    const a2 = ((i + 1) / posts) * Math.PI * 2;
+    const p1x = Math.cos(a1) * rx;
+    const p1z = Math.sin(a1) * rz;
+    const p2x = Math.cos(a2) * rx;
+    const p2z = Math.sin(a2) * rz;
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.64, 7), woodMat);
+    post.position.set(p1x, 0.32, p1z);
+    post.castShadow = true;
+    group.add(post);
+
+    const len = Math.hypot(p2x - p1x, p2z - p1z);
+    const ang = Math.atan2(p2z - p1z, p2x - p1x);
+    [0.24, 0.46].forEach((ry) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.045), railMat);
+      rail.position.set((p1x + p2x) / 2, ry, (p1z + p2z) / 2);
+      rail.rotation.y = -ang;
+      rail.castShadow = true;
+      group.add(rail);
+    });
   }
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 12), iron);
-  handle.position.y = 1.08;
-  g.add(handle);
+
+  // Wooden signboard on the front edge ("GIRAFFE MEADOW")
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 256;
+  signCanvas.height = 64;
+  const sctx = signCanvas.getContext('2d')!;
+  sctx.fillStyle = '#6c4424';
+  sctx.fillRect(0, 0, 256, 64);
+  sctx.strokeStyle = '#d4a464';
+  sctx.lineWidth = 6;
+  sctx.strokeRect(4, 4, 248, 56);
+  sctx.fillStyle = '#fff5dc';
+  sctx.font = 'bold 24px Inter, sans-serif';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+  sctx.fillText('GIRAFFE MEADOW', 128, 33);
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 0.28, 0.06),
+    [woodMat, woodMat, woodMat, woodMat, new THREE.MeshBasicMaterial({ map: signTex }), woodMat]
+  );
+  sign.position.set(0, 0.42, rz + 0.06);
+  group.add(sign);
+
+  // Two cute toon-shaded 3D giraffes!
+  const buildGiraffe = (gx: number, gz: number, rotY: number, scale: number): THREE.Group => {
+    const g = new THREE.Group();
+    g.position.set(gx, 0.05, gz);
+    g.rotation.y = rotY;
+    g.scale.setScalar(scale);
+
+    const coat = toonMat(0xf0be54);
+    const spot = toonMat(0x9a5624);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.3, 6, 10), coat);
+    body.rotation.z = Math.PI / 2;
+    body.position.y = 0.54;
+    body.castShadow = true;
+    addInkOutline(body, 1.07, false);
+    g.add(body);
+
+    // 4 slender legs
+    [
+      [-0.14, -0.09],
+      [0.14, -0.09],
+      [-0.14, 0.09],
+      [0.14, 0.09],
+    ].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.48, 7), coat);
+      leg.position.set(lx, 0.24, lz);
+      leg.castShadow = true;
+      g.add(leg);
+    });
+
+    // Long neck + spots + head + ossicones
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.72, 9), coat);
+    neck.position.set(0.22, 0.92, 0);
+    neck.rotation.z = -0.18;
+    neck.castShadow = true;
+    addInkOutline(neck, 1.08, false);
+    g.add(neck);
+
+    const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.12, 6, 10), coat);
+    head.rotation.z = Math.PI / 2;
+    head.position.set(0.32, 1.28, 0);
+    head.castShadow = true;
+    addInkOutline(head, 1.08, false);
+    g.add(head);
+
+    [-0.04, 0.04].forEach((oz) => {
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.1, 6), spot);
+      horn.position.set(0.27, 1.38, oz);
+      g.add(horn);
+    });
+
+    // Cute brown spots on torso & neck
+    [
+      [0, 0.62, 0.16],
+      [-0.12, 0.56, 0.16],
+      [0.2, 0.88, 0.08],
+      [0.24, 1.06, 0.07],
+    ].forEach(([sx, sy, sz]) => {
+      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), spot);
+      sp.position.set(sx, sy, sz);
+      g.add(sp);
+    });
+
+    return g;
+  };
+
+  const g1 = buildGiraffe(-0.48, -0.1, 0.65, 0.96);
+  const g2 = buildGiraffe(0.45, 0.08, -2.2, 0.82);
+  group.add(g1, g2);
+
+  return { group, giraffes: [g1, g2] };
+}
+
+export interface ParkLamp {
+  group: THREE.Group;
+  bulbMat: THREE.MeshBasicMaterial;
+  light: THREE.PointLight;
+  pool: THREE.Mesh;
+}
+
+export function buildLamppost3D(x: number, z: number): ParkLamp {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const iron = toonMat(0x23292d);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.055, 1.85, 8), iron);
+  pole.position.y = 0.92;
+  pole.castShadow = true;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.14, 6), iron);
+  cap.position.y = 1.98;
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xe8e2cc });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), bulbMat);
+  bulb.position.y = 1.84;
+
+  const light = new THREE.PointLight(0xffcf70, 0, 6.2, 1.4);
+  light.position.set(0, 1.78, 0);
+
+  const pool = new THREE.Mesh(
+    new THREE.CircleGeometry(2.25, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd57a,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    })
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.025;
+  pool.visible = false;
+
+  group.add(pole, cap, bulb, light, pool);
+  return { group, bulbMat, light, pool };
+}
+
+export function buildCardboardBox3D(size = 0.72): THREE.Group {
+  const g = new THREE.Group();
+  const boxMat = toonMat(0xc79558);
+  const tapeMat = toonMat(0xe5c792);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(size, size * 0.85, size), boxMat);
+  body.position.y = (size * 0.85) / 2;
+  body.castShadow = true;
+  addInkOutline(body, 1.06, true);
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(size + 0.01, 0.08, size * 0.22), tapeMat);
+  tape.position.y = size * 0.85 - 0.02;
+  g.add(body, tape);
   return g;
 }
 

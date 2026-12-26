@@ -5,20 +5,26 @@ export type QualityMode = 'auto' | 'high' | 'eco';
 export interface InputState {
   dx: number;
   dz: number;
-  sprint: boolean;
+  hasDirectInput: boolean;
 }
 
 export interface HudCallbacks {
   onRetry: () => void;
   onQualityChange: (mode: QualityMode) => void;
+  onBiomeToggle: () => void;
+  onMuteToggle: () => boolean;
   onBreakFreeTap: () => void;
+  onDashTrigger: () => void;
+  onItemTrigger: () => void;
 }
 
 export class GameUI {
-  private cagesPill = document.getElementById('cages-pill')!;
+  private netsPill = document.getElementById('nets-pill')!;
   private keyPill = document.getElementById('key-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
+  private biomeBtn = document.getElementById('biome-btn') as HTMLButtonElement;
+  private muteBtn = document.getElementById('mute-btn') as HTMLButtonElement;
   private qualityBtn = document.getElementById('quality-btn') as HTMLButtonElement;
   private breakfreeBanner = document.getElementById('breakfree-banner')!;
   private breakfreeBtn = document.getElementById('breakfree-btn') as HTMLButtonElement;
@@ -31,19 +37,22 @@ export class GameUI {
   private retryBtn = document.getElementById('retry-btn') as HTMLButtonElement;
   private joystick = document.getElementById('joystick')!;
   private joystickKnob = document.getElementById('joystick-knob')!;
-  private sprintBtn = document.getElementById('sprint-btn') as HTMLButtonElement;
+  private dashBtn = document.getElementById('dash-btn') as HTMLButtonElement;
+  private dashLabel = document.getElementById('dash-label')!;
+  private itemBtn = document.getElementById('item-btn') as HTMLButtonElement;
+  private itemLabel = document.getElementById('item-label')!;
+  readonly minimapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
 
   private keys = new Set<string>();
   private stickVec = { x: 0, z: 0 };
   private stickPointerId: number | null = null;
-  private touchSprint = false;
   private qualityMode: QualityMode = 'auto';
   private fpsAccum = 0;
   private fpsFrames = 0;
-  private onBreakFreeTap: () => void;
+  private callbacks: HudCallbacks;
 
   constructor(callbacks: HudCallbacks) {
-    this.onBreakFreeTap = callbacks.onBreakFreeTap;
+    this.callbacks = callbacks;
 
     if (detectMobileTouch()) {
       document.body.classList.add('is-touch');
@@ -54,37 +63,68 @@ export class GameUI {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
         e.preventDefault();
       }
-      if (!e.repeat && [' ', 'shift', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        this.onBreakFreeTap();
+      if (!e.repeat) {
+        if ([' ', 'shift', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+          this.callbacks.onBreakFreeTap();
+        }
+        if (k === 'shift' || k === ' ') {
+          this.callbacks.onDashTrigger();
+        }
+        if (k === 'e' || k === 'q') {
+          this.callbacks.onItemTrigger();
+        }
       }
       this.keys.add(k);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => {
       this.keys.clear();
-      this.touchSprint = false;
-      this.sprintBtn.classList.remove('active');
     });
 
     this.retryBtn.addEventListener('click', () => {
       this.hideOverlay();
-      callbacks.onRetry();
+      this.callbacks.onRetry();
     });
 
-    this.breakfreeBtn.addEventListener('click', () => this.onBreakFreeTap());
+    this.breakfreeBtn.addEventListener('click', () => this.callbacks.onBreakFreeTap());
+
+    this.biomeBtn.addEventListener('click', () => this.callbacks.onBiomeToggle());
+
+    this.muteBtn.addEventListener('click', () => {
+      const muted = this.callbacks.onMuteToggle();
+      this.muteBtn.textContent = muted ? '🔇' : '🔊';
+    });
 
     this.qualityBtn.addEventListener('click', () => {
       const order: QualityMode[] = ['auto', 'high', 'eco'];
       this.qualityMode = order[(order.indexOf(this.qualityMode) + 1) % order.length];
       this.qualityBtn.textContent = `Quality: ${this.qualityMode[0].toUpperCase()}${this.qualityMode.slice(1)}`;
-      callbacks.onQualityChange(this.qualityMode);
+      this.callbacks.onQualityChange(this.qualityMode);
     });
 
-    this.bindTouchControls();
+    this.dashBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.dashBtn.classList.add('active');
+      this.callbacks.onBreakFreeTap();
+      this.callbacks.onDashTrigger();
+    });
+    const endDash = () => this.dashBtn.classList.remove('active');
+    this.dashBtn.addEventListener('pointerup', endDash);
+    this.dashBtn.addEventListener('pointercancel', endDash);
+    this.dashBtn.addEventListener('pointerleave', endDash);
+
+    this.itemBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.callbacks.onItemTrigger();
+    });
+
+    this.bindJoystick();
   }
 
-  private bindTouchControls(): void {
-    const maxR = 34;
+  private bindJoystick(): void {
+    const maxR = 32;
 
     const updateStick = (clientX: number, clientY: number) => {
       const rect = this.joystick.getBoundingClientRect();
@@ -111,6 +151,7 @@ export class GameUI {
 
     this.joystick.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       this.stickPointerId = e.pointerId;
       this.joystick.setPointerCapture(e.pointerId);
       updateStick(e.clientX, e.clientY);
@@ -125,20 +166,6 @@ export class GameUI {
     this.joystick.addEventListener('pointercancel', (e) => {
       if (e.pointerId === this.stickPointerId) resetStick();
     });
-
-    this.sprintBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      this.touchSprint = true;
-      this.sprintBtn.classList.add('active');
-      this.onBreakFreeTap();
-    });
-    const endSprint = () => {
-      this.touchSprint = false;
-      this.sprintBtn.classList.remove('active');
-    };
-    this.sprintBtn.addEventListener('pointerup', endSprint);
-    this.sprintBtn.addEventListener('pointercancel', endSprint);
-    this.sprintBtn.addEventListener('pointerleave', endSprint);
   }
 
   getInput(): InputState {
@@ -156,16 +183,38 @@ export class GameUI {
       dz /= len;
     }
 
-    const sprint = this.touchSprint || this.keys.has('shift') || this.keys.has(' ');
-    return { dx, dz, sprint };
+    return { dx, dz, hasDirectInput: len > 0.08 };
   }
 
-  setCages(used: number, max = 3): void {
-    const slots = this.cagesPill.querySelectorAll('.cage-slot');
+  setBiomeLabel(isNight: boolean, label: string): void {
+    this.biomeBtn.textContent = `${isNight ? '🌙' : '☀️'} ${label.split(' ')[0]}`;
+    this.biomeBtn.classList.toggle('night', isNight);
+  }
+
+  setNets(used: number, max = 3): void {
+    const slots = this.netsPill.querySelectorAll('.net-slot');
     slots.forEach((slot, i) => {
       slot.classList.toggle('used', i < used);
     });
-    this.cagesPill.title = `${Math.max(0, max - used)} of ${max} cage escapes left`;
+    this.netsPill.title = `${Math.max(0, max - used)} of ${max} net escapes left`;
+  }
+
+  setDashCooldown(remainingSec: number): void {
+    const onCd = remainingSec > 0.05;
+    this.dashBtn.classList.toggle('cooldown', onCd);
+    this.dashLabel.textContent = onCd ? `${remainingSec.toFixed(1)}s` : 'Dash';
+  }
+
+  setItemState(hasBox: boolean, disguiseRemaining: number): void {
+    this.itemBtn.classList.toggle('empty', !hasBox && disguiseRemaining <= 0);
+    this.itemBtn.classList.toggle('active-disguise', disguiseRemaining > 0);
+    if (disguiseRemaining > 0) {
+      this.itemLabel.textContent = `${disguiseRemaining.toFixed(1)}s`;
+    } else if (hasBox) {
+      this.itemLabel.textContent = 'Box (E)';
+    } else {
+      this.itemLabel.textContent = 'Empty';
+    }
   }
 
   setBreakFree(active: boolean, progress = 0): void {
@@ -197,17 +246,17 @@ export class GameUI {
     }
   }
 
-  showResult(won: boolean, elapsedSec: number, engineLabel: string, hiddenSec: number, cagesUsed: number): void {
+  showResult(won: boolean, elapsedSec: number, biomeLabel: string, hiddenSec: number, netsUsed: number): void {
     this.setBreakFree(false, 0);
-    this.overlayBadge.textContent = engineLabel;
-    this.overlayTitle.textContent = won ? 'Escaped!' : 'Caged!';
+    this.overlayBadge.textContent = `${biomeLabel} · Vertical Slice`;
+    this.overlayTitle.textContent = won ? 'Escaped!' : 'Netted!';
     this.overlayDesc.textContent = won
-      ? 'You slipped through the tall grass, shook off the keeper, and broke out of the Savanna courtyard.'
-      : 'Caught three times! Duck into the tall grass along the fence bend to break the keeper’s line of sight.';
+      ? 'You outsmarted the keeper, dodged the net, and broke out through the brick archway.'
+      : 'Caught in the net three times! Use tall grass, fences, Dash, or the Cardboard Box disguise to shake the keeper.';
     this.overlayStats.innerHTML = `
       <span class="stat-chip">Time: ${elapsedSec.toFixed(1)}s</span>
-      <span class="stat-chip">Stealth cover: ${hiddenSec.toFixed(1)}s</span>
-      <span class="stat-chip">Cages: ${cagesUsed} / 3</span>
+      <span class="stat-chip">Stealth: ${hiddenSec.toFixed(1)}s</span>
+      <span class="stat-chip">Nets: ${netsUsed} / 3</span>
     `;
     this.overlay.classList.remove('hidden');
   }

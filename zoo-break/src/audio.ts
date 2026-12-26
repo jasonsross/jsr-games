@@ -1,0 +1,94 @@
+/**
+ * Zero-asset Web Audio procedural SFX synthesizer for Zoo Break.
+ * Unlocks cleanly on first user gesture and respects mute toggle.
+ */
+export class SoundFX {
+  private ctx: AudioContext | null = null;
+  muted = false;
+
+  private ensureCtx(): AudioContext | null {
+    if (this.muted) return null;
+    if (!this.ctx && typeof window !== 'undefined') {
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctor) this.ctx = new Ctor();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private tone(
+    freq: number,
+    endFreq: number,
+    dur: number,
+    type: OscillatorType = 'triangle',
+    gainVal = 0.14,
+    delay = 0
+  ): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  playAlert(): void {
+    this.tone(520, 780, 0.11, 'triangle', 0.14);
+    this.tone(780, 960, 0.12, 'triangle', 0.12, 0.09);
+  }
+
+  playNetCapture(): void {
+    this.tone(320, 120, 0.18, 'sawtooth', 0.12);
+    this.tone(180, 95, 0.22, 'triangle', 0.16, 0.05);
+  }
+
+  playBreakFreeTap(): void {
+    this.tone(260, 380, 0.07, 'triangle', 0.12);
+  }
+
+  playBreakFreePop(): void {
+    this.tone(360, 720, 0.12, 'sine', 0.16);
+    this.tone(540, 960, 0.16, 'triangle', 0.14, 0.07);
+  }
+
+  playDash(): void {
+    this.tone(300, 620, 0.14, 'sine', 0.11);
+  }
+
+  playItemPickup(): void {
+    this.tone(440, 660, 0.1, 'triangle', 0.13);
+    this.tone(660, 880, 0.12, 'sine', 0.12, 0.08);
+  }
+
+  playBoxToggle(): void {
+    this.tone(240, 160, 0.1, 'square', 0.07);
+  }
+
+  playKeyPickup(): void {
+    this.tone(659, 659, 0.1, 'sine', 0.14, 0);
+    this.tone(880, 880, 0.11, 'sine', 0.14, 0.08);
+    this.tone(1174, 1318, 0.22, 'triangle', 0.15, 0.16);
+  }
+
+  playVictory(): void {
+    [523, 659, 784, 1046].forEach((f, i) => {
+      this.tone(f, f * 1.02, 0.2, 'triangle', 0.14, i * 0.1);
+    });
+  }
+
+  playDefeat(): void {
+    this.tone(360, 260, 0.18, 'sawtooth', 0.1, 0);
+    this.tone(240, 150, 0.3, 'sawtooth', 0.1, 0.16);
+  }
+}

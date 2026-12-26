@@ -34,6 +34,15 @@ export interface ShrubSpot {
   kind: 'fern' | 'bush' | 'flowers';
 }
 
+export interface EnclosureDef {
+  name: string;
+  species: 'giraffe';
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+
 export const WORLD = {
   width: 16,
   depth: 10.5,
@@ -43,8 +52,25 @@ export const WORLD = {
 
 export const SPAWN: Vec2 = { x: -5.8, z: 1.55 };
 export const KEY_POS: Vec2 = { x: 1.85, z: -1.75 };
+export const ITEM_SPOT: Vec2 = { x: -2.45, z: 1.05 };
 export const GATE_POS: Vec2 = { x: 6.1, z: -0.25 };
 export const FREEDOM_X = 7.1;
+
+export const ENCLOSURE: EnclosureDef = {
+  name: 'Giraffe Meadow',
+  species: 'giraffe',
+  x: -3.75,
+  z: 3.72,
+  rx: 1.7,
+  rz: 1.02,
+};
+
+export const LAMPS: Vec2[] = [
+  { x: -4.65, z: 0.45 },
+  { x: -0.55, z: -2.75 },
+  { x: 2.95, z: -2.35 },
+  { x: 4.95, z: 0.95 },
+];
 
 export const POND = {
   x: 1.35,
@@ -67,65 +93,61 @@ export const POND = {
 
 // Curved cobblestone courtyard walkways (world XZ coordinates)
 export const PATHS: PathSegment[] = [
-  // Main lower entrance curving around the pond to the gate
   { a: { x: -6.4, z: 1.7 }, ctrl: { x: -1.8, z: 0.9 }, b: { x: 1.6, z: 0.25 }, halfWidth: 1.05 },
   { a: { x: 1.6, z: 0.25 }, ctrl: { x: 4.1, z: -0.15 }, b: { x: 6.5, z: -0.25 }, halfWidth: 1.05 },
-  // Upper stealth loop curving past the kiosk & golden key
   { a: { x: -4.4, z: 1.15 }, ctrl: { x: -3.2, z: -1.4 }, b: { x: -0.6, z: -1.9 }, halfWidth: 0.86 },
   { a: { x: -0.6, z: -1.9 }, ctrl: { x: 2.5, z: -2.05 }, b: { x: 4.2, z: -0.2 }, halfWidth: 0.86 },
-  // Cross-connector between lower bend and key plaza
   { a: { x: -0.6, z: -1.9 }, ctrl: { x: 0.6, z: -0.8 }, b: { x: 1.6, z: 0.25 }, halfWidth: 0.8 },
-  // Freedom road beyond exit gate
   { a: { x: 6.3, z: -0.25 }, ctrl: { x: 7.4, z: -0.35 }, b: { x: 8.6, z: -0.55 }, halfWidth: 1.0 },
 ];
 
-// Organic tall-grass alcoves tucked along fence & pond edges (never flat circles on plazas!)
+// Organic tall-grass alcoves tucked cleanly on the walkable side of fences & pond edges
 export const GRASS_PATCHES: GrassPatch[] = [
   {
     id: 'bend-alcove',
-    center: { x: -1.65, z: -0.05 },
+    center: { x: -1.45, z: 0.15 },
     lobes: [
-      { x: -2.15, z: 0.05, rx: 0.95, rz: 0.68 },
-      { x: -1.45, z: -0.22, rx: 0.85, rz: 0.65 },
-      { x: -0.95, z: 0.15, rx: 0.72, rz: 0.56 },
+      { x: -1.95, z: 0.2, rx: 0.88, rz: 0.56 },
+      { x: -1.25, z: 0.05, rx: 0.82, rz: 0.56 },
+      { x: -0.78, z: 0.28, rx: 0.68, rz: 0.48 },
     ],
   },
   {
     id: 'pond-reeds',
-    center: { x: 3.1, z: 0.95 },
+    center: { x: 3.1, z: 0.92 },
     lobes: [
-      { x: 2.65, z: 0.92, rx: 0.78, rz: 0.58 },
-      { x: 3.35, z: 0.85, rx: 0.78, rz: 0.6 },
-      { x: 3.7, z: 1.25, rx: 0.62, rz: 0.5 },
+      { x: 2.65, z: 0.88, rx: 0.76, rz: 0.54 },
+      { x: 3.35, z: 0.82, rx: 0.76, rz: 0.56 },
+      { x: 3.68, z: 1.18, rx: 0.6, rz: 0.46 },
     ],
   },
   {
     id: 'west-hedge',
-    center: { x: -4.2, z: -0.85 },
+    center: { x: -4.15, z: -0.85 },
     lobes: [
-      { x: -4.45, z: -0.55, rx: 0.7, rz: 0.52 },
-      { x: -3.95, z: -1.05, rx: 0.68, rz: 0.5 },
+      { x: -4.35, z: -0.55, rx: 0.66, rz: 0.5 },
+      { x: -3.9, z: -1.05, rx: 0.65, rz: 0.48 },
     ],
   },
 ];
 
-// Rustic two-rail wooden fence runs framing garden beds & pond
+// Solid blocking wooden two-rail fences (block movement, pathfinding, line-of-sight & net captures!)
 export const FENCES: FenceRun[] = [
-  // Central fern bed inside the curved loop
+  // Central fern planter divider between upper & lower paths
   {
     points: [
-      { x: -2.75, z: -0.5 },
-      { x: -1.85, z: -1.08 },
-      { x: -0.5, z: -1.0 },
-      { x: 0.25, z: -0.45 },
+      { x: -2.75, z: -0.62 },
+      { x: -1.85, z: -1.16 },
+      { x: -0.55, z: -1.06 },
+      { x: 0.15, z: -0.58 },
     ],
   },
-  // Lower pond edge guardrail
+  // Lower path guardrail separating path from Giraffe Meadow & pond
   {
     points: [
-      { x: -6.2, z: 3.1 },
-      { x: -3.9, z: 2.85 },
-      { x: -1.35, z: 2.35 },
+      { x: -6.2, z: 2.72 },
+      { x: -3.9, z: 2.45 },
+      { x: -1.35, z: 2.2 },
     ],
   },
   // East pond edge fence connecting toward exit wall
@@ -155,7 +177,7 @@ export const BARRELS: Vec2[] = [
 export const KEEPER_ROUTE: Vec2[] = [
   { x: 4.55, z: -0.25 },
   { x: 2.25, z: -0.05 },
-  { x: 0.65, z: -0.45 },
+  { x: 0.72, z: -0.45 },
   { x: 0.6, z: -1.75 },
   { x: 2.85, z: -1.6 },
   { x: 4.35, z: -0.45 },
@@ -173,18 +195,15 @@ export const TREES: TreeSpot[] = [
 ];
 
 export const SHRUBS: ShrubSpot[] = [
-  { x: -1.55, z: -0.68, scale: 0.9, kind: 'fern' },
-  { x: -0.85, z: -0.65, scale: 0.78, kind: 'bush' },
-  { x: -2.15, z: -0.62, scale: 0.68, kind: 'flowers' },
+  { x: -1.55, z: -0.78, scale: 0.88, kind: 'fern' },
+  { x: -0.9, z: -0.75, scale: 0.76, kind: 'bush' },
+  { x: -2.1, z: -0.74, scale: 0.66, kind: 'flowers' },
   { x: -2.35, z: -3.15, scale: 0.75, kind: 'flowers' },
-  { x: -4.2, z: 3.35, scale: 0.95, kind: 'fern' },
-  { x: -2.4, z: 3.2, scale: 0.85, kind: 'bush' },
   { x: 4.85, z: 2.45, scale: 1.05, kind: 'fern' },
   { x: 5.35, z: 2.0, scale: 0.72, kind: 'flowers' },
   { x: 5.15, z: -2.6, scale: 0.95, kind: 'fern' },
   { x: 3.5, z: -3.05, scale: 0.82, kind: 'bush' },
   { x: -0.4, z: -3.2, scale: 0.88, kind: 'fern' },
-  { x: -5.4, z: 3.65, scale: 0.76, kind: 'flowers' },
 ];
 
 export function quadPoint(seg: PathSegment, t: number): Vec2 {
@@ -206,9 +225,85 @@ export function distToSegment(x: number, z: number, seg: PathSegment): number {
   return minD;
 }
 
+export function distToLineSegment(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
+function ccw(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number {
+  return (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+}
+
+export function segmentsIntersect(
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+  dx: number,
+  dz: number
+): boolean {
+  const d1 = ccw(ax, az, bx, bz, cx, cz);
+  const d2 = ccw(ax, az, bx, bz, dx, dz);
+  const d3 = ccw(cx, cz, dx, dz, ax, az);
+  const d4 = ccw(cx, cz, dx, dz, bx, bz);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+export function isNearFence(x: number, z: number, clearance = 0.34): boolean {
+  for (const run of FENCES) {
+    for (let i = 0; i < run.points.length - 1; i++) {
+      const a = run.points[i];
+      const b = run.points[i + 1];
+      if (distToLineSegment(x, z, a.x, a.z, b.x, b.z) < clearance) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true if there is an unobstructed line of sight between (x1, z1) and (x2, z2),
+ * blocked by solid fences, the keeper kiosk, and the Giraffe Meadow enclosure.
+ */
+export function hasLineOfSight(x1: number, z1: number, x2: number, z2: number): boolean {
+  for (const run of FENCES) {
+    for (let i = 0; i < run.points.length - 1; i++) {
+      const a = run.points[i];
+      const b = run.points[i + 1];
+      if (segmentsIntersect(x1, z1, x2, z2, a.x, a.z, b.x, b.z)) {
+        return false;
+      }
+    }
+  }
+  // Kiosk & enclosure block sight too
+  if (distToLineSegment(KIOSK_POS.x, KIOSK_POS.z, x1, z1, x2, z2) < 1.05) return false;
+  if (distToLineSegment(ENCLOSURE.x, ENCLOSURE.z, x1, z1, x2, z2) < 1.05) return false;
+  return true;
+}
+
 export function isPointInPond(x: number, z: number, pad = 0): boolean {
   const nx = (x - POND.x) / (POND.rx + pad);
   const nz = (z - POND.z) / (POND.rz + pad);
+  return nx * nx + nz * nz < 1;
+}
+
+export function isPointInEnclosure(x: number, z: number, pad = 0.25): boolean {
+  const nx = (x - ENCLOSURE.x) / (ENCLOSURE.rx + pad);
+  const nz = (z - ENCLOSURE.z) / (ENCLOSURE.rz + pad);
   return nx * nx + nz * nz < 1;
 }
 
@@ -228,18 +323,17 @@ export function isWalkable(x: number, z: number, gateOpen: boolean): boolean {
   if (!gateOpen && x > GATE_POS.x - 0.35) return false;
   if (gateOpen && x > WORLD.halfW - 0.25) return false;
   if (gateOpen && x > GATE_POS.x - 0.35 && Math.abs(z - GATE_POS.z) > 0.95) return false;
+
+  // Solid obstacle blocking: pond, enclosure, kiosk, AND every fence segment!
   if (isPointInPond(x, z, 0.28)) return false;
-
-  // Keep player out of the keeper kiosk footprint
+  if (isPointInEnclosure(x, z, 0.28)) return false;
   if (Math.hypot(x - KIOSK_POS.x, z - KIOSK_POS.z) < 1.15) return false;
+  if (isNearFence(x, z, 0.34)) return false;
 
-  // Allow walking on any curved cobblestone path OR sneaking into adjacent tall-grass alcoves
   for (const seg of PATHS) {
     if (distToSegment(x, z, seg) <= seg.halfWidth + 0.12) return true;
   }
   if (isPointInTallGrass(x, z)) return true;
-
-  // Small clearing beside kiosk & spawn
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 1.35) return true;
   if (Math.hypot(x - KEY_POS.x, z - KEY_POS.z) < 1.05) return true;
 
