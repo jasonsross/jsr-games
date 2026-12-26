@@ -557,6 +557,24 @@
   .zone-pill:hover { color: #fffdf7; }
   .zone-pill.selected { background: var(--parchment); color: var(--forest); font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.16); }
 
+  .biome-info-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(15, 27, 19, 0.7);
+    border: 1px solid rgba(240, 202, 125, 0.28);
+    color: rgba(255, 248, 224, 0.9);
+    font-size: 11.5px;
+    font-weight: 500;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    text-align: center;
+    max-width: 100%;
+  }
+  .biome-info-line strong { color: #f0ca7d; font-weight: 700; }
+
   .play-cta {
     margin-top: 2px;
     padding: 13px 40px;
@@ -905,6 +923,7 @@
     <div class="selector-dock">
       <div class="animal-strip" id="animalStrip"></div>
       <div class="zone-pills" id="zonePills"></div>
+      <div class="biome-info-line" id="biomeInfoLine"></div>
       <div class="cta-row">
         <button class="guide-pill-btn" id="btnGuideTitle" type="button">Guide</button>
         <button class="play-cta" id="btnStart" style="margin-top:0;">Play</button>
@@ -2417,6 +2436,28 @@
         c.beginPath(); c.arc(mx, my, m.r, 0, Math.PI * 2); c.fill();
       });
     }
+
+    // ===== Signature Biome Mechanic Hooks (overridden by subclasses) =====
+    get mechanicName() { return 'Open Park'; }
+    get mechanicDesc() { return 'Classic escape layout'; }
+    buildZones() { this.zones = []; }
+    zoneAt(x, y, kind = null) {
+      if (!this.zones) return null;
+      for (const z of this.zones) {
+        if (kind && z.kind !== kind) continue;
+        const dx = (x - z.x) / z.rx, dy = (y - z.y) / z.ry;
+        if (dx * dx + dy * dy <= 1) return z;
+      }
+      return null;
+    }
+    drawZones() {}
+    getPlayerSpeedMult() { return 1; }
+    getKeeperSpeedMult() { return 1; }
+    getSightRangeMult() { return 1; }
+    applyPlayerMomentum(p, vx, vy) { return { vx, vy }; }
+    getPlayerAlphaMult() { return 1; }
+    getKeeperConeLength() { return 92; }
+    getStatusLabel() { return ''; }
   }
 
   class SavannaTheme extends BaseBiomeTheme {
@@ -2457,6 +2498,36 @@
       c.fillStyle = '#d8ccb2'; c.strokeStyle = '#6c5f48'; c.lineWidth = 1.6;
       c.beginPath(); c.arc(x, y - 86, 10, 0, Math.PI * 2); c.fill(); c.stroke();
       c.fillStyle = 'rgba(255, 248, 224, 0.55)'; c.beginPath(); c.arc(x + 3, y - 89, 3.8, 0, Math.PI * 2); c.fill();
+    }
+    get mechanicName() { return 'Tall Grass'; }
+    get mechanicDesc() { return 'Hides you in cover — cuts keeper sight 50%'; }
+    buildZones() {
+      this.zones = [1, 2, 4, 5, 6, 7].map(idx => {
+        const n = this.park.nodes[idx];
+        return { kind: 'grass', x: n.x, y: n.y, rx: Math.min(62, n.r * 0.72), ry: Math.min(54, n.r * 0.65) };
+      });
+    }
+    drawZones(c, t) {
+      this.zones.forEach(z => {
+        drawGroundEllipse(z.x, z.y, z.rx, z.ry, 'rgba(138, 174, 68, 0.34)', 'rgba(98, 132, 42, 0.5)', 1.8);
+        const cx = worldToScreenX(z.x), cy = worldToScreenY(z.y);
+        c.strokeStyle = '#c8d96e'; c.lineWidth = 2.1; c.lineCap = 'round';
+        for (let i = -3; i <= 3; i++) {
+          const bx = cx + i * (z.rx * 0.22);
+          const by = cy + ((i % 2) * 8 - 4);
+          const sway = Math.sin(t * 2.4 + i + z.x) * 4;
+          c.beginPath(); c.moveTo(bx, by + 6); c.quadraticCurveTo(bx + sway, by - 4, bx + sway * 1.4, by - 12); c.stroke();
+        }
+      });
+    }
+    getSightRangeMult(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'grass')) ? 0.5 : 1;
+    }
+    getPlayerAlphaMult(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'grass')) ? 0.68 : 1;
+    }
+    getStatusLabel(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'grass')) ? 'Hidden in Grass' : '';
     }
   }
 
@@ -2506,6 +2577,33 @@
       mist.addColorStop(1, 'rgba(12, 34, 24, 0.22)');
       c.fillStyle = mist; c.fillRect(0, 0, w, h);
       super.drawAtmosphere(c, w, h, t, motes);
+    }
+    get mechanicName() { return 'Misty Thickets'; }
+    get mechanicDesc() { return 'Mist slows keepers 25% and cuts sight 40%'; }
+    buildZones() {
+      this.zones = [1, 3, 5, 7].map(idx => {
+        const n = this.park.nodes[idx];
+        return { kind: 'mist', x: n.x, y: n.y, rx: n.r * 0.94, ry: n.r * 0.9 };
+      });
+    }
+    drawZones(c, t) {
+      this.zones.forEach(z => {
+        const ox = Math.sin(t * 0.9 + z.x) * 8;
+        drawGroundEllipse(z.x + ox, z.y, z.rx, z.ry, 'rgba(130, 232, 178, 0.3)', 'rgba(174, 250, 206, 0.56)', 2);
+        drawGroundEllipse(z.x - ox * 0.8, z.y + 6, z.rx * 0.65, z.ry * 0.6, 'rgba(168, 246, 200, 0.24)');
+      });
+    }
+    getSightRangeMult(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'mist')) ? 0.6 : 1;
+    }
+    getKeeperSpeedMult(k) {
+      return this.zoneAt(k.x, k.y, 'mist') ? 0.75 : 1;
+    }
+    getPlayerAlphaMult(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'mist')) ? 0.72 : 1;
+    }
+    getStatusLabel(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'mist')) ? 'In Jungle Mist' : '';
     }
   }
 
@@ -2589,6 +2687,26 @@
       c.fillStyle = sea; c.fillRect(0, 0, w, h);
       super.drawAtmosphere(c, w, h, t, motes);
     }
+    get mechanicName() { return 'Tidal Coves'; }
+    get mechanicDesc() { return 'Keepers bog down in coves; brisk boardwalk breeze'; }
+    getPlayerSpeedMult(p, inPond) {
+      if (p.balloonTimer > 0) return 1;
+      return inPond ? 1 : 1.07;
+    }
+    getKeeperSpeedMult(k, inPond) {
+      return inPond ? 0.62 : 1;
+    }
+    drawZones(c, t) {
+      // Gentle pulsing shoreline foam rings marking shallow tidal coves
+      this.park.ponds.forEach(pd => {
+        const pulse = 1.04 + Math.sin(t * 2.6 + pd.x) * 0.04;
+        drawGroundEllipse(pd.x, pd.y, pd.rx * pulse, pd.ry * pulse, 'rgba(255, 255, 255, 0.14)', 'rgba(235, 252, 255, 0.5)', 1.8);
+      });
+    }
+    getStatusLabel(p, inPond) {
+      if (p.balloonTimer > 0) return '';
+      return inPond ? 'Tidal Cove' : '';
+    }
   }
 
   class DesertTheme extends BaseBiomeTheme {
@@ -2649,6 +2767,47 @@
       // Carved sandstone pyramid obelisk cap
       c.fillStyle = '#e8cba0'; c.strokeStyle = '#6e4222'; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(x - 14, y - 76); c.lineTo(x, y - 98); c.lineTo(x + 14, y - 76); c.closePath(); c.fill(); c.stroke();
+    }
+    get mechanicName() { return 'Oasis & Soft Sand'; }
+    get mechanicDesc() { return 'Oasis boosts speed 28%; dunes slow runners'; }
+    buildZones() {
+      this.zones = [
+        ...this.park.ponds.map(pd => ({ kind: 'oasis', x: pd.x, y: pd.y, rx: pd.rx + 46, ry: pd.ry + 40 })),
+        { kind: 'sand', x: 220, y: 780, rx: 66, ry: 58 },
+        { kind: 'sand', x: 620, y: 260, rx: 66, ry: 58 },
+        { kind: 'sand', x: 1020, y: 1300, rx: 66, ry: 58 },
+        { kind: 'sand', x: 1420, y: 260, rx: 66, ry: 58 }
+      ];
+    }
+    drawZones(c, t) {
+      this.zones.forEach(z => {
+        if (z.kind === 'oasis') {
+          const pulse = 1 + Math.sin(t * 2.1 + z.x) * 0.03;
+          drawGroundEllipse(z.x, z.y, z.rx * pulse, z.ry * pulse, 'rgba(66, 178, 138, 0.22)', 'rgba(84, 212, 168, 0.45)', 2);
+        } else {
+          drawGroundEllipse(z.x, z.y, z.rx, z.ry, 'rgba(176, 108, 42, 0.5)', 'rgba(128, 72, 24, 0.55)', 2);
+          const sx = worldToScreenX(z.x), sy = worldToScreenY(z.y);
+          c.strokeStyle = 'rgba(255, 224, 168, 0.62)'; c.lineWidth = 1.9;
+          [-10, 0, 10].forEach(dy => {
+            c.beginPath(); c.moveTo(sx - 24, sy + dy); c.quadraticCurveTo(sx, sy + dy - 5, sx + 24, sy + dy); c.stroke();
+          });
+        }
+      });
+    }
+    getPlayerSpeedMult(p) {
+      if (p.balloonTimer > 0) return 1;
+      if (this.zoneAt(p.x, p.y, 'oasis')) return 1.28;
+      if (this.zoneAt(p.x, p.y, 'sand')) return 0.82;
+      return 1;
+    }
+    getKeeperSpeedMult(k) {
+      return this.zoneAt(k.x, k.y, 'sand') ? 0.84 : 1;
+    }
+    getStatusLabel(p) {
+      if (p.balloonTimer > 0) return '';
+      if (this.zoneAt(p.x, p.y, 'oasis')) return 'Oasis Boost!';
+      if (this.zoneAt(p.x, p.y, 'sand')) return 'Soft Sand';
+      return '';
     }
   }
 
@@ -2723,6 +2882,48 @@
         c.beginPath(); c.arc(mx, my, m.r * 0.95, 0, Math.PI * 2); c.fill();
       });
     }
+    get mechanicName() { return 'Glacier Ice'; }
+    get mechanicDesc() { return 'Glide fast with slippery momentum; slows keepers'; }
+    buildZones() {
+      this.zones = [1, 4, 5, 6, 8].map(idx => {
+        const n = this.park.nodes[idx];
+        return { kind: 'ice', x: n.x, y: n.y, rx: n.r * 0.88, ry: n.r * 0.84 };
+      });
+    }
+    drawZones(c, t) {
+      this.zones.forEach(z => {
+        drawGroundEllipse(z.x, z.y, z.rx, z.ry, 'rgba(182, 228, 252, 0.56)', 'rgba(232, 248, 255, 0.78)', 2.4);
+        drawGroundEllipse(z.x - z.rx * 0.2, z.y - z.ry * 0.16, z.rx * 0.45, z.ry * 0.25, 'rgba(255, 255, 255, 0.38)');
+        const sx = worldToScreenX(z.x + Math.sin(t * 1.4 + z.x) * 14);
+        const sy = worldToScreenY(z.y - z.ry * 0.2);
+        c.strokeStyle = 'rgba(255, 255, 255, 0.6)'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(sx - 10, sy + 4); c.lineTo(sx + 10, sy - 4); c.stroke();
+      });
+    }
+    getPlayerSpeedMult(p) {
+      if (p.balloonTimer > 0) return 1;
+      return this.zoneAt(p.x, p.y, 'ice') ? 1.18 : 1;
+    }
+    getKeeperSpeedMult(k) {
+      return this.zoneAt(k.x, k.y, 'ice') ? 0.82 : 1;
+    }
+    applyPlayerMomentum(p, vx, vy, dt) {
+      const onIce = p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'ice');
+      if (typeof p.iceVx !== 'number') { p.iceVx = 0; p.iceVy = 0; }
+      const invDt = dt > 0.0001 ? 1 / dt : 60;
+      const targetVx = vx * invDt, targetVy = vy * invDt;
+      if (onIce) {
+        const blend = Math.min(1, dt * 3.8);
+        p.iceVx += (targetVx - p.iceVx) * blend;
+        p.iceVy += (targetVy - p.iceVy) * blend;
+        return { vx: p.iceVx * dt, vy: p.iceVy * dt };
+      }
+      p.iceVx *= 0.6; p.iceVy *= 0.6;
+      return { vx, vy };
+    }
+    getStatusLabel(p) {
+      return (p.balloonTimer <= 0 && this.zoneAt(p.x, p.y, 'ice')) ? 'Glacier Ice!' : '';
+    }
   }
 
   class TwilightTheme extends BaseBiomeTheme {
@@ -2784,6 +2985,25 @@
         c.fillStyle = `${this.moteColor} ${(m.alpha * pulse).toFixed(3)})`;
         c.beginPath(); c.arc(mx, my, m.r * 1.15, 0, Math.PI * 2); c.fill();
       });
+    }
+    get mechanicName() { return 'Lantern Shadows'; }
+    get mechanicDesc() { return 'Shadows cut sight 35%; lamps reveal you'; }
+    isLitByLamp(x, y) {
+      return props.some(pr => pr.type === 'lamp' && dist(x, y, pr.x, pr.y) < 118);
+    }
+    getSightRangeMult(p) {
+      if (p.balloonTimer > 0) return 1;
+      return this.isLitByLamp(p.x, p.y) ? 1.25 : 0.65;
+    }
+    getKeeperConeLength(k) {
+      return k.state === 'chase' ? 156 : 138;
+    }
+    getPlayerAlphaMult(p) {
+      return this.isLitByLamp(p.x, p.y) ? 1 : 0.78;
+    }
+    getStatusLabel(p) {
+      if (p.balloonTimer > 0) return '';
+      return this.isLitByLamp(p.x, p.y) ? 'Lit by Lamp!' : 'In Shadow';
     }
   }
 
@@ -2865,6 +3085,7 @@
     gateOpenProgress = 0;
     buildCollisionMask(park);
     activeTheme.buildTextures(ctx);
+    activeTheme.buildZones();
     populateScenery(park, activeTheme);
 
     park.runtimeEnclosures = park.enclosures.map(e => {
@@ -3047,6 +3268,10 @@
       b.addEventListener('click', () => { sfx.unlock(); selectedParkIdx = idx; loadPark(selectedParkIdx, true); buildTitleUI(); });
       zp.appendChild(b);
     });
+    const infoEl = document.getElementById('biomeInfoLine');
+    if (infoEl && park && activeTheme) {
+      infoEl.innerHTML = `<strong>${park.layout}</strong> &bull; ${activeTheme.mechanicName}: ${activeTheme.mechanicDesc}`;
+    }
   }
 
   function updateHUD() {
@@ -3070,7 +3295,8 @@
     else if (player.stampedeTimer > 0) buff = 'Stampede!';
     else if (player.dashTimer > 0) buff = 'Sprint!';
     else if (player.slideTimer > 0) buff = 'Belly Slide!';
-    if (buff) { buffTag.style.display = 'block'; buffTag.textContent = buff; } else buffTag.style.display = 'none';
+    else if (mode === 'playing' && activeTheme) buff = activeTheme.getStatusLabel(player, isInPond(player.x, player.y));
+    if (buff && mode === 'playing') { buffTag.style.display = 'block'; buffTag.textContent = buff; } else buffTag.style.display = 'none';
 
     abilitySvg.innerHTML = player.animal.iconSvg;
     abilityOrbLabel.textContent = player.abilityCd > 0 ? `${Math.ceil(player.abilityCd)}s` : player.animal.ability;
@@ -3282,8 +3508,10 @@
       if (Math.abs(ix) > 0.12) p.flip = ix >= 0 ? 1 : -1;
     }
 
+    const pInPond = isInPond(p.x, p.y);
     let spd = p.animal.speed;
-    if (isInPond(p.x, p.y) && p.balloonTimer <= 0) spd *= p.animal.waterMult;
+    if (pInPond && p.balloonTimer <= 0) spd *= p.animal.waterMult;
+    if (activeTheme) spd *= activeTheme.getPlayerSpeedMult(p, pInPond);
     if (p.dashTimer > 0) spd *= 1.8;
     if (p.stampedeTimer > 0) spd *= 1.55;
     if (p.slideTimer > 0) spd *= 1.72;
@@ -3291,7 +3519,11 @@
     if (p.boxTimer > 0) spd *= 0.85;
 
     const floating = p.balloonTimer > 0;
-    const vx = ix * spd * dt, vy = iy * spd * dt;
+    let vx = ix * spd * dt, vy = iy * spd * dt;
+    if (activeTheme) {
+      const m = activeTheme.applyPlayerMomentum(p, vx, vy, dt);
+      vx = m.vx; vy = m.vy;
+    }
     moveWithSmoothSlide(p, vx, vy, p.radius, floating);
 
     if (!floating && !isWalkablePoint(p.x, p.y)) {
@@ -3377,7 +3609,7 @@
 
     // Keepers
     const hidden = p.camoTimer > 0 || p.boxTimer > 0 || p.balloonTimer > 0;
-    const sightRange = 250 * p.animal.stealth;
+    const sightRange = 250 * p.animal.stealth * (activeTheme ? activeTheme.getSightRangeMult(p) : 1);
 
     keepers.forEach(k => {
       k.animT += dt;
@@ -3432,6 +3664,7 @@
         if (dist(k.x, k.y, tx, ty) < 34) k.routeIdx = (k.routeIdx + 1) % k.route.length;
       }
 
+      if (activeTheme) sp *= activeTheme.getKeeperSpeedMult(k, isInPond(k.x, k.y));
       k.angle = Math.atan2(ty - k.y, tx - k.x);
       const mx = Math.cos(k.angle) * sp * dt, my = Math.sin(k.angle) * sp * dt;
       const kox = k.x, koy = k.y;
@@ -3640,6 +3873,9 @@
       ctx.fillStyle = '#ffe582';
       ctx.beginPath(); ctx.arc(lp1x - 2, lp1y - 2, 1.3, 0, Math.PI * 2); ctx.fill();
     });
+
+    // Biome signature mechanic zones (tall grass, jungle mist, tidal foam, oasis/sand, glacier ice)
+    if (activeTheme) activeTheme.drawZones(ctx, elapsed);
 
     // Freedom boulevard beyond the Exit Gate!
     const freedomX = worldToScreenX(park.gate.x + 120), freedomY = worldToScreenY(park.gate.y);
@@ -3961,7 +4197,8 @@
           if (k.state === 'patrol' || k.state === 'chase') {
             ctx.save(); ctx.translate(tx, ty); ctx.scale(1, ISO_Y);
             ctx.fillStyle = k.state === 'chase' ? 'rgba(255,82,82,0.19)' : 'rgba(255,245,175,0.15)';
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 92, k.angle - 0.55, k.angle + 0.55); ctx.closePath(); ctx.fill();
+            const coneLen = activeTheme ? activeTheme.getKeeperConeLength(k) : 92;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, coneLen, k.angle - 0.55, k.angle + 0.55); ctx.closePath(); ctx.fill();
             ctx.restore();
           }
           ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(tx, ty, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -4098,6 +4335,7 @@
     ctx.translate(tx, ty);
     if (p.invulnTimer > 0 && Math.floor(elapsed * 14) % 2 === 0) ctx.globalAlpha = 0.45;
     if (p.camoTimer > 0) ctx.globalAlpha = 0.34;
+    else if (activeTheme && p.balloonTimer <= 0) ctx.globalAlpha *= activeTheme.getPlayerAlphaMult(p);
 
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath(); ctx.ellipse(0, 1, p.radius * (lift > 0 ? 0.72 : 1), p.radius * 0.42, 0, 0, Math.PI * 2); ctx.fill();
