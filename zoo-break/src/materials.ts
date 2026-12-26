@@ -1,0 +1,455 @@
+import * as THREE from 'three';
+import { GRASS_PATCHES, KIOSK_POS, PATHS, quadPoint } from './layout';
+
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+let cachedToonRamp: THREE.DataTexture | null = null;
+let cachedOutlineMat: THREE.MeshBasicMaterial | null = null;
+
+export function getToonGradient(): THREE.DataTexture {
+  if (cachedToonRamp) return cachedToonRamp;
+  // Warm 4-band storybook cel-shading ramp
+  const colors = new Uint8Array([
+    126, 122, 118, 255,
+    178, 176, 170, 255,
+    224, 222, 218, 255,
+    255, 255, 252, 255,
+  ]);
+  const tex = new THREE.DataTexture(colors, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedToonRamp = tex;
+  return tex;
+}
+
+export function getInkOutlineMat(): THREE.MeshBasicMaterial {
+  if (cachedOutlineMat) return cachedOutlineMat;
+  cachedOutlineMat = new THREE.MeshBasicMaterial({
+    color: 0x352417,
+    side: THREE.BackSide,
+  });
+  return cachedOutlineMat;
+}
+
+export function toonMat(
+  color: number,
+  extra: Partial<THREE.MeshToonMaterialParameters> = {}
+): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({
+    color,
+    gradientMap: getToonGradient(),
+    ...extra,
+  });
+}
+
+/**
+ * Adds a subtle inverted-hull storybook ink outline around a 3D mesh.
+ * Tagged with userData.isOutline so Eco quality mode can optionally toggle prop outlines.
+ */
+export function addInkOutline(
+  mesh: THREE.Mesh,
+  thickness = 1.07,
+  isHero = true
+): THREE.Mesh {
+  const outline = new THREE.Mesh(mesh.geometry, getInkOutlineMat());
+  outline.scale.setScalar(thickness);
+  outline.userData.isOutline = true;
+  outline.userData.isHeroOutline = isHero;
+  outline.castShadow = false;
+  outline.receiveShadow = false;
+  mesh.add(outline);
+  return outline;
+}
+
+function makeCanvasTex(
+  w: number,
+  h: number,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+  repeatX = 1,
+  repeatY = 1
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
+export function makeFurTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(128, 128, (ctx, w, h) => {
+    const rand = seeded(3101);
+    ctx.fillStyle = '#a8693b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 320; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const len = 5 + rand() * 8;
+      ctx.strokeStyle = rand() > 0.45 ? 'rgba(210, 150, 92, 0.36)' : 'rgba(98, 54, 24, 0.34)';
+      ctx.lineWidth = 1.4 + rand() * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 3, y + len);
+      ctx.stroke();
+    }
+  });
+}
+
+export function makeWoodPlankTexture(repeatX = 1, repeatY = 1): THREE.CanvasTexture {
+  return makeCanvasTex(
+    192,
+    192,
+    (ctx, w, h) => {
+      const rand = seeded(4411);
+      ctx.fillStyle = '#9a683b';
+      ctx.fillRect(0, 0, w, h);
+      const planks = 6;
+      const pw = w / planks;
+      const shades = ['#9f6d3e', '#8e5e34', '#ab7846', '#946338'];
+      for (let i = 0; i < planks; i++) {
+        ctx.fillStyle = shades[i % shades.length];
+        ctx.fillRect(i * pw + 1.5, 0, pw - 3, h);
+        // Wood grain streaks
+        for (let g = 0; g < 12; g++) {
+          const gx = i * pw + 3 + rand() * (pw - 6);
+          ctx.strokeStyle = rand() > 0.5 ? 'rgba(62, 36, 16, 0.24)' : 'rgba(232, 188, 126, 0.2)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.bezierCurveTo(gx + (rand() - 0.5) * 4, h * 0.33, gx + (rand() - 0.5) * 4, h * 0.66, gx, h);
+          ctx.stroke();
+        }
+        // Plank seam
+        ctx.fillStyle = 'rgba(48, 28, 14, 0.55)';
+        ctx.fillRect(i * pw, 0, 2, h);
+      }
+    },
+    repeatX,
+    repeatY
+  );
+}
+
+export function makeThatchTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(256, 256, (ctx, w, h) => {
+    const rand = seeded(5209);
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#e5bf62');
+    g.addColorStop(0.55, '#d4a649');
+    g.addColorStop(1, '#ba8934');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Layered horizontal reed tiers
+    for (let tier = 0; tier < 5; tier++) {
+      const ty = (tier + 1) * (h / 5);
+      ctx.fillStyle = 'rgba(110, 72, 22, 0.24)';
+      ctx.fillRect(0, ty - 4, w, 5);
+    }
+    // Crisp golden straw fibers
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 650; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const len = 14 + rand() * 24;
+      ctx.strokeStyle =
+        rand() > 0.55
+          ? 'rgba(255, 238, 168, 0.45)'
+          : rand() > 0.25
+            ? 'rgba(146, 98, 30, 0.38)'
+            : 'rgba(92, 58, 18, 0.34)';
+      ctx.lineWidth = 1.6 + rand() * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 5, y + len);
+      ctx.stroke();
+    }
+  });
+}
+
+export function makeBarkTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(128, 192, (ctx, w, h) => {
+    const rand = seeded(6821);
+    ctx.fillStyle = '#7e5230';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 120; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const len = 18 + rand() * 36;
+      ctx.strokeStyle = rand() > 0.45 ? 'rgba(54, 30, 14, 0.42)' : 'rgba(196, 146, 96, 0.28)';
+      ctx.lineWidth = 2 + rand() * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + (rand() - 0.5) * 6, y + len * 0.5, x + (rand() - 0.5) * 4, y + len);
+      ctx.stroke();
+    }
+  });
+}
+
+export function makeFoliageTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(192, 192, (ctx, w, h) => {
+    const rand = seeded(7731);
+    ctx.fillStyle = '#689d3a';
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#497d2c', '#5c9335', '#7cb342', '#9acb52', '#c2dc64'];
+    for (let i = 0; i < 240; i++) {
+      const x = rand() * w;
+      const y = rand() * h;
+      const rx = 8 + rand() * 14;
+      const ry = 5 + rand() * 9;
+      ctx.fillStyle = cols[Math.floor(rand() * cols.length)];
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+export function makeKhakiTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(128, 128, (ctx, w, h) => {
+    const rand = seeded(2904);
+    ctx.fillStyle = '#c8ac78';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 220; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 244, 214, 0.16)' : 'rgba(98, 76, 42, 0.14)';
+      ctx.fillRect(rand() * w, rand() * h, 4, 2);
+    }
+    // Subtle safari chest pockets & button placket
+    ctx.strokeStyle = 'rgba(84, 62, 34, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 44, 28, 28);
+    ctx.strokeRect(80, 44, 28, 28);
+    ctx.beginPath();
+    ctx.moveTo(64, 24);
+    ctx.lineTo(64, 118);
+    ctx.stroke();
+  });
+}
+
+export function makeBrickTexture(): THREE.CanvasTexture {
+  return makeCanvasTex(
+    256,
+    128,
+    (ctx) => {
+      const rand = seeded(5511);
+      ctx.fillStyle = '#6f513b';
+      ctx.fillRect(0, 0, 256, 128);
+      const cols = ['#b86644', '#c2714d', '#a6593a', '#c97b56'];
+      for (let r = 0; r < 6; r++) {
+        const off = (r % 2) * 21;
+        for (let col = -1; col < 7; col++) {
+          ctx.fillStyle = cols[Math.floor(rand() * cols.length)];
+          ctx.beginPath();
+          ctx.roundRect(col * 42 + off + 2, r * 21.5 + 2, 38, 17.5, 2.5);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 236, 200, 0.18)';
+          ctx.fillRect(col * 42 + off + 4, r * 21.5 + 3.5, 34, 4);
+        }
+      }
+    },
+    1.5,
+    1.2
+  );
+}
+
+function buildCobbleTile(): HTMLCanvasElement {
+  const tile = document.createElement('canvas');
+  tile.width = 160;
+  tile.height = 160;
+  const tc = tile.getContext('2d')!;
+  const rand = seeded(8123);
+
+  tc.fillStyle = '#977b55';
+  tc.fillRect(0, 0, 160, 160);
+  const cols = ['#e3ca9e', '#d7ba8c', '#ecd9b4', '#ccb184', '#dfc395'];
+  const rowH = 20;
+  for (let row = 0; row < 8; row++) {
+    const y = row * rowH;
+    const off = (row % 2) * 16;
+    let x = -28 + off;
+    while (x < 184) {
+      const w = 22 + Math.floor(rand() * 12);
+      const h = rowH - 3;
+      const col = cols[Math.floor(rand() * cols.length)];
+      for (const ox of [0, -160, 160]) {
+        const dx = x + ox;
+        if (dx + w < -4 || dx > 164) continue;
+        tc.fillStyle = col;
+        tc.strokeStyle = 'rgba(84, 62, 38, 0.5)';
+        tc.lineWidth = 1.5;
+        tc.beginPath();
+        tc.roundRect(dx + 1.4, y + 1.4, w - 2.8, h, 4.5);
+        tc.fill();
+        tc.stroke();
+
+        tc.fillStyle = 'rgba(255, 248, 224, 0.34)';
+        tc.beginPath();
+        tc.roundRect(dx + 3, y + 2.8, w - 6, h * 0.32, 2.5);
+        tc.fill();
+      }
+      x += w;
+    }
+  }
+  return tile;
+}
+
+export function makeGroundAndPathTexture(slabW: number, slabD: number): THREE.CanvasTexture {
+  const W = 2048;
+  const H = 1344;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  const rand = seeded(1234);
+
+  const toU = (x: number) => ((x + slabW / 2) / slabW) * W;
+  const toV = (z: number) => ((z + slabD / 2) / slabD) * H;
+  const pxPerM = W / slabW;
+
+  // 1. Seamless golden-hour savanna meadow
+  const g = ctx.createLinearGradient(0, H, W, 0);
+  g.addColorStop(0, '#6a9039');
+  g.addColorStop(0.5, '#82a545');
+  g.addColorStop(1, '#a6ba55');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 260; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const r = 48 + rand() * 110;
+    const warm = rand() > 0.45;
+    const rg = ctx.createRadialGradient(x, y, 4, x, y, r);
+    rg.addColorStop(0, warm ? 'rgba(222, 214, 110, 0.17)' : 'rgba(46, 80, 30, 0.16)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 1300; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(182, 208, 88, 0.34)' : 'rgba(54, 88, 32, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (rand() - 0.5) * 6, y - 6 - rand() * 8);
+    ctx.stroke();
+  }
+
+  // Soft dirt apron under keeper kiosk
+  const kg = ctx.createRadialGradient(
+    toU(KIOSK_POS.x - 0.3),
+    toV(KIOSK_POS.z + 0.35),
+    14,
+    toU(KIOSK_POS.x - 0.3),
+    toV(KIOSK_POS.z + 0.35),
+    230
+  );
+  kg.addColorStop(0, 'rgba(176, 134, 82, 0.74)');
+  kg.addColorStop(0.65, 'rgba(154, 122, 72, 0.34)');
+  kg.addColorStop(1, 'rgba(154, 122, 72, 0)');
+  ctx.fillStyle = kg;
+  ctx.beginPath();
+  ctx.arc(toU(KIOSK_POS.x - 0.3), toV(KIOSK_POS.z + 0.35), 230, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Unified seamless cobblestone walkway
+  const strokePaths = (target: CanvasRenderingContext2D, extraPx: number, color: string) => {
+    target.strokeStyle = color;
+    target.lineCap = 'round';
+    target.lineJoin = 'round';
+    PATHS.forEach((seg) => {
+      target.lineWidth = seg.halfWidth * 2 * pxPerM + extraPx;
+      target.beginPath();
+      target.moveTo(toU(seg.a.x), toV(seg.a.z));
+      target.quadraticCurveTo(toU(seg.ctrl.x), toV(seg.ctrl.z), toU(seg.b.x), toV(seg.b.z));
+      target.stroke();
+    });
+  };
+
+  strokePaths(ctx, 42, 'rgba(54, 68, 28, 0.32)');
+  strokePaths(ctx, 26, '#c2aa85');
+  strokePaths(ctx, 4, '#6e563a');
+
+  const pathLayer = document.createElement('canvas');
+  pathLayer.width = W;
+  pathLayer.height = H;
+  const pctx = pathLayer.getContext('2d')!;
+  strokePaths(pctx, 0, '#ffffff');
+  pctx.globalCompositeOperation = 'source-in';
+  const pat = pctx.createPattern(buildCobbleTile(), 'repeat');
+  if (pat) {
+    pctx.fillStyle = pat;
+    pctx.fillRect(0, 0, W, H);
+  }
+  pctx.globalCompositeOperation = 'source-atop';
+  const wash = pctx.createLinearGradient(0, H, W, 0);
+  wash.addColorStop(0, 'rgba(84, 64, 38, 0.12)');
+  wash.addColorStop(1, 'rgba(255, 246, 206, 0.18)');
+  pctx.fillStyle = wash;
+  pctx.fillRect(0, 0, W, H);
+  ctx.drawImage(pathLayer, 0, 0);
+
+  // Painted grass tufts hugging the cobblestone curb edges for organic blending
+  for (let i = 0; i < 84; i++) {
+    const seg = PATHS[Math.floor(rand() * (PATHS.length - 1))];
+    const t = rand();
+    const p = quadPoint(seg, t);
+    const p2 = quadPoint(seg, Math.min(1, t + 0.03));
+    const ang = Math.atan2(p2.z - p.z, p2.x - p.x);
+    const side = rand() > 0.5 ? 1 : -1;
+    const gx = toU(p.x - Math.sin(ang) * side * (seg.halfWidth + 0.1));
+    const gy = toV(p.z + Math.cos(ang) * side * (seg.halfWidth + 0.1));
+    ctx.strokeStyle = rand() > 0.4 ? '#4d7e2e' : '#73a33e';
+    ctx.lineWidth = 2.6;
+    for (let b = -1; b <= 1; b++) {
+      ctx.beginPath();
+      ctx.moveTo(gx + b * 4, gy + 2);
+      ctx.lineTo(gx + b * 8, gy - 10 - rand() * 6);
+      ctx.stroke();
+    }
+  }
+
+  // 3. Soft soil beds beneath the tall-grass alcoves
+  GRASS_PATCHES.forEach((patch) => {
+    patch.lobes.forEach((l) => {
+      const cx = toU(l.x);
+      const cy = toV(l.z);
+      const rx = l.rx * pxPerM * 1.1;
+      const ry = l.rz * pxPerM * 1.1;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
+      const gg = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+      gg.addColorStop(0, 'rgba(52, 80, 26, 0.72)');
+      gg.addColorStop(0.68, 'rgba(80, 112, 38, 0.48)');
+      gg.addColorStop(1, 'rgba(80, 112, 38, 0)');
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}

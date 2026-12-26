@@ -19,7 +19,7 @@ import {
 } from './layout';
 import {
   ArticulatedKeeper,
-  ArticulatedMonkey,
+  MonkeyRig,
   buildAcaciaTree3D,
   buildBarrel3D,
   buildCage3D,
@@ -27,11 +27,12 @@ import {
   buildGoldenKey3D,
   buildKeeper3D,
   buildKiosk3D,
-  buildMonkey3D,
   makeBrickTexture,
   makeGroundAndPathTexture,
   toonMat,
 } from './models';
+import { makeWoodPlankTexture } from './materials';
+import { BaseAnimalRig } from './rigs/BaseAnimalRig';
 import type { GameUI, QualityMode } from './ui';
 
 interface GrassInstance {
@@ -65,7 +66,7 @@ export class SavannaDiorama {
   private elapsed = 0;
   private finished = false;
 
-  private monkey: ArticulatedMonkey;
+  private monkey: BaseAnimalRig;
   private cageMesh: THREE.Group;
   private keeper: ArticulatedKeeper;
   private keyMesh: THREE.Group;
@@ -165,7 +166,7 @@ export class SavannaDiorama {
     this.keyMesh.position.set(KEY_POS.x, 0.65, KEY_POS.z);
     this.scene.add(this.keyMesh);
 
-    this.monkey = buildMonkey3D();
+    this.monkey = new MonkeyRig();
     this.monkey.root.position.set(this.playerX, 0, this.playerZ);
     this.scene.add(this.monkey.root);
 
@@ -218,6 +219,11 @@ export class SavannaDiorama {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
+    this.scene.traverse((obj) => {
+      if (obj.userData?.isOutline && !obj.userData?.isHeroOutline) {
+        obj.visible = !this.isEco;
+      }
+    });
     this.onResize();
   }
 
@@ -339,8 +345,9 @@ export class SavannaDiorama {
   }
 
   private buildFencesAndProps(): void {
-    const woodMat = toonMat(0x8f5f35);
-    const railMat = toonMat(0xaa7846);
+    const fenceTex = makeWoodPlankTexture(1, 1);
+    const woodMat = toonMat(0xead2b4, { map: fenceTex });
+    const railMat = toonMat(0xf5e0c2, { map: fenceTex });
 
     FENCES.forEach((run) => {
       run.points.forEach((pt, idx) => {
@@ -603,20 +610,16 @@ export class SavannaDiorama {
     this.playerHidden = !this.caged && Boolean(isPointInTallGrass(this.playerX, this.playerZ));
     if (this.playerHidden) this.hiddenTime += dt;
 
-    const animSpd = input.sprint ? 16 : 11;
     const moving = !this.caged && mag > 0.08;
-    const stride = moving ? Math.sin(this.elapsed * animSpd) : 0;
-    const hop = moving ? Math.abs(stride) * 0.12 : 0;
-    const crouchY = this.playerHidden ? 0.78 : 1.0;
-
-    this.monkey.root.position.set(this.playerX, 0.02 + hop, this.playerZ);
+    this.monkey.root.position.set(this.playerX, 0.02, this.playerZ);
     this.monkey.root.rotation.y = this.playerYaw;
-    this.monkey.body.scale.set(1, crouchY, 1);
-    this.monkey.legL.rotation.x = stride * 0.65;
-    this.monkey.legR.rotation.x = -stride * 0.65;
-    this.monkey.armL.rotation.x = -stride * 0.55;
-    this.monkey.armR.rotation.x = stride * 0.55;
-    this.monkey.tail.rotation.z = Math.sin(this.elapsed * 4.5) * 0.25;
+    this.monkey.updateAnimation({
+      elapsed: this.elapsed,
+      moving,
+      sprinting: input.sprint,
+      hidden: this.playerHidden,
+      caged: this.caged,
+    });
     this.monkey.root.visible = this.invulnTimer <= 0 || Math.sin(this.elapsed * 26) > -0.35;
 
     if (this.caged) {
@@ -711,8 +714,9 @@ export class SavannaDiorama {
     const walk = Math.sin(this.elapsed * (isChase ? 12.5 : 8.5));
     this.keeper.root.position.set(this.keeperX, 0.02, this.keeperZ);
     this.keeper.root.rotation.y = this.keeperYaw;
-    this.keeper.legL.rotation.x = walk * 0.5;
-    this.keeper.legR.rotation.x = -walk * 0.5;
+    this.keeper.legL.rotation.x = walk * 0.52;
+    this.keeper.legR.rotation.x = -walk * 0.52;
+    this.keeper.armL.rotation.x = -walk * 0.45;
     this.keeper.netGroup.rotation.x = isChase ? -0.25 + Math.sin(this.elapsed * 14) * 0.2 : Math.sin(this.elapsed * 4) * 0.06;
 
     // Subtle daytime vision arc (coral-red when chasing, soft white when patrolling)
