@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {
-  BARRELS,
   FENCES,
   FREEDOM_X,
   GATE_POS,
@@ -20,13 +19,11 @@ import {
 import {
   ArticulatedKeeper,
   MonkeyRig,
-  buildAcaciaTree3D,
-  buildBarrel3D,
   buildCage3D,
   buildExitWallAndGate3D,
   buildGoldenKey3D,
   buildKeeper3D,
-  buildKiosk3D,
+  buildSmoothPropCard,
   makeBrickTexture,
   makeGroundAndPathTexture,
   toonMat,
@@ -51,13 +48,16 @@ const MAX_CAGES = 3;
 const TAPS_TO_BREAK_FREE = 4;
 const SLAB_W = WORLD.width + 2.4;
 const SLAB_D = WORLD.depth + 2.4;
+const CAM_OFF_X = 6.2;
+const CAM_OFF_Z = 13.4;
+const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 
 export class SavannaDiorama {
   private container: HTMLElement;
   private ui: GameUI;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
-  private camera: THREE.OrthographicCamera;
+  private camera: THREE.PerspectiveCamera;
   private sun: THREE.DirectionalLight;
 
   private isEco = false;
@@ -104,9 +104,9 @@ export class SavannaDiorama {
   private gateOpen = false;
   private gateOpenProg = 0;
 
-  private camTarget = new THREE.Vector3(SPAWN.x, 0.2, SPAWN.z);
-  private viewFrustum = 5.4;
-  private camPitchOffset = 0;
+  private camTarget = new THREE.Vector3(SPAWN.x, 0.35, SPAWN.z);
+  private camDistScale = 1.0;
+  private camHeight = 8.9;
   // Camera ground-plane basis for natural camera-relative WASD/joystick movement
   private camForward = new THREE.Vector3();
   private camRight = new THREE.Vector3();
@@ -117,22 +117,23 @@ export class SavannaDiorama {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x6f943c);
-    this.scene.fog = new THREE.Fog(0xa6bd64, 24, 46);
+    this.scene.fog = new THREE.Fog(0xa6bd64, 30, 58);
 
-    this.camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 70);
+    // Low-FOV 28° perspective camera: clean isometric readability + subtle natural 3D parallax!
+    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 90);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
-    // Warm golden-hour savanna daylight
-    const hemi = new THREE.HemisphereLight(0xfff7d6, 0x4b6a30, 1.05);
+    // Warm golden-hour savanna daylight balanced for 3D toon heroes & hand-painted landmarks
+    const hemi = new THREE.HemisphereLight(0xfff9de, 0x527236, 1.22);
     this.scene.add(hemi);
 
-    this.sun = new THREE.DirectionalLight(0xffe7ab, 1.85);
+    this.sun = new THREE.DirectionalLight(0xffe8ae, 1.65);
     this.sun.position.set(11, 15, 7);
     this.sun.castShadow = true;
     this.sun.shadow.camera.left = -12;
@@ -144,7 +145,7 @@ export class SavannaDiorama {
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun);
 
-    const rim = new THREE.DirectionalLight(0xb2e0ff, 0.42);
+    const rim = new THREE.DirectionalLight(0xb2e0ff, 0.38);
     rim.position.set(-10, 7, -8);
     this.scene.add(rim);
 
@@ -167,14 +168,17 @@ export class SavannaDiorama {
     this.scene.add(this.keyMesh);
 
     this.monkey = new MonkeyRig();
+    this.monkey.root.scale.setScalar(1.18);
     this.monkey.root.position.set(this.playerX, 0, this.playerZ);
     this.scene.add(this.monkey.root);
 
     this.cageMesh = buildCage3D();
+    this.cageMesh.scale.setScalar(1.18);
     this.cageMesh.visible = false;
     this.scene.add(this.cageMesh);
 
     this.keeper = buildKeeper3D();
+    this.keeper.root.scale.setScalar(1.14);
     this.keeper.root.position.set(this.keeperX, 0, this.keeperZ);
     this.scene.add(this.keeper.root);
 
@@ -248,14 +252,11 @@ export class SavannaDiorama {
     const aspect = w / h;
     const isPortrait = h > w;
 
-    // Portrait phones get a tighter frustum & slightly steeper pitch; desktop gets rich isometric framing
-    this.viewFrustum = isPortrait ? 5.9 : 5.1;
-    this.camPitchOffset = isPortrait ? 2.8 : 0;
-
-    this.camera.left = -this.viewFrustum * aspect;
-    this.camera.right = this.viewFrustum * aspect;
-    this.camera.top = this.viewFrustum;
-    this.camera.bottom = -this.viewFrustum;
+    // Warm ~31° desktop hero angle, ~35° mobile portrait angle so faces & animations read clearly!
+    this.camera.fov = isPortrait ? 34 : 28;
+    this.camera.aspect = aspect;
+    this.camDistScale = isPortrait ? 1.22 : 1.0;
+    this.camHeight = isPortrait ? 11.4 : 8.9;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
   };
@@ -373,21 +374,20 @@ export class SavannaDiorama {
       });
     });
 
-    const kiosk = buildKiosk3D();
-    kiosk.position.set(KIOSK_POS.x, 0, KIOSK_POS.z);
-    kiosk.rotation.y = 0.22;
+    // Hand-painted storybook Kiosk (with built-in barrels!) — smooth anti-aliased alpha + real 3D shadow!
+    const kiosk = buildSmoothPropCard('./assets/kiosk.png', 3.1, 3.06, -0.08);
+    kiosk.position.set(KIOSK_POS.x - 0.3, 0, KIOSK_POS.z + 0.1);
+    kiosk.rotation.y = BILLBOARD_YAW;
     this.scene.add(kiosk);
 
-    BARRELS.forEach((b) => {
-      const m = buildBarrel3D();
-      m.position.set(b.x, 0, b.z);
-      this.scene.add(m);
-    });
-
-    TREES.forEach((t) => {
-      const tree = buildAcaciaTree3D(t.tint);
+    // Hand-painted storybook Savanna Trees — smooth anti-aliased alpha + real shaped canopy shadows!
+    TREES.forEach((t, i) => {
+      const w = 3.55 * t.scale;
+      const h = 3.35 * t.scale;
+      const tree = buildSmoothPropCard('./assets/tree.png', w, h, -0.08);
       tree.position.set(t.x, 0, t.z);
-      tree.scale.setScalar(t.scale);
+      tree.rotation.y = BILLBOARD_YAW;
+      if (i % 2 === 1) tree.scale.x = -1;
       this.scene.add(tree);
     });
 
@@ -790,14 +790,18 @@ export class SavannaDiorama {
   }
 
   private updateCamera(dt: number): void {
-    const desiredX = Math.max(-3.6, Math.min(4.6, this.playerX + Math.sin(this.playerYaw) * 0.5));
-    const desiredZ = Math.max(-2.2, Math.min(2.2, this.playerZ + Math.cos(this.playerYaw) * 0.25));
+    const desiredX = Math.max(-3.8, Math.min(4.6, this.playerX + Math.sin(this.playerYaw) * 0.55));
+    const desiredZ = Math.max(-2.2, Math.min(2.2, this.playerZ + Math.cos(this.playerYaw) * 0.3));
     this.camTarget.x += (desiredX - this.camTarget.x) * Math.min(1, dt * 6);
     this.camTarget.z += (desiredZ - this.camTarget.z) * Math.min(1, dt * 6);
 
-    // Classic golden ~38° isometric vantage!
-    this.camera.position.set(this.camTarget.x + 7.4, 11.4 + this.camPitchOffset, this.camTarget.z + 10.6);
-    this.camera.lookAt(this.camTarget.x, 0.2, this.camTarget.z);
+    // Warm ~31–35° hero vantage showing character faces, animations, and tall upright storybook trees!
+    this.camera.position.set(
+      this.camTarget.x + CAM_OFF_X * this.camDistScale,
+      this.camHeight,
+      this.camTarget.z + CAM_OFF_Z * this.camDistScale
+    );
+    this.camera.lookAt(this.camTarget.x, 0.42, this.camTarget.z);
 
     // Compute camera ground-plane basis for natural camera-relative movement
     this.camera.getWorldDirection(this.camForward);

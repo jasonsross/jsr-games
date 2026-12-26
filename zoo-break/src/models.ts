@@ -13,6 +13,60 @@ import { AnimalAnimState, BaseAnimalRig } from './rigs/BaseAnimalRig';
 
 export { makeBrickTexture, makeGroundAndPathTexture, toonMat } from './materials';
 
+const texLoader = new THREE.TextureLoader();
+
+/**
+ * Renders a hand-painted transparent PNG prop in 3D space with silky anti-aliased edges
+ * (transparent: true, no jagged alphaTest cutout on the visible mesh) paired with an
+ * invisible alpha-cutout shadow caster so it still casts real shaped 3D shadows!
+ */
+export function buildSmoothPropCard(
+  url: string,
+  worldW: number,
+  worldH: number,
+  tiltX = -0.1
+): THREE.Group {
+  const texture = texLoader.load(url);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+
+  const geo = new THREE.PlaneGeometry(worldW, worldH);
+  geo.translate(0, worldH / 2, 0);
+
+  // 1. Visible silky anti-aliased painted card
+  const visMat = new THREE.MeshStandardMaterial({
+    map: texture,
+    transparent: true,
+    alphaTest: 0.02,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const visMesh = new THREE.Mesh(geo, visMat);
+  visMesh.rotation.x = tiltX;
+  visMesh.castShadow = false;
+  visMesh.receiveShadow = false;
+
+  // 2. Invisible alpha-cutout shadow-caster mesh (casts real shaped canopy/roof shadows!)
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: texture,
+    alphaTest: 0.45,
+    colorWrite: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const shadowMesh = new THREE.Mesh(geo, shadowMat);
+  shadowMesh.rotation.x = tiltX;
+  shadowMesh.castShadow = true;
+  shadowMesh.receiveShadow = false;
+
+  const group = new THREE.Group();
+  group.add(shadowMesh, visMesh);
+  return group;
+}
+
 /**
  * Sculpted storybook 3D Monkey rig with painted fur texture, expressive face
  * (muzzle, eye shine, rosy cheeks, brows, smile), ink outlines, and smooth limb/tail animation.
