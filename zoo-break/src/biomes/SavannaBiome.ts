@@ -19,7 +19,7 @@ export class SavannaBiome extends BaseBiome {
   };
 
   getSightRange(_x: number, _z: number, inTallGrass: boolean, _lamps: Vec2[]): number {
-    return inTallGrass ? 1.2 : 3.25;
+    return inTallGrass ? 1.45 : 4.2;
   }
 
   getStealthStatus(_x: number, _z: number, inTallGrass: boolean, _lamps: Vec2[]) {

@@ -48,6 +48,19 @@ export class SoundFX {
     this.tone(780, 960, 0.12, 'triangle', 0.12, 0.09);
   }
 
+  playSuspicious(): void {
+    this.tone(340, 450, 0.1, 'sine', 0.11);
+    this.tone(440, 520, 0.11, 'sine', 0.09, 0.08);
+  }
+
+  playNetSwipe(): void {
+    this.tone(560, 170, 0.14, 'triangle', 0.13);
+  }
+
+  playNetMiss(): void {
+    this.tone(190, 90, 0.12, 'sine', 0.11);
+  }
+
   playNetCapture(): void {
     this.tone(320, 120, 0.18, 'sawtooth', 0.12);
     this.tone(180, 95, 0.22, 'triangle', 0.16, 0.05);

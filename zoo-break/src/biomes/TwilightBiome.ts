@@ -23,8 +23,8 @@ export class TwilightBiome extends BaseBiome {
   }
 
   getSightRange(x: number, z: number, inTallGrass: boolean, lamps: Vec2[]): number {
-    if (inTallGrass) return 1.15;
-    return this.isLitByLamp(x, z, lamps) ? 4.0 : 2.35;
+    if (inTallGrass) return 1.3;
+    return this.isLitByLamp(x, z, lamps) ? 4.6 : 2.7;
   }
 
   getStealthStatus(x: number, z: number, inTallGrass: boolean, lamps: Vec2[]) {

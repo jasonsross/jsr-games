@@ -291,13 +291,18 @@ export interface ArticulatedKeeper {
   legR: THREE.Group;
   armL: THREE.Group;
   netGroup: THREE.Group;
+  netRig: THREE.Group;
+  netHead: THREE.Group;
   flashlightGroup: THREE.Group;
   flashlightLight: THREE.PointLight;
   visionArc: THREE.Mesh;
   visionMat: THREE.MeshBasicMaterial;
   visionRim: THREE.Line;
   visionRimMat: THREE.LineBasicMaterial;
+  hearingRing: THREE.Mesh;
+  hearingMat: THREE.MeshBasicMaterial;
   alertBadge: THREE.Group;
+  questionBadge: THREE.Group;
 }
 
 export function buildKeeper3D(): ArticulatedKeeper {
@@ -415,9 +420,9 @@ export function buildKeeper3D(): ArticulatedKeeper {
   armL.add(flashlightGroup);
   root.add(armL);
 
-  // Right arm holding a naturally proportioned wooden capture net (pivots cleanly to swing down on catch!)
+  // Right arm holding the capture net pole (swings down & pins the animal directly with its own net!)
   const netGroup = new THREE.Group();
-  netGroup.position.set(0.24, 0.66, 0.02);
+  netGroup.position.set(0.22, 0.66, 0.02);
 
   const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 6, 8), khaki);
   armR.position.set(0, -0.09, 0.07);
@@ -427,52 +432,57 @@ export function buildKeeper3D(): ArticulatedKeeper {
   handR.position.set(0, -0.18, 0.16);
   netGroup.add(armR, handR);
 
-  // Natural angled wooden handle tucked neatly in hand
+  // Pole + ferrule attached to hand
   const netRig = new THREE.Group();
-  netRig.position.set(0.02, -0.18, 0.17);
+  netRig.position.set(0.0, -0.18, 0.17);
   netRig.rotation.x = 0.58;
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.78, 8), toonMat(0x82532a));
-  pole.position.y = 0.28;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.82, 8), toonMat(0x82532a));
+  pole.position.y = 0.3;
   pole.castShadow = true;
   const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.07, 8), toonMat(0xd4aa4a));
-  ferrule.position.y = 0.66;
+  ferrule.position.y = 0.7;
+  netRig.add(pole, ferrule);
 
-  // Oval wooden hoop + soft curved translucent woven net scoop (NOT a spiky wireframe!)
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 18), toonMat(0x9a6434));
-  hoop.scale.set(0.92, 1.12, 1);
-  hoop.position.y = 0.87;
+  // Net hoop & mesh scoop pivoted at ferrule tip so it smoothly scales up to fit any trapped animal!
+  const netHead = new THREE.Group();
+  netHead.position.set(0, 0.72, 0);
+
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 20), toonMat(0x9a6434));
+  hoop.scale.set(0.96, 1.08, 1);
+  hoop.position.y = 0.19;
   hoop.castShadow = true;
-  addInkOutline(hoop, 1.12, true);
+  addInkOutline(hoop, 1.1, true);
 
-  const scoopGeo = new THREE.SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const scoopGeo = new THREE.SphereGeometry(0.188, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
   const scoopMat = new THREE.MeshStandardMaterial({
     map: getNetTexture(),
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.94,
     side: THREE.DoubleSide,
     roughness: 0.9,
     depthWrite: false,
   });
   const scoop = new THREE.Mesh(scoopGeo, scoopMat);
   scoop.rotation.x = -Math.PI / 2;
-  scoop.scale.set(0.92, 1.25, 1.08);
-  scoop.position.set(0, 0.87, -0.02);
+  scoop.scale.set(0.96, 1.75, 1.08);
+  scoop.position.set(0, 0.19, -0.01);
 
-  netRig.add(pole, ferrule, hoop, scoop);
+  netHead.add(hoop, scoop);
+  netRig.add(netHead);
   netGroup.add(netRig);
   root.add(netGroup);
 
-  // Subtle awareness wedge (soft white in daytime; brighter warm beam in Twilight night mode)
-  const r = 3.2;
-  const half = 0.72;
-  const coneGeo = new THREE.CircleGeometry(r, 24, -half, half * 2);
+  // Wider ~110° awareness wedge (r=4.1m; soft white in day, warm amber when suspicious, red when chasing)
+  const r = 4.0;
+  const half = 0.96;
+  const coneGeo = new THREE.CircleGeometry(r, 28, -half, half * 2);
   coneGeo.rotateX(-Math.PI / 2);
   coneGeo.rotateY(-Math.PI / 2);
   const visionMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.11,
+    opacity: 0.09,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -481,17 +491,31 @@ export function buildKeeper3D(): ArticulatedKeeper {
   root.add(visionArc);
 
   const rimPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 20; i++) {
-    const a = -half + (half * 2 * i) / 20;
+  for (let i = 0; i <= 24; i++) {
+    const a = -half + (half * 2 * i) / 24;
     rimPts.push(new THREE.Vector3(Math.sin(a) * r, 0.035, Math.cos(a) * r));
   }
-  const visionRimMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34 });
+  const visionRimMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3 });
   const visionRim = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rimPts), visionRimMat);
   root.add(visionRim);
 
-  // Floating 3D '!' alert badge when chasing
+  // Subtle 360° close awareness / hearing ring around the keeper
+  const hearGeo = new THREE.RingGeometry(1.62, 1.72, 32);
+  hearGeo.rotateX(-Math.PI / 2);
+  const hearingMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const hearingRing = new THREE.Mesh(hearGeo, hearingMat);
+  hearingRing.position.y = 0.028;
+  root.add(hearingRing);
+
+  // Floating 3D '!' red Chase badge
   const alertBadge = new THREE.Group();
-  alertBadge.position.set(0, 1.62, 0);
+  alertBadge.position.set(0, 1.65, 0);
   const disc = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0xe84834 }));
   addInkOutline(disc, 1.12, true);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
@@ -502,58 +526,42 @@ export function buildKeeper3D(): ArticulatedKeeper {
   alertBadge.visible = false;
   root.add(alertBadge);
 
+  // Floating 3D '?' amber Suspicious / Search badge
+  const questionBadge = new THREE.Group();
+  questionBadge.position.set(0, 1.65, 0);
+  const qDisc = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0xf4b63f }));
+  addInkOutline(qDisc, 1.12, true);
+  const qHook = new THREE.Mesh(
+    new THREE.TorusGeometry(0.052, 0.02, 6, 12, Math.PI * 1.45),
+    new THREE.MeshBasicMaterial({ color: 0x2a1a08 })
+  );
+  qHook.rotation.z = -0.35;
+  qHook.position.set(0, 0.055, 0.165);
+  const qDot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), new THREE.MeshBasicMaterial({ color: 0x2a1a08 }));
+  qDot.position.set(0, -0.075, 0.165);
+  questionBadge.add(qDisc, qHook, qDot);
+  questionBadge.visible = false;
+  root.add(questionBadge);
+
   return {
     root,
     legL,
     legR,
     armL,
     netGroup,
+    netRig,
+    netHead,
     flashlightGroup,
     flashlightLight,
     visionArc,
     visionMat,
     visionRim,
     visionRimMat,
+    hearingRing,
+    hearingMat,
     alertBadge,
+    questionBadge,
   };
-}
-
-/**
- * Natural draped 3D capture net that resizes to fit any animal (Monkey -> Elephant!)
- * when the keeper swings their net down over them.
- */
-export function buildCaptureNet3D(fitRadius = 0.56, fitHeight = 1.05): THREE.Group {
-  const g = new THREE.Group();
-
-  const domeGeo = new THREE.SphereGeometry(fitRadius, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54);
-  const domeMat = new THREE.MeshStandardMaterial({
-    map: getNetTexture(),
-    transparent: true,
-    opacity: 0.94,
-    side: THREE.DoubleSide,
-    roughness: 0.9,
-    depthWrite: false,
-  });
-  const dome = new THREE.Mesh(domeGeo, domeMat);
-  dome.scale.set(1.06, fitHeight / fitRadius, 1.06);
-  dome.position.y = 0.04;
-  g.add(dome);
-
-  // Braided rope weighted hem resting on the ground around the animal
-  const ropeMat = toonMat(0xb8945e);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(fitRadius * 1.04, 0.042, 8, 22), ropeMat);
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.05;
-  hem.castShadow = true;
-  addInkOutline(hem, 1.08, true);
-  g.add(hem);
-
-  // Top knotted drawstring peak
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), ropeMat);
-  knot.position.y = fitHeight + 0.02;
-  g.add(knot);
-
-  return g;
 }
 
 export interface LiveEnclosure {
