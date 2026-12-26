@@ -1,10 +1,10 @@
 {
-  "title": "Zoo Break (Three.js)",
-  "tagline": "Savanna mini-slice · 3D isometric diorama prototype",
-  "description": "Playable Savanna courtyard mini-slice built with Three.js, TypeScript, and Vite featuring orthographic isometric 3D, real directional cast shadows, physical tall-grass occlusion, and swinging iron gates.",
+  "title": "Zoo Break (HD-2D Hybrid)",
+  "tagline": "Savanna mini-slice · Hand-painted animated sprites in a 3D lit world",
+  "description": "Playable Savanna courtyard mini-slice combining hand-painted 4-frame animated storybook sprites with Three.js 3D isometric lighting, real cast shadows, 3D tall-grass occlusion, and swinging iron gates.",
   "genre": "Stealth Prototype",
   "controls": "WASD / Arrows · Touch Stick · Shift Sprint",
-  "accent": "#c97a2d",
+  "accent": "#8c5a2b",
   "featured": true,
   "order": 1
 }

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {
-  BARRELS,
   FENCES,
   FREEDOM_X,
   GATE_POS,
@@ -18,16 +17,14 @@ import {
   normalizeAngleDiff,
 } from './layout';
 import {
-  ArticulatedKeeper,
-  ArticulatedMonkey,
-  buildAcaciaTree3D,
-  buildBarrel3D,
+  AnimatedSpriteCard,
+  HD2DKeeperRig,
+  buildAnimatedSpriteCard,
   buildCage3D,
   buildExitWallAndGate3D,
   buildGoldenKey3D,
-  buildKeeper3D,
-  buildKiosk3D,
-  buildMonkey3D,
+  buildHD2DKeeper,
+  buildStaticSpriteCard,
   makeBrickTexture,
   makeGroundAndPathTexture,
   toonMat,
@@ -50,6 +47,10 @@ const MAX_CAGES = 3;
 const TAPS_TO_BREAK_FREE = 4;
 const SLAB_W = WORLD.width + 2.4;
 const SLAB_D = WORLD.depth + 2.4;
+const CAM_OFF_X = 7.4;
+const CAM_OFF_Z = 10.6;
+// Yaw so HD-2D sprite cards face the orthographic isometric camera cleanly!
+const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 
 export class SavannaDiorama {
   private container: HTMLElement;
@@ -65,9 +66,9 @@ export class SavannaDiorama {
   private elapsed = 0;
   private finished = false;
 
-  private monkey: ArticulatedMonkey;
+  private monkey: AnimatedSpriteCard;
   private cageMesh: THREE.Group;
-  private keeper: ArticulatedKeeper;
+  private keeper: HD2DKeeperRig;
   private keyMesh: THREE.Group;
   private gateHingeTop: THREE.Group;
   private gateHingeBot: THREE.Group;
@@ -81,6 +82,9 @@ export class SavannaDiorama {
   private playerX = SPAWN.x;
   private playerZ = SPAWN.z;
   private playerYaw = Math.PI / 2;
+  private playerFace = 1;
+  private playerFlipScale = 1;
+  private playerAnimTime = 0;
   private playerHidden = false;
   private hiddenTime = 0;
 
@@ -94,6 +98,9 @@ export class SavannaDiorama {
   private keeperX = KEEPER_ROUTE[0].x;
   private keeperZ = KEEPER_ROUTE[0].z;
   private keeperYaw = -Math.PI / 2;
+  private keeperFace = -1;
+  private keeperFlipScale = -1;
+  private keeperAnimTime = 0;
   private keeperRouteIdx = 1;
   private keeperMode: KeeperMode = 'patrol';
   private loseSightTimer = 0;
@@ -104,9 +111,8 @@ export class SavannaDiorama {
   private gateOpenProg = 0;
 
   private camTarget = new THREE.Vector3(SPAWN.x, 0.2, SPAWN.z);
-  private viewFrustum = 5.4;
+  private viewFrustum = 5.1;
   private camPitchOffset = 0;
-  // Camera ground-plane basis for natural camera-relative WASD/joystick movement
   private camForward = new THREE.Vector3();
   private camRight = new THREE.Vector3();
 
@@ -124,14 +130,14 @@ export class SavannaDiorama {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
 
-    // Warm golden-hour savanna daylight
-    const hemi = new THREE.HemisphereLight(0xfff7d6, 0x4b6a30, 1.05);
+    // Warm golden-hour savanna daylight (balanced so painted sprites stay vibrant!)
+    const hemi = new THREE.HemisphereLight(0xfff9e2, 0x567738, 1.35);
     this.scene.add(hemi);
 
-    this.sun = new THREE.DirectionalLight(0xffe7ab, 1.85);
+    this.sun = new THREE.DirectionalLight(0xffe9b5, 1.55);
     this.sun.position.set(11, 15, 7);
     this.sun.castShadow = true;
     this.sun.shadow.camera.left = -12;
@@ -143,11 +149,6 @@ export class SavannaDiorama {
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun);
 
-    const rim = new THREE.DirectionalLight(0xb2e0ff, 0.42);
-    rim.position.set(-10, 7, -8);
-    this.scene.add(rim);
-
-    // Build seamless terrain skirt + unified cobblestone diorama slab
     this.buildDioramaBase();
     const ripples = this.buildPond3D();
     this.rippleRing1 = ripples.r1;
@@ -165,16 +166,23 @@ export class SavannaDiorama {
     this.keyMesh.position.set(KEY_POS.x, 0.65, KEY_POS.z);
     this.scene.add(this.keyMesh);
 
-    this.monkey = buildMonkey3D();
-    this.monkey.root.position.set(this.playerX, 0, this.playerZ);
+    // HD-2D 4-frame animated monkey card standing in real 3D space!
+    this.monkey = buildAnimatedSpriteCard('./assets/monkey-sheet.png', 4, 1.24, 1.24);
+    this.monkey.root.position.set(this.playerX, 0.02, this.playerZ);
+    this.monkey.root.rotation.y = BILLBOARD_YAW;
+    this.monkey.card.rotation.x = -0.16;
     this.scene.add(this.monkey.root);
 
     this.cageMesh = buildCage3D();
+    this.cageMesh.scale.setScalar(1.16);
     this.cageMesh.visible = false;
     this.scene.add(this.cageMesh);
 
-    this.keeper = buildKeeper3D();
-    this.keeper.root.position.set(this.keeperX, 0, this.keeperZ);
+    // HD-2D 4-frame animated daytime zookeeper with net!
+    this.keeper = buildHD2DKeeper();
+    this.keeper.root.position.set(this.keeperX, 0.02, this.keeperZ);
+    this.keeper.sprite.root.rotation.y = BILLBOARD_YAW;
+    this.keeper.sprite.card.rotation.x = -0.16;
     this.scene.add(this.keeper.root);
 
     this.setQuality('auto');
@@ -185,10 +193,9 @@ export class SavannaDiorama {
     this.ui.setKeys(0, 1);
     this.ui.setStatus('Exposed', 'default');
 
-    // Autonomous testing & telemetry hook
     (window as unknown as Record<string, unknown>).__ZOO_DEBUG__ = {
       getState: () => ({
-        engine: 'three',
+        engine: 'hd2d',
         player: { x: this.playerX, z: this.playerZ, hidden: this.playerHidden, caged: this.caged, invuln: this.invulnTimer },
         keeper: { x: this.keeperX, z: this.keeperZ, mode: this.keeperMode },
         cagesUsed: this.cagesUsed,
@@ -242,7 +249,6 @@ export class SavannaDiorama {
     const aspect = w / h;
     const isPortrait = h > w;
 
-    // Portrait phones get a tighter frustum & slightly steeper pitch; desktop gets rich isometric framing
     this.viewFrustum = isPortrait ? 5.9 : 5.1;
     this.camPitchOffset = isPortrait ? 2.8 : 0;
 
@@ -255,7 +261,6 @@ export class SavannaDiorama {
   };
 
   private buildDioramaBase(): void {
-    // Broad surrounding meadow plane so no awkward void/cream margin ever appears at viewport edges!
     const outerSkirt = new THREE.Mesh(
       new THREE.PlaneGeometry(72, 72),
       new THREE.MeshStandardMaterial({ color: 0x6f943c, roughness: 0.96 })
@@ -265,7 +270,6 @@ export class SavannaDiorama {
     outerSkirt.receiveShadow = true;
     this.scene.add(outerSkirt);
 
-    // Unified seamless meadow + masked cobblestone courtyard top surface (zero waffle overlaps!)
     const groundTex = makeGroundAndPathTexture(SLAB_W, SLAB_D);
     const topMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9 });
     const rimMat = toonMat(0x6b8c38);
@@ -366,21 +370,20 @@ export class SavannaDiorama {
       });
     });
 
-    const kiosk = buildKiosk3D();
-    kiosk.position.set(KIOSK_POS.x, 0, KIOSK_POS.z);
-    kiosk.rotation.y = 0.22;
+    // Hand-painted storybook Kiosk (with built-in barrels!) standing in 3D space casting real shadows!
+    const kiosk = buildStaticSpriteCard('./assets/kiosk.png', 2.95, 2.92, -0.14);
+    kiosk.position.set(KIOSK_POS.x - 0.3, 0, KIOSK_POS.z + 0.1);
+    kiosk.rotation.y = BILLBOARD_YAW;
     this.scene.add(kiosk);
 
-    BARRELS.forEach((b) => {
-      const m = buildBarrel3D();
-      m.position.set(b.x, 0, b.z);
-      this.scene.add(m);
-    });
-
-    TREES.forEach((t) => {
-      const tree = buildAcaciaTree3D(t.tint);
+    // Hand-painted storybook Savanna Trees standing in 3D space with real shaped canopy cast shadows!
+    TREES.forEach((t, i) => {
+      const w = 3.35 * t.scale;
+      const h = 3.16 * t.scale;
+      const tree = buildStaticSpriteCard('./assets/tree.png', w, h, -0.14);
       tree.position.set(t.x, 0, t.z);
-      tree.scale.setScalar(t.scale);
+      tree.rotation.y = BILLBOARD_YAW;
+      if (i % 2 === 1) tree.scale.x = -1;
       this.scene.add(tree);
     });
 
@@ -417,7 +420,6 @@ export class SavannaDiorama {
   }
 
   private buildTallGrassInstanced(): void {
-    // Soft curved leafy grass blades (NO per-blade castShadow -> huge mobile/WebGL FPS win!)
     let seed = 8841;
     const rnd = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -444,13 +446,11 @@ export class SavannaDiorama {
       });
     });
 
-    // Flattened ribbon-like curved blade geometry (looks like lush grass, not stiff cones!)
     const bladeGeo = new THREE.PlaneGeometry(0.14, 0.78, 1, 3);
     const pos = bladeGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i) + 0.39; // 0 .. 0.78
+      const y = pos.getY(i) + 0.39;
       const frac = y / 0.78;
-      // Taper width smoothly to a pointed tip and gently arch forward
       pos.setX(i, pos.getX(i) * (1 - frac * 0.92));
       pos.setY(i, y);
       pos.setZ(i, frac * frac * 0.22);
@@ -499,6 +499,9 @@ export class SavannaDiorama {
     this.playerX = SPAWN.x;
     this.playerZ = SPAWN.z;
     this.playerYaw = Math.PI / 2;
+    this.playerFace = 1;
+    this.playerFlipScale = 1;
+    this.playerAnimTime = 0;
     this.playerHidden = false;
     this.hiddenTime = 0;
 
@@ -513,6 +516,9 @@ export class SavannaDiorama {
     this.keeperX = KEEPER_ROUTE[0].x;
     this.keeperZ = KEEPER_ROUTE[0].z;
     this.keeperYaw = -Math.PI / 2;
+    this.keeperFace = -1;
+    this.keeperFlipScale = -1;
+    this.keeperAnimTime = 0;
     this.keeperRouteIdx = 1;
     this.keeperMode = 'patrol';
     this.loseSightTimer = 0;
@@ -560,7 +566,7 @@ export class SavannaDiorama {
       this.caged = true;
       this.finished = true;
       this.cageMesh.position.set(this.playerX, 0.02, this.playerZ);
-      this.ui.showResult(false, this.elapsed, 'Three.js · Toon 3D', this.hiddenTime, this.cagesUsed);
+      this.ui.showResult(false, this.elapsed, 'Three.js · HD-2D Hybrid', this.hiddenTime, this.cagesUsed);
       return;
     }
 
@@ -582,9 +588,9 @@ export class SavannaDiorama {
     const boost = this.invulnTimer > 1.6 ? 1.25 : 1;
     const speed = (input.sprint ? 3.6 : 2.4) * boost;
     const mag = Math.hypot(input.dx, input.dz);
+    const moving = !this.caged && mag > 0.08;
 
-    if (!this.caged && mag > 0.08) {
-      // Camera-relative ground-plane movement so Up/Down/Left/Right match the isometric view naturally!
+    if (moving) {
       const moveX = this.camRight.x * input.dx - this.camForward.x * input.dz;
       const moveZ = this.camRight.z * input.dx - this.camForward.z * input.dz;
       const mLen = Math.hypot(moveX, moveZ) || 1;
@@ -598,25 +604,32 @@ export class SavannaDiorama {
 
       const targetYaw = Math.atan2(dirX, dirZ);
       this.playerYaw += normalizeAngleDiff(targetYaw, this.playerYaw) * Math.min(1, dt * 12);
+
+      // Update left/right facing relative to camera screen space
+      if (Math.abs(input.dx) > 0.12) {
+        this.playerFace = input.dx > 0 ? 1 : -1;
+      }
+      this.playerAnimTime += dt * (input.sprint ? 14 : 9.5);
+      this.monkey.setFrame(Math.floor(this.playerAnimTime) % 4);
+    } else {
+      // Standing/passing pose when idle
+      this.monkey.setFrame(1);
     }
 
     this.playerHidden = !this.caged && Boolean(isPointInTallGrass(this.playerX, this.playerZ));
     if (this.playerHidden) this.hiddenTime += dt;
 
-    const animSpd = input.sprint ? 16 : 11;
-    const moving = !this.caged && mag > 0.08;
-    const stride = moving ? Math.sin(this.elapsed * animSpd) : 0;
-    const hop = moving ? Math.abs(stride) * 0.12 : 0;
-    const crouchY = this.playerHidden ? 0.78 : 1.0;
+    // Paper Mario-style smooth card flip turnaround!
+    this.playerFlipScale += (this.playerFace - this.playerFlipScale) * Math.min(1, dt * 18);
+    const safeFlipX = Math.abs(this.playerFlipScale) < 0.06 ? (this.playerFace >= 0 ? 0.06 : -0.06) : this.playerFlipScale;
 
-    this.monkey.root.position.set(this.playerX, 0.02 + hop, this.playerZ);
-    this.monkey.root.rotation.y = this.playerYaw;
-    this.monkey.body.scale.set(1, crouchY, 1);
-    this.monkey.legL.rotation.x = stride * 0.65;
-    this.monkey.legR.rotation.x = -stride * 0.65;
-    this.monkey.armL.rotation.x = -stride * 0.55;
-    this.monkey.armR.rotation.x = stride * 0.55;
-    this.monkey.tail.rotation.z = Math.sin(this.elapsed * 4.5) * 0.25;
+    const bounce = moving ? Math.abs(Math.sin(this.playerAnimTime * Math.PI * 0.5)) * 0.08 : 0;
+    const breathe = moving ? 1 : 1 + Math.sin(this.elapsed * 3.6) * 0.025;
+    const crouchY = this.playerHidden ? 0.84 : 1.0;
+
+    this.monkey.root.position.set(this.playerX, 0.02 + bounce, this.playerZ);
+    this.monkey.card.scale.set(safeFlipX, crouchY * breathe, 1);
+    this.monkey.card.rotation.z = moving ? -this.playerFace * (input.sprint ? 0.08 : 0.04) : 0;
     this.monkey.root.visible = this.invulnTimer <= 0 || Math.sin(this.elapsed * 26) > -0.35;
 
     if (this.caged) {
@@ -654,13 +667,22 @@ export class SavannaDiorama {
       this.invulnTimer <= 0 &&
       (toPDist < 1.05 || (toPDist < sightRange && angDiff < 0.72));
 
+    let movedX = 0;
+    let movedZ = 0;
+
     if (this.keeperMode === 'cooldown') {
       this.keeperCooldown -= dt;
       if (toPDist < 1.7 && toPDist > 0.01) {
-        const bx = this.keeperX - (toPDx / toPDist) * 1.15 * dt;
-        const bz = this.keeperZ - (toPDz / toPDist) * 1.15 * dt;
-        if (isWalkable(bx, this.keeperZ, false)) this.keeperX = bx;
-        if (isWalkable(this.keeperX, bz, false)) this.keeperZ = bz;
+        const vx = -(toPDx / toPDist) * 1.15 * dt;
+        const vz = -(toPDz / toPDist) * 1.15 * dt;
+        if (isWalkable(this.keeperX + vx, this.keeperZ, false)) {
+          this.keeperX += vx;
+          movedX = vx;
+        }
+        if (isWalkable(this.keeperX, this.keeperZ + vz, false)) {
+          this.keeperZ += vz;
+          movedZ = vz;
+        }
       }
       if (this.keeperCooldown <= 0 && !this.caged) {
         this.keeperMode = 'patrol';
@@ -678,8 +700,10 @@ export class SavannaDiorama {
           this.keeperRouteIdx = (this.keeperRouteIdx + 1) % KEEPER_ROUTE.length;
         } else {
           const spd = 1.5;
-          this.keeperX += (dx / d) * spd * dt;
-          this.keeperZ += (dz / d) * spd * dt;
+          movedX = (dx / d) * spd * dt;
+          movedZ = (dz / d) * spd * dt;
+          this.keeperX += movedX;
+          this.keeperZ += movedZ;
           const targetYaw = Math.atan2(dx, dz);
           this.keeperYaw += normalizeAngleDiff(targetYaw, this.keeperYaw) * Math.min(1, dt * 6);
         }
@@ -695,10 +719,16 @@ export class SavannaDiorama {
         this.keeperMode = 'patrol';
       } else if (toPDist > 0.05) {
         const chaseSpd = 2.15;
-        const nx = this.keeperX + (toPDx / toPDist) * chaseSpd * dt;
-        const nz = this.keeperZ + (toPDz / toPDist) * chaseSpd * dt;
-        if (isWalkable(nx, this.keeperZ, false)) this.keeperX = nx;
-        if (isWalkable(this.keeperX, nz, false)) this.keeperZ = nz;
+        const vx = (toPDx / toPDist) * chaseSpd * dt;
+        const vz = (toPDz / toPDist) * chaseSpd * dt;
+        if (isWalkable(this.keeperX + vx, this.keeperZ, false)) {
+          this.keeperX += vx;
+          movedX = vx;
+        }
+        if (isWalkable(this.keeperX, this.keeperZ + vz, false)) {
+          this.keeperZ += vz;
+          movedZ = vz;
+        }
         this.keeperYaw += normalizeAngleDiff(toPYaw, this.keeperYaw) * Math.min(1, dt * 9);
       }
 
@@ -708,14 +738,26 @@ export class SavannaDiorama {
     }
 
     const isChase = this.keeperMode === 'chase';
-    const walk = Math.sin(this.elapsed * (isChase ? 12.5 : 8.5));
-    this.keeper.root.position.set(this.keeperX, 0.02, this.keeperZ);
-    this.keeper.root.rotation.y = this.keeperYaw;
-    this.keeper.legL.rotation.x = walk * 0.5;
-    this.keeper.legR.rotation.x = -walk * 0.5;
-    this.keeper.netGroup.rotation.x = isChase ? -0.25 + Math.sin(this.elapsed * 14) * 0.2 : Math.sin(this.elapsed * 4) * 0.06;
+    const isMoving = Math.hypot(movedX, movedZ) > 0.001;
+    if (isMoving) {
+      // Determine screen-space left/right facing from camera right vector
+      const screenDot = movedX * this.camRight.x + movedZ * this.camRight.z;
+      if (Math.abs(screenDot) > 0.002) {
+        this.keeperFace = screenDot > 0 ? 1 : -1;
+      }
+      this.keeperAnimTime += dt * (isChase ? 12.5 : 7.2);
+      this.keeper.sprite.setFrame(Math.floor(this.keeperAnimTime) % 4);
+    } else {
+      this.keeper.sprite.setFrame(1);
+    }
 
-    // Subtle daytime vision arc (coral-red when chasing, soft white when patrolling)
+    this.keeperFlipScale += (this.keeperFace - this.keeperFlipScale) * Math.min(1, dt * 16);
+    const kFlipX = Math.abs(this.keeperFlipScale) < 0.06 ? (this.keeperFace >= 0 ? 0.06 : -0.06) : this.keeperFlipScale;
+
+    this.keeper.root.position.set(this.keeperX, 0.02, this.keeperZ);
+    this.keeper.sprite.card.scale.set(kFlipX, 1, 1);
+    this.keeper.visionGroup.rotation.y = this.keeperYaw;
+
     this.keeper.visionMat.color.setHex(isChase ? 0xff5a45 : 0xffffff);
     this.keeper.visionMat.opacity = this.keeperMode === 'cooldown' ? 0.04 : isChase ? 0.24 : 0.1;
     this.keeper.visionRimMat.color.setHex(isChase ? 0xff6b54 : 0xffffff);
@@ -723,7 +765,7 @@ export class SavannaDiorama {
 
     this.keeper.alertBadge.visible = isChase;
     if (isChase) {
-      this.keeper.alertBadge.position.y = 1.58 + Math.sin(this.elapsed * 12) * 0.07;
+      this.keeper.alertBadge.position.y = 1.78 + Math.sin(this.elapsed * 12) * 0.07;
       this.keeper.alertBadge.lookAt(this.camera.position);
     }
   }
@@ -742,7 +784,7 @@ export class SavannaDiorama {
 
     if (this.gateOpen && this.playerX > FREEDOM_X) {
       this.finished = true;
-      this.ui.showResult(true, this.elapsed, 'Three.js · Toon 3D', this.hiddenTime, this.cagesUsed);
+      this.ui.showResult(true, this.elapsed, 'Three.js · HD-2D Hybrid', this.hiddenTime, this.cagesUsed);
     }
   }
 
@@ -791,11 +833,9 @@ export class SavannaDiorama {
     this.camTarget.x += (desiredX - this.camTarget.x) * Math.min(1, dt * 6);
     this.camTarget.z += (desiredZ - this.camTarget.z) * Math.min(1, dt * 6);
 
-    // Classic golden ~38° isometric vantage!
-    this.camera.position.set(this.camTarget.x + 7.4, 11.4 + this.camPitchOffset, this.camTarget.z + 10.6);
+    this.camera.position.set(this.camTarget.x + CAM_OFF_X, 11.4 + this.camPitchOffset, this.camTarget.z + CAM_OFF_Z);
     this.camera.lookAt(this.camTarget.x, 0.2, this.camTarget.z);
 
-    // Compute camera ground-plane basis for natural camera-relative movement
     this.camera.getWorldDirection(this.camForward);
     this.camForward.y = 0;
     this.camForward.normalize();

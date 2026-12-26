@@ -1,6 +1,145 @@
 import * as THREE from 'three';
 import { GRASS_PATCHES, KIOSK_POS, PATHS, WORLD } from './layout';
 
+const texLoader = new THREE.TextureLoader();
+
+export interface AnimatedSpriteCard {
+  root: THREE.Group;
+  card: THREE.Mesh;
+  texture: THREE.Texture;
+  frames: number;
+  setFrame: (idx: number) => void;
+}
+
+export function buildAnimatedSpriteCard(
+  url: string,
+  frames: number,
+  worldW: number,
+  worldH: number
+): AnimatedSpriteCard {
+  const texture = texLoader.load(url);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.repeat.set(1 / frames, 1);
+  texture.offset.set(0, 0);
+
+  const geo = new THREE.PlaneGeometry(worldW, worldH);
+  // Bottom-center pivot so feet plant right on y = 0!
+  geo.translate(0, worldH / 2, 0);
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: texture,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+
+  const card = new THREE.Mesh(geo, mat);
+  card.castShadow = true;
+  card.receiveShadow = false;
+
+  const root = new THREE.Group();
+  root.add(card);
+
+  return {
+    root,
+    card,
+    texture,
+    frames,
+    setFrame: (idx: number) => {
+      const f = ((idx % frames) + frames) % frames;
+      texture.offset.x = f / frames;
+    },
+  };
+}
+
+export function buildStaticSpriteCard(url: string, worldW: number, worldH: number, tiltX = -0.14): THREE.Group {
+  const texture = texLoader.load(url);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+
+  const geo = new THREE.PlaneGeometry(worldW, worldH);
+  geo.translate(0, worldH / 2, 0);
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: texture,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+
+  const card = new THREE.Mesh(geo, mat);
+  card.rotation.x = tiltX;
+  card.castShadow = true;
+  card.receiveShadow = false;
+
+  const root = new THREE.Group();
+  root.add(card);
+  return root;
+}
+
+export interface HD2DKeeperRig {
+  root: THREE.Group;
+  sprite: AnimatedSpriteCard;
+  visionGroup: THREE.Group;
+  visionMat: THREE.MeshBasicMaterial;
+  visionRimMat: THREE.LineBasicMaterial;
+  alertBadge: THREE.Group;
+}
+
+export function buildHD2DKeeper(): HD2DKeeperRig {
+  const root = new THREE.Group();
+  const sprite = buildAnimatedSpriteCard('./assets/keeper-sheet.png', 4, 1.55, 1.55);
+  root.add(sprite.root);
+
+  // Vision arc rotates independently along ground heading while the 2D card stays facing the camera!
+  const visionGroup = new THREE.Group();
+  const r = 3.2;
+  const half = 0.72;
+  const coneGeo = new THREE.CircleGeometry(r, 24, -half, half * 2);
+  coneGeo.rotateX(-Math.PI / 2);
+  coneGeo.rotateY(-Math.PI / 2);
+  const visionMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.11,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const visionArc = new THREE.Mesh(coneGeo, visionMat);
+  visionArc.position.y = 0.03;
+  visionGroup.add(visionArc);
+
+  const rimPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 20; i++) {
+    const a = -half + (half * 2 * i) / 20;
+    rimPts.push(new THREE.Vector3(Math.sin(a) * r, 0.035, Math.cos(a) * r));
+  }
+  const visionRimMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34 });
+  const visionRim = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rimPts), visionRimMat);
+  visionGroup.add(visionRim);
+  root.add(visionGroup);
+
+  const alertBadge = new THREE.Group();
+  alertBadge.position.set(0, 1.78, 0);
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0xe84834 }));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
+  bar.position.set(0, 0.04, 0.16);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
+  dot.position.set(0, -0.08, 0.16);
+  alertBadge.add(disc, bar, dot);
+  alertBadge.visible = false;
+  root.add(alertBadge);
+
+  return { root, sprite, visionGroup, visionMat, visionRimMat, alertBadge };
+}
+
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
