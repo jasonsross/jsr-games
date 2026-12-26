@@ -1,0 +1,17 @@
+name: PR Preview Trigger
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  trigger:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Queue multi-PR Pages rebuild
+        run: |
+          echo "Triggering Deploy GitHub Pages for PR #${{ github.event.pull_request.number }} (${{ github.event.action }})."

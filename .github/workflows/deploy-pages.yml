@@ -4,14 +4,18 @@ on:
   push:
     branches:
       - main
-      - "feat/**"
-      - "preview/**"
+  workflow_run:
+    workflows:
+      - "PR Preview Trigger"
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  pull-requests: write
 
 concurrency:
   group: pages
@@ -19,6 +23,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Set up Node.js
@@ -26,33 +31,27 @@ jobs:
         with:
           node-version: 22
 
-      - name: Build Pages site (main at /, active feature branch at /preview/)
+      - name: Build Pages site (main at /, open PRs at /preview/pr-<N>/)
         env:
           GH_TOKEN: ${{ github.token }}
-          REF_NAME: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
+          PAGE_URL: "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
         run: |
           set -euo pipefail
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)"
           GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}")
 
-          rm -rf _site _preview
-          # Always clone main into _site/ so production stays untouched
+          rm -rf _site previews-manifest.json
+          # Always clone main into _site/ so production at / always reflects main
           git "${GIT_AUTH[@]}" clone --depth=1 --branch main "https://github.com/${REPO}.git" _site
           (cd _site && node scripts/generate-games.mjs)
 
-          # If triggered from a feature/preview branch, publish it under _site/preview/
-          if [ "$REF_NAME" != "main" ]; then
-            echo "Publishing branch '${REF_NAME}' to /preview/"
-            git "${GIT_AUTH[@]}" clone --depth=1 --branch "$REF_NAME" "https://github.com/${REPO}.git" _preview
-            (cd _preview && node scripts/generate-games.mjs)
-            rm -rf _preview/.git _preview/.github _preview/scripts
-            mv _preview _site/preview
-            # Drop a tiny banner file so preview metadata is easy to inspect
-            printf '{"branch":"%s"}\n' "$REF_NAME" > _site/preview/preview.json
-          fi
+          # Build isolated /preview/pr-<N>/ subfolders for every open same-repo PR
+          node _site/scripts/build-pages-previews.mjs build _site previews-manifest.json
 
-          # Strip non-site files from the deployed artifact
+          # Keep build-pages-previews.mjs aside for the post-deploy comment step,
+          # then strip non-site files from the deployed artifact
+          cp _site/scripts/build-pages-previews.mjs ./build-pages-previews.mjs
           rm -rf _site/.git _site/.github _site/scripts
 
       - name: Configure Pages
@@ -62,6 +61,15 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+      - name: Upload previews manifest & commenter script
+        uses: actions/upload-artifact@v4
+        with:
+          name: previews-meta
+          path: |
+            previews-manifest.json
+            build-pages-previews.mjs
+          retention-days: 1
 
   deploy:
     environment:
@@ -73,3 +81,24 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  comment:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download previews metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: previews-meta
+
+      - name: Post or update PR preview comments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PAGE_URL: "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+        run: node build-pages-previews.mjs comment previews-manifest.json
