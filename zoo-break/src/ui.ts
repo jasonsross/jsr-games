@@ -1,5 +1,9 @@
 import { detectMobileTouch } from './layout';
 import { PLAYABLE_ANIMALS, PlayableAnimalDef, PlayableAnimalId } from './animals/AnimalCatalog';
+import type { BaseBiome, BiomeId } from './biomes/BaseBiome';
+import type { ItemDef } from './items/ItemCatalog';
+import { LEVELS, LevelDef } from './levels/LevelCatalog';
+import { getBiomeById } from './biomes/AllBiomes';
 
 export type QualityMode = 'auto' | 'high' | 'eco';
 export type ZoomPreset = 'close' | 'med' | 'wide';
@@ -12,14 +16,20 @@ export interface InputState {
 
 export interface HudCallbacks {
   onRetry: () => void;
+  onNextLevel: () => void;
   onQualityChange: (mode: QualityMode) => void;
   onZoomChange: (preset: ZoomPreset) => void;
   onAnimalSelect: (id: PlayableAnimalId) => void;
-  onBiomeToggle: () => void;
+  onLevelSelect: (id: BiomeId) => void;
   onMuteToggle: () => boolean;
   onBreakFreeTap: () => void;
   onDashTrigger: () => void;
   onItemTrigger: () => void;
+}
+
+interface LevelRecord {
+  bestSec: number;
+  stars: number;
 }
 
 const ZOOM_ORDER: ZoomPreset[] = ['close', 'med', 'wide'];
@@ -34,11 +44,14 @@ export class GameUI {
   private keyPill = document.getElementById('key-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
+  private levelBtn = document.getElementById('level-btn') as HTMLButtonElement;
   private animalBtn = document.getElementById('animal-btn') as HTMLButtonElement;
   private zoomBtn = document.getElementById('zoom-btn') as HTMLButtonElement;
-  private biomeBtn = document.getElementById('biome-btn') as HTMLButtonElement;
   private muteBtn = document.getElementById('mute-btn') as HTMLButtonElement;
   private qualityBtn = document.getElementById('quality-btn') as HTMLButtonElement;
+  private levelModal = document.getElementById('level-modal')!;
+  private levelGrid = document.getElementById('level-grid')!;
+  private levelCloseBtn = document.getElementById('level-close-btn') as HTMLButtonElement;
   private animalModal = document.getElementById('animal-modal')!;
   private animalGrid = document.getElementById('animal-grid')!;
   private animalCloseBtn = document.getElementById('animal-close-btn') as HTMLButtonElement;
@@ -51,12 +64,14 @@ export class GameUI {
   private overlayDesc = document.getElementById('overlay-desc')!;
   private overlayStats = document.getElementById('overlay-stats')!;
   private retryBtn = document.getElementById('retry-btn') as HTMLButtonElement;
+  private nextBtn = document.getElementById('next-btn') as HTMLButtonElement;
   private joystick = document.getElementById('joystick')!;
   private joystickKnob = document.getElementById('joystick-knob')!;
   private dashBtn = document.getElementById('dash-btn') as HTMLButtonElement;
   private dashIcon = document.getElementById('dash-icon')!;
   private dashLabel = document.getElementById('dash-label')!;
   private itemBtn = document.getElementById('item-btn') as HTMLButtonElement;
+  private itemIcon = document.getElementById('item-icon')!;
   private itemLabel = document.getElementById('item-label')!;
   readonly minimapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
 
@@ -66,7 +81,9 @@ export class GameUI {
   private qualityMode: QualityMode = 'auto';
   private zoomPreset: ZoomPreset = 'med';
   private currentAnimalId: PlayableAnimalId = 'monkey';
+  private currentLevelId: BiomeId = 'savanna';
   private currentAbilityName = 'Peel';
+  private records: Partial<Record<BiomeId, LevelRecord>> = {};
   private fpsAccum = 0;
   private fpsFrames = 0;
   private callbacks: HudCallbacks;
@@ -78,12 +95,11 @@ export class GameUI {
       document.body.classList.add('is-touch');
     }
 
-    // Restore persisted zoom preference if valid
     try {
       const savedZoom = window.localStorage.getItem('zb_zoom') as ZoomPreset | null;
-      if (savedZoom && ZOOM_ORDER.includes(savedZoom)) {
-        this.zoomPreset = savedZoom;
-      }
+      if (savedZoom && ZOOM_ORDER.includes(savedZoom)) this.zoomPreset = savedZoom;
+      const savedRecs = window.localStorage.getItem('zb_records');
+      if (savedRecs) this.records = JSON.parse(savedRecs);
     } catch {
       // ignore storage errors
     }
@@ -95,8 +111,9 @@ export class GameUI {
         e.preventDefault();
       }
       if (!e.repeat) {
-        if (k === 'escape' && !this.animalModal.classList.contains('hidden')) {
+        if (k === 'escape') {
           this.animalModal.classList.add('hidden');
+          this.levelModal.classList.add('hidden');
           return;
         }
         if (k === 'z') {
@@ -116,33 +133,37 @@ export class GameUI {
       this.keys.add(k);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => {
-      this.keys.clear();
-    });
+    window.addEventListener('blur', () => this.keys.clear());
 
     this.retryBtn.addEventListener('click', () => {
       this.hideOverlay();
       this.callbacks.onRetry();
     });
+    this.nextBtn.addEventListener('click', () => {
+      this.hideOverlay();
+      this.callbacks.onNextLevel();
+    });
 
     this.breakfreeBtn.addEventListener('click', () => this.callbacks.onBreakFreeTap());
-
     this.zoomBtn.addEventListener('click', () => this.cycleZoom());
+
+    this.levelBtn.addEventListener('click', () => {
+      this.renderLevelGrid();
+      this.levelModal.classList.remove('hidden');
+    });
+    this.levelCloseBtn.addEventListener('click', () => this.levelModal.classList.add('hidden'));
+    this.levelModal.addEventListener('click', (e) => {
+      if (e.target === this.levelModal) this.levelModal.classList.add('hidden');
+    });
 
     this.animalBtn.addEventListener('click', () => {
       this.renderAnimalGrid();
       this.animalModal.classList.remove('hidden');
     });
-    this.animalCloseBtn.addEventListener('click', () => {
-      this.animalModal.classList.add('hidden');
-    });
+    this.animalCloseBtn.addEventListener('click', () => this.animalModal.classList.add('hidden'));
     this.animalModal.addEventListener('click', (e) => {
-      if (e.target === this.animalModal) {
-        this.animalModal.classList.add('hidden');
-      }
+      if (e.target === this.animalModal) this.animalModal.classList.add('hidden');
     });
-
-    this.biomeBtn.addEventListener('click', () => this.callbacks.onBiomeToggle());
 
     this.muteBtn.addEventListener('click', () => {
       const muted = this.callbacks.onMuteToggle();
@@ -176,6 +197,7 @@ export class GameUI {
 
     this.bindJoystick();
     this.renderAnimalGrid();
+    this.renderLevelGrid();
   }
 
   getZoomPreset(): ZoomPreset {
@@ -191,6 +213,46 @@ export class GameUI {
       // ignore
     }
     this.callbacks.onZoomChange(this.zoomPreset);
+  }
+
+  recordLevelWin(id: BiomeId, elapsedSec: number, netsUsed: number): void {
+    const stars = netsUsed === 0 ? 3 : netsUsed === 1 ? 2 : 1;
+    const prev = this.records[id];
+    this.records[id] = {
+      bestSec: prev ? Math.min(prev.bestSec, elapsedSec) : elapsedSec,
+      stars: prev ? Math.max(prev.stars, stars) : stars,
+    };
+    try {
+      window.localStorage.setItem('zb_records', JSON.stringify(this.records));
+    } catch {
+      // ignore
+    }
+  }
+
+  private renderLevelGrid(): void {
+    this.levelGrid.innerHTML = '';
+    for (const lvl of LEVELS) {
+      const biome = getBiomeById(lvl.id);
+      const rec = this.records[lvl.id];
+      const starsStr = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `animal-card${lvl.id === this.currentLevelId ? ' selected' : ''}`;
+      btn.innerHTML = `
+        <div class="animal-card-head">
+          <span>${biome.emoji} ${lvl.index + 1}. ${lvl.name}</span>
+          <span class="animal-card-ability">${starsStr}</span>
+        </div>
+        <div class="animal-card-meta">🔑 ${lvl.keys.length} · 👮 ${lvl.keeperRoutes.length} Keeper${lvl.keeperRoutes.length > 1 ? 's' : ''}${rec ? ` · Best ${rec.bestSec.toFixed(1)}s` : ''}</div>
+        <div class="animal-card-desc">${lvl.subtitle}</div>
+      `;
+      btn.addEventListener('click', () => {
+        this.levelModal.classList.add('hidden');
+        this.hideOverlay();
+        this.callbacks.onLevelSelect(lvl.id);
+      });
+      this.levelGrid.appendChild(btn);
+    }
   }
 
   private renderAnimalGrid(): void {
@@ -213,6 +275,13 @@ export class GameUI {
       });
       this.animalGrid.appendChild(btn);
     }
+  }
+
+  setLevel(level: LevelDef, biome: BaseBiome): void {
+    this.currentLevelId = level.id;
+    this.levelBtn.textContent = `${biome.emoji} ${level.index + 1}/${LEVELS.length} ${level.name}`;
+    this.levelBtn.classList.toggle('night', biome.lighting.lampsLit);
+    this.renderLevelGrid();
   }
 
   setAnimal(def: PlayableAnimalDef): void {
@@ -288,11 +357,6 @@ export class GameUI {
     return { dx, dz, hasDirectInput: len > 0.08 };
   }
 
-  setBiomeLabel(isNight: boolean, label: string): void {
-    this.biomeBtn.textContent = `${isNight ? '🌙' : '☀️'} ${label.split(' ')[0]}`;
-    this.biomeBtn.classList.toggle('night', isNight);
-  }
-
   setNets(used: number, max = 3): void {
     if (this.netsPill.children.length !== max) {
       this.netsPill.innerHTML = '';
@@ -316,14 +380,16 @@ export class GameUI {
     this.dashLabel.textContent = onCd ? `${remainingSec.toFixed(1)}s` : this.currentAbilityName;
   }
 
-  setItemState(hasBox: boolean, disguiseRemaining: number): void {
-    this.itemBtn.classList.toggle('empty', !hasBox && disguiseRemaining <= 0);
-    this.itemBtn.classList.toggle('active-disguise', disguiseRemaining > 0);
-    if (disguiseRemaining > 0) {
-      this.itemLabel.textContent = `${disguiseRemaining.toFixed(1)}s`;
-    } else if (hasBox) {
-      this.itemLabel.textContent = 'Box (E)';
+  setHeldItem(item: ItemDef | null, activeTimer: number): void {
+    this.itemBtn.classList.toggle('empty', !item && activeTimer <= 0);
+    this.itemBtn.classList.toggle('active-disguise', activeTimer > 0);
+    if (activeTimer > 0) {
+      this.itemLabel.textContent = `${activeTimer.toFixed(1)}s`;
+    } else if (item) {
+      this.itemIcon.textContent = item.emoji;
+      this.itemLabel.textContent = `${item.name} (E)`;
     } else {
+      this.itemIcon.textContent = '📦';
       this.itemLabel.textContent = 'Empty';
     }
   }
@@ -357,18 +423,29 @@ export class GameUI {
     }
   }
 
-  showResult(won: boolean, elapsedSec: number, biomeLabel: string, hiddenSec: number, netsUsed: number, maxNets = 3): void {
+  showResult(
+    won: boolean,
+    elapsedSec: number,
+    levelName: string,
+    hiddenSec: number,
+    netsUsed: number,
+    maxNets = 3,
+    score = 0,
+    hasNextLevel = false
+  ): void {
     this.setBreakFree(false, 0);
-    this.overlayBadge.textContent = `${biomeLabel} · Zoo Break`;
+    this.overlayBadge.textContent = `${levelName} · Zoo Break`;
     this.overlayTitle.textContent = won ? 'Escaped!' : 'Netted!';
     this.overlayDesc.textContent = won
-      ? 'You outsmarted the keeper, dodged the net, and broke out through the courtyard gate.'
-      : `Caught in the net ${maxNets} times! Use tall grass, fences, your animal ability, or the Cardboard Box disguise to shake the keeper.`;
+      ? 'You outsmarted the keepers, dodged the nets, and broke out through the brick archway!'
+      : `Caught in the net ${maxNets} times! Use cover, fences, items, and your animal ability to slip past.`;
     this.overlayStats.innerHTML = `
+      <span class="stat-chip">Score: ${score}</span>
       <span class="stat-chip">Time: ${elapsedSec.toFixed(1)}s</span>
       <span class="stat-chip">Stealth: ${hiddenSec.toFixed(1)}s</span>
       <span class="stat-chip">Nets: ${netsUsed} / ${maxNets}</span>
     `;
+    this.nextBtn.classList.toggle('hidden', !(won && hasNextLevel));
     this.overlay.classList.remove('hidden');
   }
 

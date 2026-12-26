@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Zoo Break — Three.js 3D Vertical Slice</title>
-  <meta name="description" content="Playable Zoo Break 3D vertical slice with Savanna/Twilight biomes, net capture, Giraffe Meadow, Cardboard Box stealth, and desktop/mobile controls." />
+  <title>Zoo Break — 3D Stealth Escape</title>
+  <meta name="description" content="Escape across 6 vibrant 3D zoo biomes as 5 unique animals with stealth abilities, clever items, and sharp zookeepers." />
   <meta name="theme-color" content="#c97a2d" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232d5a31'/%3E%3Cpolygon points='32,12 52,24 52,44 32,56 12,44 12,24' fill='%23f4b63f'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,12 +12,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <div id="game-root" aria-label="Zoo Break Three.js 3D Canvas"></div>
+  <div id="game-root" aria-label="Zoo Break 3D Game Canvas"></div>
 
   <div class="hud" aria-live="polite">
     <div class="hud-top">
       <div class="hud-group">
-        <div class="pill pill-nets" id="nets-pill" title="Net catches (escape twice, 3rd catch loses)">
+        <div class="pill pill-nets" id="nets-pill" title="Net catches">
           <span class="net-slot" data-idx="0"></span>
           <span class="net-slot" data-idx="1"></span>
           <span class="net-slot" data-idx="2"></span>
@@ -27,20 +27,20 @@
       </div>
       <div class="hud-right-col">
         <div class="hud-group hud-right">
+          <button class="pill pill-btn pill-level" id="level-btn" type="button" title="Select any of the 6 zoo levels">☀️ 1/6 Savanna</button>
           <button class="pill pill-btn pill-animal" id="animal-btn" type="button" title="Switch playable animal">🐒 Monkey</button>
           <button class="pill pill-btn pill-zoom" id="zoom-btn" type="button" title="Cycle camera zoom (Close / Med / Wide)">🔍 Med</button>
-          <button class="pill pill-btn pill-biome" id="biome-btn" type="button" title="Switch Savanna Day / Twilight Night">☀️ Savanna</button>
           <button class="pill pill-btn" id="mute-btn" type="button" title="Toggle sound">🔊</button>
           <button class="pill pill-btn" id="quality-btn" type="button" title="Toggle graphics quality">Quality: Auto</button>
           <div class="pill pill-fps" id="fps-pill">-- fps</div>
         </div>
-        <canvas class="minimap" id="minimap" width="124" height="84" aria-label="Courtyard minimap"></canvas>
+        <canvas class="minimap" id="minimap" width="124" height="84" aria-label="Park minimap"></canvas>
       </div>
     </div>
 
     <div class="breakfree-banner hidden" id="breakfree-banner">
       <button class="breakfree-btn" id="breakfree-btn" type="button">
-        <strong>NETTED!</strong> Tap <span>Space / Dash</span> to Shake Free
+        <strong>NETTED!</strong> Tap <span>Space / Ability</span> to Shake Free
         <span class="breakfree-bar"><span class="breakfree-fill" id="breakfree-fill"></span></span>
       </button>
     </div>
@@ -57,7 +57,7 @@
       </div>
 
       <div class="action-buttons">
-        <button class="action-btn item-btn empty" id="item-btn" type="button" title="Use Item (E)">
+        <button class="action-btn item-btn empty" id="item-btn" type="button" title="Use Held Item (E)">
           <span class="action-icon" id="item-icon">📦</span>
           <span class="action-label" id="item-label">Empty</span>
         </button>
@@ -66,6 +66,15 @@
           <span class="action-label" id="dash-label">Peel</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="level-modal">
+    <div class="overlay-card animal-modal-card">
+      <div class="overlay-badge">Zoo Break · 6 Biomes</div>
+      <h2 class="animal-modal-title">Select Park Level</h2>
+      <div class="animal-grid" id="level-grid"></div>
+      <button class="pill pill-btn animal-close-btn" id="level-close-btn" type="button">Close</button>
     </div>
   </div>
 
@@ -82,9 +91,12 @@
     <div class="overlay-card">
       <div class="overlay-badge" id="overlay-badge">Savanna Courtyard</div>
       <h1 id="overlay-title">Escaped!</h1>
-      <p id="overlay-desc">You slipped past the keeper and broke free through the courtyard gate.</p>
+      <p id="overlay-desc">You slipped past the keepers and broke free through the park gate.</p>
       <div class="overlay-stats" id="overlay-stats"></div>
-      <button class="primary-btn" id="retry-btn" type="button">Play Again</button>
+      <div class="overlay-actions">
+        <button class="primary-btn" id="retry-btn" type="button">Play Again</button>
+        <button class="primary-btn next-btn hidden" id="next-btn" type="button">Next Park →</button>
+      </div>
     </div>
   </div>
 

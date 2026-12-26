@@ -262,8 +262,17 @@ export function segmentsIntersect(
   return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }
 
+import type { LevelDef } from './levels/LevelCatalog';
+
+let activeLevel: LevelDef | null = null;
+
+export function setActiveLevel(level: LevelDef): void {
+  activeLevel = level;
+}
+
 export function isNearFence(x: number, z: number, clearance = 0.34): boolean {
-  for (const run of FENCES) {
+  const fences = activeLevel ? activeLevel.fences : FENCES;
+  for (const run of fences) {
     for (let i = 0; i < run.points.length - 1; i++) {
       const a = run.points[i];
       const b = run.points[i + 1];
@@ -277,10 +286,11 @@ export function isNearFence(x: number, z: number, clearance = 0.34): boolean {
 
 /**
  * Returns true if there is an unobstructed line of sight between (x1, z1) and (x2, z2),
- * blocked by solid fences, the keeper kiosk, and the Giraffe Meadow enclosure.
+ * blocked by solid fences, the keeper kiosk, and all fenced animal enclosures.
  */
 export function hasLineOfSight(x1: number, z1: number, x2: number, z2: number): boolean {
-  for (const run of FENCES) {
+  const fences = activeLevel ? activeLevel.fences : FENCES;
+  for (const run of fences) {
     for (let i = 0; i < run.points.length - 1; i++) {
       const a = run.points[i];
       const b = run.points[i + 1];
@@ -289,26 +299,59 @@ export function hasLineOfSight(x1: number, z1: number, x2: number, z2: number): 
       }
     }
   }
-  // Kiosk & enclosure block sight too
-  if (distToLineSegment(KIOSK_POS.x, KIOSK_POS.z, x1, z1, x2, z2) < 1.05) return false;
-  if (distToLineSegment(ENCLOSURE.x, ENCLOSURE.z, x1, z1, x2, z2) < 1.05) return false;
+  const kiosk = activeLevel ? activeLevel.kioskPos : KIOSK_POS;
+  if (distToLineSegment(kiosk.x, kiosk.z, x1, z1, x2, z2) < 1.05) return false;
+  if (activeLevel) {
+    for (const enc of activeLevel.enclosures) {
+      if (distToLineSegment(enc.x, enc.z, x1, z1, x2, z2) < Math.min(enc.rx, enc.rz) * 0.95) return false;
+    }
+  } else {
+    if (distToLineSegment(ENCLOSURE.x, ENCLOSURE.z, x1, z1, x2, z2) < 1.05) return false;
+  }
   return true;
 }
 
 export function isPointInPond(x: number, z: number, pad = 0): boolean {
+  if (activeLevel) {
+    for (const pond of activeLevel.ponds) {
+      const nx = (x - pond.x) / (pond.rx + pad);
+      const nz = (z - pond.z) / (pond.rz + pad);
+      if (nx * nx + nz * nz < 1) return true;
+    }
+    return false;
+  }
   const nx = (x - POND.x) / (POND.rx + pad);
   const nz = (z - POND.z) / (POND.rz + pad);
   return nx * nx + nz * nz < 1;
 }
 
 export function isPointInEnclosure(x: number, z: number, pad = 0.25): boolean {
+  if (activeLevel) {
+    for (const enc of activeLevel.enclosures) {
+      const nx = (x - enc.x) / (enc.rx + pad);
+      const nz = (z - enc.z) / (enc.rz + pad);
+      if (nx * nx + nz * nz < 1) return true;
+    }
+    return false;
+  }
   const nx = (x - ENCLOSURE.x) / (ENCLOSURE.rx + pad);
   const nz = (z - ENCLOSURE.z) / (ENCLOSURE.rz + pad);
   return nx * nx + nz * nz < 1;
 }
 
+export function isPointInIce(x: number, z: number): boolean {
+  if (!activeLevel?.iceZones) return false;
+  for (const zne of activeLevel.iceZones) {
+    const nx = (x - zne.x) / zne.rx;
+    const nz = (z - zne.z) / zne.rz;
+    if (nx * nx + nz * nz <= 1.0) return true;
+  }
+  return false;
+}
+
 export function isPointInTallGrass(x: number, z: number): GrassPatch | null {
-  for (const patch of GRASS_PATCHES) {
+  const patches = activeLevel ? activeLevel.grassPatches : GRASS_PATCHES;
+  for (const patch of patches) {
     for (const lobe of patch.lobes) {
       const nx = (x - lobe.x) / lobe.rx;
       const nz = (z - lobe.z) / lobe.rz;
@@ -318,24 +361,35 @@ export function isPointInTallGrass(x: number, z: number): GrassPatch | null {
   return null;
 }
 
-export function isWalkable(x: number, z: number, gateOpen: boolean): boolean {
+export function isWalkable(x: number, z: number, gateOpen: boolean, floating = false): boolean {
+  const gate = activeLevel ? activeLevel.gatePos : GATE_POS;
   if (x < -WORLD.halfW + 0.55 || z < -WORLD.halfD + 0.8 || z > WORLD.halfD - 0.65) return false;
-  if (!gateOpen && x > GATE_POS.x - 0.35) return false;
+  if (!gateOpen && x > gate.x - 0.35) return false;
   if (gateOpen && x > WORLD.halfW - 0.25) return false;
-  if (gateOpen && x > GATE_POS.x - 0.35 && Math.abs(z - GATE_POS.z) > 0.95) return false;
+  if (gateOpen && x > gate.x - 0.35 && Math.abs(z - gate.z) > 0.95) return false;
 
-  // Solid obstacle blocking: pond, enclosure, kiosk, AND every fence segment!
-  if (isPointInPond(x, z, 0.28)) return false;
-  if (isPointInEnclosure(x, z, 0.28)) return false;
-  if (Math.hypot(x - KIOSK_POS.x, z - KIOSK_POS.z) < 1.15) return false;
-  if (isNearFence(x, z, 0.34)) return false;
+  // Balloons item lets the player float smoothly over fences, ponds & enclosures!
+  if (floating) return true;
 
-  for (const seg of PATHS) {
-    if (distToSegment(x, z, seg) <= seg.halfWidth + 0.12) return true;
+  const kiosk = activeLevel ? activeLevel.kioskPos : KIOSK_POS;
+  if (isPointInPond(x, z, 0.26)) return false;
+  if (isPointInEnclosure(x, z, 0.26)) return false;
+  if (Math.hypot(x - kiosk.x, z - kiosk.z) < 1.1) return false;
+  if (isNearFence(x, z, 0.32)) return false;
+
+  const paths = activeLevel ? activeLevel.paths : PATHS;
+  for (const seg of paths) {
+    if (distToSegment(x, z, seg) <= seg.halfWidth + 0.14) return true;
   }
   if (isPointInTallGrass(x, z)) return true;
-  if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 1.35) return true;
-  if (Math.hypot(x - KEY_POS.x, z - KEY_POS.z) < 1.05) return true;
+
+  const spawn = activeLevel ? activeLevel.spawn : SPAWN;
+  if (Math.hypot(x - spawn.x, z - spawn.z) < 1.35) return true;
+
+  const keys = activeLevel ? activeLevel.keys : [KEY_POS];
+  for (const k of keys) {
+    if (Math.hypot(x - k.x, z - k.z) < 1.05) return true;
+  }
 
   return false;
 }

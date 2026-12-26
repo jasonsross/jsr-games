@@ -1,9 +1,11 @@
 import type { Vec2 } from '../layout';
-import { BaseBiome, BiomeLighting } from './BaseBiome';
+import { BaseBiome, BiomeLighting, BiomePalette } from './BaseBiome';
 
 export class SavannaBiome extends BaseBiome {
   readonly id = 'savanna' as const;
-  readonly label = 'Savanna (Day)';
+  readonly label = 'Savanna';
+  readonly subtitle = 'Golden Acacia Courtyard';
+  readonly emoji = '☀️';
 
   readonly lighting: BiomeLighting = {
     bgColor: 0x6f943c,
@@ -16,6 +18,23 @@ export class SavannaBiome extends BaseBiome {
     exposure: 1.08,
     lampsLit: false,
     keeperFlashlight: false,
+  };
+
+  readonly palette: BiomePalette = {
+    groundBase: '#7ca242',
+    mottleWarm: 'rgba(196, 206, 98, 0.24)',
+    mottleCool: 'rgba(54, 92, 34, 0.2)',
+    tuftLight: 'rgba(176, 206, 86, 0.44)',
+    tuftDark: 'rgba(52, 86, 30, 0.36)',
+    flowers: ['#fff4c2', '#f7d86c', '#f2a7b8', '#d9eef8'],
+    pathMortar: '#977b55',
+    pathStones: ['#e3ca9e', '#d7ba8c', '#ecd9b4', '#ccb184', '#dfc395'],
+    pathCurb: '#c2aa85',
+    waterColor: 0x45b3b6,
+    grassBladeColor: 0x5a9e3a,
+    grassPlumeColor: 0xe6d496,
+    fenceWood: 0xead2b4,
+    enclosureFloor: 0xc4b06a,
   };
 
   getSightRange(_x: number, _z: number, inTallGrass: boolean, _lamps: Vec2[]): number {

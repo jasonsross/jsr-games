@@ -730,15 +730,17 @@ export function buildGiraffeEnclosure3D(
   z: number,
   rx: number,
   rz: number,
-  animals: BaseAnimalRig[] = []
+  animals: BaseAnimalRig[] = [],
+  label = 'GIRAFFE MEADOW',
+  floorColor = 0xc4b06a
 ): LiveEnclosure {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
 
-  // Warm savanna meadow floor inside enclosure
+  // Biome-matched meadow/sand/snow floor inside enclosure
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(rx, rx * 1.03, 0.08, 24),
-    toonMat(0xc4b06a)
+    toonMat(floorColor)
   );
   floor.scale.set(1, 1, rz / rx);
   floor.position.y = 0.02;
@@ -773,7 +775,7 @@ export function buildGiraffeEnclosure3D(
     });
   }
 
-  // Wooden signboard on the front edge ("GIRAFFE MEADOW")
+  // Wooden signboard on the front edge
   const signCanvas = document.createElement('canvas');
   signCanvas.width = 256;
   signCanvas.height = 64;
@@ -784,10 +786,10 @@ export function buildGiraffeEnclosure3D(
   sctx.lineWidth = 6;
   sctx.strokeRect(4, 4, 248, 56);
   sctx.fillStyle = '#fff5dc';
-  sctx.font = 'bold 24px Inter, sans-serif';
+  sctx.font = 'bold 22px Inter, sans-serif';
   sctx.textAlign = 'center';
   sctx.textBaseline = 'middle';
-  sctx.fillText('GIRAFFE MEADOW', 128, 33);
+  sctx.fillText(label, 128, 33);
   const signTex = new THREE.CanvasTexture(signCanvas);
   signTex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(

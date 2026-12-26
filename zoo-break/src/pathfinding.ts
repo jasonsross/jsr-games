@@ -13,6 +13,10 @@ export class CourtyardNavGrid {
 
   constructor() {
     this.blocked = new Uint8Array(COLS * ROWS);
+    this.rebuild();
+  }
+
+  rebuild(): void {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const { x, z } = this.cellToWorld(c, r);

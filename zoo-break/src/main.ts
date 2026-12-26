@@ -1,15 +1,16 @@
 import './style.css';
-import { SavannaDiorama } from './SavannaDiorama';
+import { ZooBreakGame } from './ZooBreakGame';
 import { GameUI } from './ui';
 
-let game!: SavannaDiorama;
+let game!: ZooBreakGame;
 
 const ui = new GameUI({
-  onRetry: () => game?.resetSlice(),
+  onRetry: () => game?.resetLevel(),
+  onNextLevel: () => game?.nextLevel(),
   onQualityChange: (mode) => game?.setQuality(mode),
   onZoomChange: (preset) => game?.setZoomPreset(preset),
   onAnimalSelect: (id) => game?.selectAnimal(id),
-  onBiomeToggle: () => game?.toggleBiome(),
+  onLevelSelect: (id) => game?.loadLevel(id),
   onMuteToggle: () => game?.toggleMute() ?? false,
   onBreakFreeTap: () => game?.handleBreakFreeTap(),
   onDashTrigger: () => game?.triggerDash(),
@@ -17,5 +18,5 @@ const ui = new GameUI({
 });
 
 const root = document.getElementById('game-root')!;
-game = new SavannaDiorama(root, ui);
+game = new ZooBreakGame(root, ui);
 game.start();

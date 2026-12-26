@@ -585,3 +585,25 @@ body.is-touch .hint-bar {
   margin: 0 auto;
   padding: 8px 22px;
 }
+
+.pill-level {
+  background: rgba(58, 78, 36, 0.85);
+  border-color: rgba(255, 224, 146, 0.42);
+}
+
+.pill-level.night {
+  background: rgba(26, 42, 72, 0.88);
+  border-color: rgba(162, 208, 255, 0.45);
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.next-btn {
+  background: linear-gradient(180deg, #7be088, #3fa355);
+  color: #102412;
+}
