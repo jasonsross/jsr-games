@@ -273,7 +273,8 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
       if (Math.hypot((x - pd.x) / (pd.rx + pad), (z - pd.z) / (pd.rz + pad)) < 1.05) return false;
     }
     for (const seg of paths) {
-      for (let t = 0; t <= 1; t += 0.125) {
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16;
         const mt = 1 - t;
         const px = mt * mt * seg.a.x + 2 * mt * t * seg.ctrl.x + t * t * seg.b.x;
         const pz = mt * mt * seg.a.z + 2 * mt * t * seg.ctrl.z + t * t * seg.b.z;
@@ -283,38 +284,56 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     return true;
   };
 
-  // Place lampposts, benches, flower planters & directional signposts cleanly framing the plazas
+  // Place lampposts, benches, flower planters & signposts strictly OUTSIDE walkways and plazas
   const lamps: Vec2[] = [];
   const benches: BenchSpec[] = [];
   const zooProps: ZooPropSpec[] = [];
   const shrubs: ShrubSpot[] = [];
+  const placedRimPts: Vec2[] = [];
+
+  const findClearRimSpot = (cx0: number, cz0: number, rimR: number, pad: number, startAng: number): { x: number; z: number; yaw: number } | null => {
+    for (let step = 0; step < 16; step++) {
+      const ang = startAng + (step / 16) * Math.PI * 2;
+      const dist = rimR + pad + 0.35;
+      const rx = +(cx0 + Math.cos(ang) * dist).toFixed(2);
+      const rz = +(cz0 + Math.sin(ang) * dist).toFixed(2);
+      if (!isClearOffPath(rx, rz, pad)) continue;
+      if (placedRimPts.some((pt) => Math.hypot(pt.x - rx, pt.z - rz) < 2.2)) continue;
+      placedRimPts.push({ x: rx, z: rz });
+      // Face cleanly inward toward the plaza center
+      const yaw = +(Math.atan2(cx0 - rx, cz0 - rz)).toFixed(2);
+      return { x: rx, z: rz, yaw };
+    }
+    return null;
+  };
 
   bp.nodes.forEach((n, idx) => {
     if (idx === 0 || idx >= bp.nodes.length - 1) return;
     const p = toWorld(n.x, n.y);
     const r = (n.r / PX_PER_M) * 0.85;
     if (idx % 2 === 1) {
-      lamps.push({ x: +(p.x - r * 0.78).toFixed(2), z: +(p.z - r * 0.78).toFixed(2) });
+      const lampSpot = findClearRimSpot(p.x, p.z, r, 0.75, -Math.PI * 0.75);
+      if (lampSpot) lamps.push({ x: lampSpot.x, z: lampSpot.z });
       if (idx === 1 || idx === 5) {
-        zooProps.push({ kind: 'signpost', x: +(p.x + r * 0.88).toFixed(2), z: +(p.z - r * 0.65).toFixed(2) });
+        const signSpot = findClearRimSpot(p.x, p.z, r, 0.9, -Math.PI * 0.25);
+        if (signSpot) zooProps.push({ kind: 'signpost', x: signSpot.x, z: signSpot.z, yaw: signSpot.yaw });
       }
     }
     if (idx % 2 === 0) {
-      benches.push({ x: +(p.x + r * 0.82).toFixed(2), z: +(p.z - r * 0.76).toFixed(2), yaw: -0.65 });
-      zooProps.push({
-        kind: 'planter',
-        x: +(p.x - r * 0.92).toFixed(2),
-        z: +(p.z + r * 0.85).toFixed(2),
-        yaw: 0.4,
-      });
+      const benchSpot = findClearRimSpot(p.x, p.z, r, 1.15, -Math.PI * 0.25);
+      if (benchSpot) benches.push({ x: benchSpot.x, z: benchSpot.z, yaw: benchSpot.yaw });
+      const planterSpot = findClearRimSpot(p.x, p.z, r, 0.95, Math.PI * 0.75);
+      if (planterSpot) zooProps.push({ kind: 'planter', x: planterSpot.x, z: planterSpot.z, yaw: planterSpot.yaw });
     }
   });
 
-  const trees: TreeSpot[] = bp.treesPx.map(([tx, ty, sc]) => ({
-    ...toWorld(tx, ty),
-    scale: sc,
-    tint: bp.treeTint,
-  }));
+  const trees: TreeSpot[] = bp.treesPx
+    .map(([tx, ty, sc]) => ({
+      ...toWorld(tx, ty),
+      scale: sc,
+      tint: bp.treeTint,
+    }))
+    .filter((t) => isClearOffPath(t.x, t.z, 1.4));
 
   // Deterministic auto-landscaping pass: fills empty off-path pockets with fountains, picnic rest areas,
   // curated tree groves, and botanical flowerbeds/shrubs so the park feels like a lush real zoo!
@@ -514,6 +533,7 @@ export const LEVELS: LevelDef[] = [
       [6, 7, 1380, 1090, 90],
       [7, 8, 1620, 560, 90],
       [8, 9, 1810, 440, 94],
+      [7, 9, 1700, 840, 88],
       [9, 10, 1950, 740, 108],
       [1, 3, 500, 790, 82],
       [3, 5, 940, 660, 80],
@@ -598,6 +618,7 @@ export const LEVELS: LevelDef[] = [
       [5, 7, 1580, 480, 84],
       [6, 7, 1580, 1020, 84],
       [7, 8, 1790, 750, 96],
+      [6, 8, 1740, 1140, 86],
       [8, 9, 2030, 750, 108],
     ],
     ponds: [
@@ -769,6 +790,7 @@ export const LEVELS: LevelDef[] = [
       [7, 8, 510, 360, 88],
       [8, 9, 1060, 320, 88],
       [9, 10, 1610, 330, 94],
+      [4, 10, 1820, 620, 86],
       [10, 11, 1965, 360, 108],
       [1, 5, 940, 1120, 80],
       [2, 4, 1520, 1120, 80],
@@ -860,6 +882,7 @@ export const LEVELS: LevelDef[] = [
       [5, 9, 1340, 810, 86],
       [7, 9, 1060, 1090, 86],
       [5, 10, 1760, 810, 96],
+      [6, 10, 1760, 1140, 86],
       [10, 11, 1985, 810, 108],
     ],
     ponds: [
