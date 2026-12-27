@@ -26,14 +26,14 @@ export interface ItemDef {
 }
 
 export const ITEMS: ItemDef[] = [
-  { id: 'espresso', name: 'Espresso', emoji: '☕', instant: true, rarity: 'common', weight: 14, color: 0x6b3e26, desc: 'Instant 5s speed boost.' },
-  { id: 'berry', name: 'Berries', emoji: '🍓', instant: true, rarity: 'common', weight: 16, color: 0xd94565, desc: '+250 score and short burst.' },
-  { id: 'box', name: 'Box', emoji: '📦', instant: false, rarity: 'common', weight: 14, color: 0xc48f52, desc: 'Mobile disguise hiding you for 4.8s.' },
-  { id: 'duck', name: 'Duck', emoji: '🦆', instant: false, rarity: 'common', weight: 14, color: 0xf2c11d, desc: 'Tosses a bouncy decoy that quacks & lures keepers.' },
+  { id: 'espresso', name: 'Espresso', emoji: '☕', instant: true, rarity: 'common', weight: 13, color: 0x6b3e26, desc: 'Instant 5s speed boost.' },
+  { id: 'berry', name: 'Berries', emoji: '🍓', instant: true, rarity: 'common', weight: 13, color: 0xd94565, desc: '+250 score and short burst.' },
+  { id: 'box', name: 'Box', emoji: '📦', instant: false, rarity: 'common', weight: 13, color: 0xc48f52, desc: 'Mobile disguise hiding you for 4.8s.' },
+  { id: 'duck', name: 'Duck', emoji: '🦆', instant: false, rarity: 'common', weight: 12, color: 0xf2c11d, desc: 'Tosses a bouncy decoy that quacks & lures keepers.' },
   { id: 'whoopee', name: 'Whoopee', emoji: '💨', instant: false, rarity: 'uncommon', weight: 12, color: 0xe56aa8, desc: 'Plants a cushion trap that spins & stuns keepers.' },
   { id: 'smoke', name: 'Smoke', emoji: '🌫️', instant: false, rarity: 'uncommon', weight: 12, color: 0x7c8a96, desc: 'Drops a 4.5s cloud that blocks keeper Line-of-Sight.' },
-  { id: 'airhorn', name: 'Airhorn', emoji: '📣', instant: false, rarity: 'rare', weight: 6, color: 0xe04f30, desc: 'Blasts nearby keepers into panic, making them flee!' },
-  { id: 'balloons', name: 'Balloons', emoji: '🎈', instant: false, rarity: 'rare', weight: 6, color: 0xee5c84, desc: 'Floats you over fences & enclosures for 3.6s.' },
+  { id: 'airhorn', name: 'Airhorn', emoji: '📣', instant: false, rarity: 'rare', weight: 11, color: 0xe04f30, desc: 'Blasts nearby keepers into panic, making them flee!' },
+  { id: 'balloons', name: 'Balloons', emoji: '🎈', instant: false, rarity: 'rare', weight: 12, color: 0xee5c84, desc: 'Floats you over fences & enclosures for 3.6s.' },
 ];
 
 export function getItemDef(id: ItemId): ItemDef {

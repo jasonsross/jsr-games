@@ -147,16 +147,16 @@ interface KeeperAgent {
 
 const SLAB_W = WORLD.width + 2.4;
 const SLAB_D = WORLD.depth + 2.4;
-const CAM_OFF_X = 6.2;
-const CAM_OFF_Z = 13.4;
+const CAM_OFF_X = 0;
+const CAM_OFF_Z = 15.5;
 const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 const NET_REACH = 2.15;
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
-  close: 0.78,
-  med: 1.18,
-  wide: 1.95,
-  overview: 3.15,
+  close: 0.85,
+  med: 1.48,
+  wide: 2.2,
+  overview: 3.1,
 };
 
 const ENCLOSURE_CHEERS: Record<string, string[]> = {
@@ -480,13 +480,14 @@ export class ZooBreakGame {
       this.keys.push({ mesh, x: kp.x, z: kp.z, collected: false });
     });
 
-    // 6. Item pickups (all 8 items across the 6 levels!)
+    // 6. Item pickups (balanced randomized variety including Balloons & Airhorn!)
     this.currentLevel.items.forEach((it) => {
-      const mesh = buildItemPickup3D(it.id);
+      const id = pickWeightedItem();
+      const mesh = buildItemPickup3D(id);
       mesh.scale.setScalar(1.95);
       mesh.position.set(it.x, 0.55, it.z);
       this.worldGroup.add(mesh);
-      this.pickups.push({ id: it.id, mesh, x: it.x, z: it.z, collected: false });
+      this.pickups.push({ id, mesh, x: it.x, z: it.z, collected: false });
     });
 
     // 7. Spawn 3–6 independent keepers!
@@ -497,6 +498,13 @@ export class ZooBreakGame {
       rig.root.scale.setScalar(2.15);
       rig.flashlightGroup.visible = L.keeperFlashlight;
       rig.flashlightLight.visible = L.keeperFlashlight && !this.isEco;
+      rig.visionArc.visible = L.keeperFlashlight;
+      rig.visionRim.visible = L.keeperFlashlight;
+      rig.hearingRing.visible = false;
+      if (L.keeperFlashlight) {
+        rig.visionArc.scale.set(0.385, 1, 0.79);
+        rig.visionRim.scale.set(0.385, 1, 0.79);
+      }
       rig.root.position.set(route[0].x, 0, route[0].z);
       this.worldGroup.add(rig.root);
 
@@ -1276,7 +1284,7 @@ export class ZooBreakGame {
     this.boxDisguiseTimer = 0;
     this.dodgeNoticeTimer = 0;
     this.abilityNoticeTimer = 0;
-    this.itemRespawnTimer = 11.0;
+    this.itemRespawnTimer = 5.0;
     this.dustTimer = 0;
     this.cameraShake = 0;
     this.pointerTarget = null;
@@ -1516,10 +1524,10 @@ export class ZooBreakGame {
       espressoBoost *
       iceBoost;
 
-    // Alpine natural icy trail glide inertia!
+    // Crisp instant arcade steering on walkways; natural glide inertia on Alpine ice!
     const targetVx = moving ? dirX * speed : 0;
     const targetVz = moving ? dirZ * speed : 0;
-    const accel = onIce ? 2.8 : 22;
+    const accel = onIce ? 3.2 : 45;
     this.playerVx += (targetVx - this.playerVx) * Math.min(1, dt * accel);
     this.playerVz += (targetVz - this.playerVz) * Math.min(1, dt * accel);
 
@@ -1875,6 +1883,7 @@ export class ZooBreakGame {
     const toPYaw = Math.atan2(toPDx, toPDz);
     const angDiff = Math.abs(normalizeAngleDiff(toPYaw, k.yaw));
 
+    const isNight = this.activeBiome.lighting.keeperFlashlight;
     const floating = this.balloonTimer > 0;
     const inGrass = !floating && Boolean(isPointInTallGrass(this.playerX, this.playerZ));
     const disguised = this.boxDisguiseTimer > 0;
@@ -1882,29 +1891,14 @@ export class ZooBreakGame {
     const dashing = this.dashTimer > 0;
     const clearLOS = hasLineOfSight(k.x, k.z, this.playerX, this.playerZ, this.smokeClouds);
     const stealthFactor = camo ? 0.24 : this.animalDef.stealthMult;
-    const motionBonus = !inGrass && !camo && (this.playerMoving || dashing) ? (dashing ? 2.4 : 1.3) : 0;
-    const sightRange = disguised
-      ? 0
-      : (this.activeBiome.getSightRange(this.playerX, this.playerZ, inGrass, this.currentLevel.lamps) * 1.32 +
-          motionBonus) *
-        stealthFactor;
+    const canBeSeen = !this.netted && !disguised && !floating && this.invulnTimer <= 0 && clearLOS;
 
-    const hearingRadius = disguised
-      ? 0
-      : camo
-        ? 0.72
-        : dashing
-          ? 4.6
-          : inGrass
-            ? this.playerMoving
-              ? 1.7
-              : 0.95
-            : (this.playerMoving ? 3.0 : 2.3) * this.animalDef.stealthMult;
-    const inVisionCone =
-      !this.netted && !disguised && this.invulnTimer <= 0 && clearLOS && toPDist < sightRange && angDiff < 1.15;
-    const heardClose =
-      !this.netted && !disguised && this.invulnTimer <= 0 && toPDist < hearingRadius && (clearLOS || dashing);
-    const instantSpot = inVisionCone && toPDist < (dashing ? 6.5 : 5.0);
+    // Daytime (Parks 1-5): Simple, classic 360° Pac-Man awareness radius (no cones, no suspicion meter!)
+    // Nighttime (Park 6 Twilight): Vision narrowed to the flashlight cone, with near-instant net throw!
+    const dayDetectRange = (inGrass ? 2.1 : 8.5) * stealthFactor + (dashing && !inGrass && !camo ? 1.8 : 0);
+    const inFlashlightBeam =
+      isNight && canBeSeen && !inGrass && !camo && toPDist < 10.5 * stealthFactor && angDiff < 0.44;
+    const spotted = isNight ? inFlashlightBeam || (canBeSeen && toPDist < 2.2) : canBeSeen && toPDist < dayDetectRange;
 
     const baseSpd = this.currentLevel.keeperSpeed;
 
@@ -1927,6 +1921,18 @@ export class ZooBreakGame {
       this.sfx.playBonk();
     }
 
+    // Nighttime Twilight Challenge: stepping into a keeper's flashlight beam triggers an instant net throw!
+    if (
+      inFlashlightBeam &&
+      this.slideTimer <= 0 &&
+      (k.mode === 'patrol' || k.mode === 'chase' || k.mode === 'search')
+    ) {
+      this.sfx.playNetSwipe();
+      this.spawnPopup(this.playerX, 2.0, this.playerZ, 'SPOTLIGHT NET!', '#ffe46b');
+      this.applyNetCapture(k);
+      return;
+    }
+
     let keeperWalking = false;
 
     if (k.mode === 'pinning') {
@@ -1944,7 +1950,7 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.spinAngle = 0;
         k.tiltBack = 0;
-        k.mode = inVisionCone || heardClose ? 'chase' : 'patrol';
+        k.mode = spotted ? 'chase' : 'patrol';
       }
     } else if (k.mode === 'stunned') {
       k.actionTimer -= dt;
@@ -1960,7 +1966,7 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.spinAngle = 0;
         k.tiltBack = 0;
-        k.mode = inVisionCone || heardClose ? 'chase' : 'patrol';
+        k.mode = spotted ? 'chase' : 'patrol';
       }
     } else if (k.mode === 'panic') {
       k.actionTimer -= dt;
@@ -1969,7 +1975,7 @@ export class ZooBreakGame {
       const awayZ = toPDist > 0.01 ? -toPDz / toPDist : 0;
       const fleeTargetX = Math.max(-WORLD.halfW + 1.5, Math.min(WORLD.halfW - 1.5, k.x + awayX * 7.0));
       const fleeTargetZ = Math.max(-WORLD.halfD + 1.5, Math.min(WORLD.halfD - 1.5, k.z + awayZ * 7.0));
-      keeperWalking = this.steerKeeperToward(k, fleeTargetX, fleeTargetZ, baseSpd * 1.28, dt, true);
+      keeperWalking = this.steerKeeperToward(k, fleeTargetX, fleeTargetZ, baseSpd * 1.25, dt, true);
       if (k.actionTimer <= 0) {
         k.mode = 'patrol';
       }
@@ -1983,7 +1989,7 @@ export class ZooBreakGame {
         if (isWalkable(k.x, bz, false)) k.z = bz;
       }
       if (k.actionTimer <= 0) {
-        k.mode = inVisionCone || heardClose ? 'chase' : 'patrol';
+        k.mode = spotted ? 'chase' : 'patrol';
       }
     } else if (k.mode === 'windup') {
       k.actionTimer -= dt;
@@ -1991,7 +1997,7 @@ export class ZooBreakGame {
       k.yaw += normalizeAngleDiff(toSwYaw, k.yaw) * Math.min(1, dt * 14);
       k.swipeRing.visible = true;
       k.swipeRing.position.set(k.swipeTarget.x, 0.045, k.swipeTarget.z);
-      k.swipeRing.scale.setScalar(0.88 + (1 - Math.max(0, k.actionTimer / 0.24)) * 0.25);
+      k.swipeRing.scale.setScalar(0.88 + (1 - Math.max(0, k.actionTimer / 0.2)) * 0.25);
       if (k.actionTimer <= 0) {
         k.mode = 'swipe';
         k.actionTimer = 0.16;
@@ -2021,7 +2027,7 @@ export class ZooBreakGame {
           !slideImmune &&
           this.invulnTimer <= 0 &&
           clearLOS &&
-          distFromImpact < 0.92;
+          distFromImpact < 0.96;
         if (hit) {
           this.applyNetCapture(k);
           return;
@@ -2036,75 +2042,43 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.swipeRing.visible = false;
         k.mode = 'recover';
-        k.actionTimer = 0.48;
+        k.actionTimer = 0.42;
       }
-    } else if (k.mode === 'patrol') {
+    } else if (k.mode === 'patrol' || k.mode === 'suspicious') {
       k.swipeRing.visible = false;
-      if (instantSpot) {
+      if (spotted) {
         k.mode = 'chase';
-        k.suspicion = 1;
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
         k.pathRecalcTimer = 0;
         this.sfx.playAlert();
         this.alertNearbyKeepers(k);
-      } else if (inVisionCone || heardClose) {
-        k.mode = 'suspicious';
-        k.suspicion = 0.4;
-        k.lastKnownPos = { x: this.playerX, z: this.playerZ };
-        this.sfx.playSuspicious();
-      } else if (k.patrolPauseTimer > 0) {
-        k.patrolPauseTimer -= dt;
-        k.yaw += Math.sin(this.elapsed * 3.4) * 1.75 * dt;
       } else {
+        // Continuous Pac-Man-style roaming with zero waypoint pauses!
         const wp = k.route[k.routeIdx];
-        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.85) {
+        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.95) {
           k.routeIdx = (k.routeIdx + 1) % k.route.length;
-          k.patrolPauseTimer = 0.35;
         } else {
-          // A* roaming across curved zoo walkways so keepers cover huge Pac-Man distances smoothly!
-          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, baseSpd * 0.82, dt, true);
+          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, baseSpd * 0.92, dt, true);
         }
       }
-    } else if (k.mode === 'suspicious') {
-      if (instantSpot) {
-        k.suspicion = 1;
-      } else if (inVisionCone || heardClose) {
-        k.suspicion = Math.min(1, k.suspicion + dt * (inVisionCone ? (this.playerMoving ? 2.8 : 2.2) : 1.95));
-        k.lastKnownPos = { x: this.playerX, z: this.playerZ };
-      } else {
-        k.suspicion = Math.max(0, k.suspicion - dt * 0.42);
-      }
-      const toLastYaw = Math.atan2(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
-      k.yaw += normalizeAngleDiff(toLastYaw, k.yaw) * Math.min(1, dt * 9);
-      if (Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z) > 0.75) {
-        keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 0.9, dt, true);
-      }
-      if (k.suspicion >= 1) {
-        k.mode = 'chase';
-        k.pathRecalcTimer = 0;
-        this.sfx.playAlert();
-        this.alertNearbyKeepers(k);
-      } else if (k.suspicion <= 0) {
-        k.mode = 'patrol';
-      }
     } else if (k.mode === 'chase') {
-      if (inVisionCone || heardClose) {
+      if (spotted) {
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
       }
       if (toPDist <= NET_REACH && clearLOS && !disguised && !floating && this.invulnTimer <= 0) {
         k.mode = 'windup';
-        k.actionTimer = 0.24;
-        const aimDist = Math.min(1.1, Math.max(0.75, toPDist));
+        k.actionTimer = 0.2;
+        const aimDist = Math.min(1.15, Math.max(0.75, toPDist));
         k.swipeTarget = {
           x: k.x + (toPDx / (toPDist || 1)) * aimDist,
           z: k.z + (toPDz / (toPDist || 1)) * aimDist,
         };
-      } else if ((!inVisionCone && !heardClose) || (toPDist > 18.0 && !clearLOS)) {
+      } else if (!spotted) {
         k.mode = 'search';
-        k.searchTimer = 5.5;
+        k.searchTimer = 4.5;
         k.pathRecalcTimer = 0;
       } else {
-        const lead = this.playerMoving && toPDist > 2.2 ? 0.85 : 0;
+        const lead = this.playerMoving && toPDist > 2.2 ? 0.75 : 0;
         const predX = this.playerX + Math.sin(this.playerYaw) * lead;
         const predZ = this.playerZ + Math.cos(this.playerYaw) * lead;
         const tx = isWalkable(predX, predZ, false) ? predX : this.playerX;
@@ -2112,7 +2086,7 @@ export class ZooBreakGame {
         keeperWalking = this.steerKeeperToward(k, tx, tz, baseSpd * 1.12, dt, true);
       }
     } else if (k.mode === 'search') {
-      if (inVisionCone || heardClose) {
+      if (spotted) {
         k.mode = 'chase';
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
         k.pathRecalcTimer = 0;
@@ -2121,11 +2095,10 @@ export class ZooBreakGame {
       } else {
         const distLast = Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
         k.searchTimer -= dt;
-        if (distLast > 0.75 && k.searchTimer > 0) {
-          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 0.96, dt, true);
+        if (distLast > 0.85 && k.searchTimer > 0) {
+          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 0.98, dt, true);
         } else {
-          k.yaw += Math.sin(this.elapsed * 5.2) * 1.9 * dt;
-          if (k.searchTimer <= 0) k.mode = 'patrol';
+          k.mode = 'patrol';
         }
       }
     }
@@ -2133,8 +2106,7 @@ export class ZooBreakGame {
     // Visual animations & physical net-pole posture
     const isDizzy = k.mode === 'slipped' || k.mode === 'stunned';
     const isChase = k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe' || k.mode === 'panic';
-    const isQuestion = k.mode === 'suspicious' || k.mode === 'search';
-    const isNight = this.activeBiome.lighting.keeperFlashlight;
+    const isQuestion = k.mode === 'search';
     const walk = keeperWalking ? Math.sin(this.elapsed * (isChase ? 13 : 8.5)) : 0;
     const pinRattle = k.mode === 'pinning' ? Math.sin(this.elapsed * 52) * this.netShake * 0.04 : 0;
 
@@ -2158,9 +2130,9 @@ export class ZooBreakGame {
 
     const targetHeadYaw =
       k.mode === 'patrol'
-        ? Math.sin(this.elapsed * 2.2) * 0.28
+        ? Math.sin(this.elapsed * 2.2) * 0.25
         : k.mode === 'search'
-          ? Math.sin(this.elapsed * 5.8) * 0.42
+          ? Math.sin(this.elapsed * 5.2) * 0.38
           : 0;
     k.rig.headGroup.rotation.y += (targetHeadYaw - k.rig.headGroup.rotation.y) * Math.min(1, dt * 8);
 
@@ -2193,19 +2165,17 @@ export class ZooBreakGame {
     k.netHeadScale += (targetHeadScale - k.netHeadScale) * Math.min(1, dt * 14);
     k.rig.netHead.scale.set(k.netHeadScale, k.netHeadScale * 0.925, k.netHeadScale);
 
+    // Zero daytime visual hints: only show the flashlight beam on the Twilight night park!
     const isCalm = k.mode === 'recover' || k.mode === 'pinning' || isDizzy || k.mode === 'panic';
-    k.rig.visionMat.color.setHex(
-      isChase ? 0xff5a45 : isQuestion ? 0xf6c24a : isNight ? 0xffe48c : 0xffffff
-    );
-    k.rig.visionMat.opacity = isCalm ? 0.02 : isChase ? 0.2 : isQuestion ? 0.14 : isNight ? 0.22 : 0.07;
-    k.rig.visionRimMat.color.setHex(
-      isChase ? 0xff6b54 : isQuestion ? 0xffd262 : isNight ? 0xffe99a : 0xffffff
-    );
-    k.rig.visionRimMat.opacity = isCalm ? 0.06 : isChase ? 0.65 : isQuestion ? 0.5 : isNight ? 0.45 : 0.24;
-
-    k.rig.hearingRing.scale.setScalar(dashing ? 1.55 : 1.0);
-    k.rig.hearingMat.color.setHex(heardClose ? 0xffb84d : 0xffffff);
-    k.rig.hearingMat.opacity = isCalm ? 0.03 : heardClose ? 0.42 : dashing ? 0.26 : 0.12;
+    k.rig.hearingRing.visible = false;
+    k.rig.visionArc.visible = isNight && !isCalm;
+    k.rig.visionRim.visible = isNight && !isCalm;
+    if (isNight && !isCalm) {
+      k.rig.visionMat.color.setHex(isChase ? 0xff7b54 : 0xffe48c);
+      k.rig.visionMat.opacity = isChase ? 0.28 : 0.22;
+      k.rig.visionRimMat.color.setHex(isChase ? 0xff8562 : 0xffe99a);
+      k.rig.visionRimMat.opacity = isChase ? 0.58 : 0.46;
+    }
 
     k.rig.dizzyGroup.visible = isDizzy;
     if (isDizzy) {
@@ -2221,8 +2191,7 @@ export class ZooBreakGame {
 
     k.rig.questionBadge.visible = isQuestion;
     if (isQuestion) {
-      const qScale = k.mode === 'suspicious' ? 0.72 + k.suspicion * 0.42 : 0.95;
-      k.rig.questionBadge.scale.setScalar(qScale);
+      k.rig.questionBadge.scale.setScalar(0.92);
       k.rig.questionBadge.position.y = 1.65 + Math.sin(this.elapsed * 8) * 0.06;
       k.rig.questionBadge.lookAt(this.camera.position);
     }
@@ -2280,10 +2249,11 @@ export class ZooBreakGame {
       }
     });
 
-    // Periodic weighted item respawn on collected spots so large parks stay lively!
+    // Original-style lively item respawns: replenish every 5s whenever < 4 items remain!
     this.itemRespawnTimer -= dt;
     if (this.itemRespawnTimer <= 0) {
-      this.itemRespawnTimer = 11.5;
+      const activeCount = this.pickups.filter((p) => !p.collected).length;
+      this.itemRespawnTimer = activeCount < 4 ? 5.0 : 8.5;
       const emptySpots = this.pickups.filter(
         (p) => p.collected && Math.hypot(p.x - this.playerX, p.z - this.playerZ) > 5.0
       );
