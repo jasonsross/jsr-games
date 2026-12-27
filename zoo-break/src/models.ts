@@ -815,10 +815,12 @@ export function buildGiraffeEnclosure3D(
   sign.position.set(0, 0.42, rz + 0.06);
   group.add(sign);
 
-  // Place high-detail BaseAnimalRig spectators inside enclosure
+  // Place high-detail BaseAnimalRig spectators inside enclosure spaced by enclosure size
+  const sx = Math.max(0.65, rx * 0.36);
+  const sz = Math.max(0.18, rz * 0.14);
   const placements: [number, number, number][] = [
-    [-0.48, -0.08, 0.72],
-    [0.44, 0.1, -0.85],
+    [-sx, -sz, 0.72],
+    [sx, sz, -0.85],
   ];
   animals.forEach((rig, idx) => {
     const [gx, gz, rotY] = placements[idx % placements.length];

@@ -418,12 +418,20 @@ export class ZooBreakGame {
     // 2. Scenic OFF-PATH ponds (never puddles on cobblestones!)
     this.currentLevel.ponds.forEach((p) => this.buildPond3D(p));
 
-    // 3. All fenced spectator enclosures using upgraded BaseAnimalRig species!
+    // 3. All fenced spectator enclosures using realistic per-species animal scales!
     const pal = this.activeBiome.palette;
+    const specScales: Record<string, [number, number]> = {
+      giraffe: [2.25, 1.82],
+      lion: [2.85, 2.42],
+      panda: [2.5, 2.1],
+      flamingo: [1.98, 1.68],
+      otter: [2.2, 1.85],
+    };
     this.currentLevel.enclosures.forEach((enc) => {
+      const [s1, s2] = specScales[enc.species] ?? [2.1, 1.75];
       const animals = [
-        createSpectatorAnimalRig(enc.species, 1.72),
-        createSpectatorAnimalRig(enc.species, 1.45),
+        createSpectatorAnimalRig(enc.species, s1),
+        createSpectatorAnimalRig(enc.species, s2),
       ];
       const live = buildGiraffeEnclosure3D(
         enc.x,
@@ -481,7 +489,7 @@ export class ZooBreakGame {
     swGeo.rotateX(-Math.PI / 2);
     this.currentLevel.keeperRoutes.forEach((route) => {
       const rig = buildKeeper3D();
-      rig.root.scale.setScalar(2.05);
+      rig.root.scale.setScalar(2.15);
       rig.flashlightGroup.visible = L.keeperFlashlight;
       rig.flashlightLight.visible = L.keeperFlashlight && !this.isEco;
       rig.root.position.set(route[0].x, 0, route[0].z);
