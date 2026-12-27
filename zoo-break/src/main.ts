@@ -10,6 +10,7 @@ const ui = new GameUI({
   onPauseChange: (paused) => game?.setPaused(paused),
   onRetry: () => game?.resetLevel(),
   onNextLevel: () => game?.nextLevel(),
+  onDifficultyChange: (mode) => game?.setDifficulty(mode),
   onQualityChange: (mode) => game?.setQuality(mode),
   onZoomChange: (preset) => game?.setZoomPreset(preset),
   onAnimalSelect: (id) => game?.selectAnimal(id),

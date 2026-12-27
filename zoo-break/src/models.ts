@@ -643,33 +643,54 @@ export function buildKeeper3D(): ArticulatedKeeper {
   hearingRing.position.y = 0.028;
   root.add(hearingRing);
 
-  // Floating 3D '!' red Chase badge
+  const makeBadgeSprite = (symbol: string, bgHex: string, fgHex: string): THREE.Sprite => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    // Crisp circular badge with dark ink rim + warm highlight
+    ctx.beginPath();
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+    ctx.fillStyle = bgHex;
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#1f160d';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(54, 42, 16, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fill();
+
+    ctx.font = '900 78px "Bricolage Grotesque", "Inter", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(26, 16, 8, 0.55)';
+    ctx.strokeText(symbol, 64, 68);
+    ctx.fillStyle = fgHex;
+    ctx.fillText(symbol, 64, 68);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.52, 0.52, 1);
+    sp.renderOrder = 30;
+    return sp;
+  };
+
+  // Floating crisp '!' red Chase badge
   const alertBadge = new THREE.Group();
-  alertBadge.position.set(0, 1.65, 0);
-  const disc = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0xe84834 }));
-  addInkOutline(disc, 1.12, true);
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
-  bar.position.set(0, 0.04, 0.16);
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
-  dot.position.set(0, -0.08, 0.16);
-  alertBadge.add(disc, bar, dot);
+  alertBadge.position.set(0, 1.72, 0);
+  alertBadge.add(makeBadgeSprite('!', '#e84834', '#fff8e6'));
   alertBadge.visible = false;
   root.add(alertBadge);
 
-  // Floating 3D '?' amber Suspicious / Search badge
+  // Floating crisp '?' amber Search / Lured badge
   const questionBadge = new THREE.Group();
-  questionBadge.position.set(0, 1.65, 0);
-  const qDisc = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), new THREE.MeshBasicMaterial({ color: 0xf4b63f }));
-  addInkOutline(qDisc, 1.12, true);
-  const qHook = new THREE.Mesh(
-    new THREE.TorusGeometry(0.052, 0.02, 6, 12, Math.PI * 1.45),
-    new THREE.MeshBasicMaterial({ color: 0x2a1a08 })
-  );
-  qHook.rotation.z = -0.35;
-  qHook.position.set(0, 0.055, 0.165);
-  const qDot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), new THREE.MeshBasicMaterial({ color: 0x2a1a08 }));
-  qDot.position.set(0, -0.075, 0.165);
-  questionBadge.add(qDisc, qHook, qDot);
+  questionBadge.position.set(0, 1.72, 0);
+  questionBadge.add(makeBadgeSprite('?', '#f4b63f', '#241606'));
   questionBadge.visible = false;
   root.add(questionBadge);
 

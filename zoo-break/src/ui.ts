@@ -7,6 +7,7 @@ import { getBiomeById } from './biomes/AllBiomes';
 
 export type QualityMode = 'auto' | 'high' | 'eco';
 export type ZoomPreset = 'close' | 'med' | 'wide' | 'overview';
+export type DifficultyMode = 'normal' | 'easy';
 
 export interface InputState {
   dx: number;
@@ -20,6 +21,7 @@ export interface HudCallbacks {
   onPauseChange: (paused: boolean) => void;
   onRetry: () => void;
   onNextLevel: () => void;
+  onDifficultyChange: (mode: DifficultyMode) => void;
   onQualityChange: (mode: QualityMode) => void;
   onZoomChange: (preset: ZoomPreset) => void;
   onAnimalSelect: (id: PlayableAnimalId) => void;
@@ -54,6 +56,7 @@ export class GameUI {
   private pauseCustomRow = document.getElementById('pause-custom-row')!;
   private pauseLevelBtn = document.getElementById('pause-level-btn') as HTMLButtonElement;
   private pauseAnimalBtn = document.getElementById('pause-animal-btn') as HTMLButtonElement;
+  private difficultyBtn = document.getElementById('difficulty-btn') as HTMLButtonElement;
   private resumeBtn = document.getElementById('resume-btn') as HTMLButtonElement;
   private pauseRestartBtn = document.getElementById('pause-restart-btn') as HTMLButtonElement;
   private fpsToggleBtn = document.getElementById('fps-toggle-btn') as HTMLButtonElement;
@@ -104,6 +107,7 @@ export class GameUI {
   private stickVec = { x: 0, z: 0 };
   private stickPointerId: number | null = null;
   private qualityMode: QualityMode = 'auto';
+  private difficultyMode: DifficultyMode = 'normal';
   private zoomPreset: ZoomPreset = 'med';
   private currentAnimalId: PlayableAnimalId = 'monkey';
   private currentLevelId: BiomeId = 'savanna';
@@ -123,11 +127,14 @@ export class GameUI {
     try {
       const savedZoom = window.localStorage.getItem('zb_zoom') as ZoomPreset | null;
       if (savedZoom && ZOOM_ORDER.includes(savedZoom)) this.zoomPreset = savedZoom;
+      const savedDiff = window.localStorage.getItem('zb_difficulty') as DifficultyMode | null;
+      if (savedDiff === 'easy' || savedDiff === 'normal') this.difficultyMode = savedDiff;
       const savedRecs = window.localStorage.getItem('zb_records');
       if (savedRecs) this.records = JSON.parse(savedRecs);
     } catch {
       // ignore storage errors
     }
+    this.difficultyBtn.textContent = this.difficultyMode === 'easy' ? 'Difficulty: Easy' : 'Difficulty: Normal';
 
     this.syncDeviceLayout();
     window.addEventListener('resize', () => this.syncDeviceLayout());
@@ -273,6 +280,17 @@ export class GameUI {
       this.muteBtn.textContent = muted ? '🔇 Sound: Off' : '🔊 Sound: On';
     });
 
+    this.difficultyBtn.addEventListener('click', () => {
+      this.difficultyMode = this.difficultyMode === 'normal' ? 'easy' : 'normal';
+      this.difficultyBtn.textContent = this.difficultyMode === 'easy' ? 'Difficulty: Easy' : 'Difficulty: Normal';
+      try {
+        window.localStorage.setItem('zb_difficulty', this.difficultyMode);
+      } catch {
+        // ignore
+      }
+      this.callbacks.onDifficultyChange(this.difficultyMode);
+    });
+
     this.qualityBtn.addEventListener('click', () => {
       const order: QualityMode[] = ['auto', 'high', 'eco'];
       this.qualityMode = order[(order.indexOf(this.qualityMode) + 1) % order.length];
@@ -386,6 +404,10 @@ export class GameUI {
 
   getZoomPreset(): ZoomPreset {
     return this.zoomPreset;
+  }
+
+  getDifficultyMode(): DifficultyMode {
+    return this.difficultyMode;
   }
 
   private cycleZoom(): void {
