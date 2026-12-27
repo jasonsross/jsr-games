@@ -461,39 +461,6 @@ export class ZooBreakGame {
     pmrem.dispose();
   }
 
-  private buildBiomeAtmosphere(): void {
-    const id = this.activeBiome.id;
-    const count = id === 'alpine' ? 200 : id === 'twilight' ? 110 : 95;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * (WORLD.width + 14);
-      positions[i * 3 + 1] = 0.6 + Math.random() * 8.5;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * (WORLD.depth + 14);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const colorMap: Record<BiomeId, number> = {
-      savanna: 0xffe6a8,
-      rainforest: 0xc8f5c4,
-      coastal: 0xe6f9ff,
-      desert: 0xf4d292,
-      alpine: 0xffffff,
-      twilight: 0xffe870,
-    };
-    const mat = new THREE.PointsMaterial({
-      color: colorMap[id] ?? 0xffffff,
-      size: id === 'twilight' ? 0.34 : id === 'alpine' ? 0.28 : 0.22,
-      transparent: true,
-      opacity: id === 'twilight' ? 0.88 : id === 'alpine' ? 0.82 : 0.48,
-      depthWrite: false,
-      blending: id === 'twilight' ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    const pts = new THREE.Points(geo, mat);
-    pts.renderOrder = 22;
-    this.atmospherePoints = pts;
-    this.worldGroup.add(pts);
-  }
-
   loadLevel(id: BiomeId): void {
     this.clearWorldGroup();
     this.currentLevel = getLevelById(id);
@@ -512,7 +479,6 @@ export class ZooBreakGame {
     this.sun.intensity = L.sunIntensity;
     this.renderer.toneMappingExposure = L.exposure;
     this.buildBiomeEnvMap();
-    this.buildBiomeAtmosphere();
 
     // 1. Seamless biome-themed meadow + transparent path overlay + outer scenery
     this.buildLevelGround();
@@ -1169,6 +1135,7 @@ export class ZooBreakGame {
   }
 
   private getTapsToBreakFree(): number {
+    if (this.difficultyMode === 'easy') return 3;
     // Escalating escape challenge: 1st net = 5 taps, 2nd = 8 taps, 3rd (Elephant) = 11 taps
     return 5 + Math.max(0, this.netsUsed - 1) * 3;
   }
@@ -2075,15 +2042,15 @@ export class ZooBreakGame {
     const stealthFactor = camo ? 0.24 : this.animalDef.stealthMult;
     const canBeSeen = !this.netted && !disguised && !floating && this.invulnTimer <= 0 && clearLOS;
 
-    // Daytime (Parks 1-5): Simple, classic 360° Pac-Man awareness radius (shorter in Easy Mode!)
+    // Daytime (Parks 1-5): Simple, classic 360° Pac-Man awareness radius (much shorter in Easy Mode!)
     // Nighttime (Park 6 Twilight): Vision narrowed to the flashlight cone, with instant net throw on Normal!
     const dayDetectRange =
-      (inGrass ? 1.8 : isEasy ? 5.4 : 8.5) * stealthFactor + (dashing && !inGrass && !camo ? (isEasy ? 1.0 : 1.8) : 0);
+      (inGrass ? 1.5 : isEasy ? 3.8 : 8.5) * stealthFactor + (dashing && !inGrass && !camo ? (isEasy ? 0.5 : 1.8) : 0);
     const inFlashlightBeam =
-      isNight && canBeSeen && !inGrass && !camo && toPDist < (isEasy ? 7.4 : 10.5) * stealthFactor && angDiff < 0.44;
-    const spotted = isNight ? inFlashlightBeam || (canBeSeen && toPDist < (isEasy ? 1.7 : 2.2)) : canBeSeen && toPDist < dayDetectRange;
+      isNight && canBeSeen && !inGrass && !camo && toPDist < (isEasy ? 5.2 : 10.5) * stealthFactor && angDiff < 0.44;
+    const spotted = isNight ? inFlashlightBeam || (canBeSeen && toPDist < (isEasy ? 1.3 : 2.2)) : canBeSeen && toPDist < dayDetectRange;
 
-    const baseSpd = this.currentLevel.keeperSpeed * (isEasy ? 0.8 : 1.0);
+    const baseSpd = this.currentLevel.keeperSpeed * (isEasy ? 0.62 : 1.0);
 
     // Elephant Charge knocks keeper dizzy with BONK!
     if (
@@ -2196,11 +2163,11 @@ export class ZooBreakGame {
       }
       k.swipeRing.visible = true;
       k.swipeRing.position.set(k.swipeTarget.x, 0.045, k.swipeTarget.z);
-      const windDur = isEasy ? 0.22 : 0.11;
+      const windDur = isEasy ? 0.36 : 0.11;
       k.swipeRing.scale.setScalar(0.95 + (1 - Math.max(0, k.actionTimer / windDur)) * 0.35);
       if (k.actionTimer <= 0) {
         k.mode = 'swipe';
-        k.actionTimer = isEasy ? 0.15 : 0.11;
+        k.actionTimer = isEasy ? 0.18 : 0.11;
         k.swipeHitChecked = false;
         this.sfx.playNetSwipe();
       }
@@ -2211,12 +2178,12 @@ export class ZooBreakGame {
       const ldz = k.swipeTarget.z - k.z;
       const ld = Math.hypot(ldx, ldz);
       if (ld > 0.85) {
-        const lungeSpd = isEasy ? 2.6 : 5.4;
+        const lungeSpd = isEasy ? 1.4 : 5.4;
         const lunge = this.moveWithSmoothSlide(k.x, k.z, (ldx / ld) * lungeSpd * dt, (ldz / ld) * lungeSpd * dt, false, false);
         k.x = lunge.x;
         k.z = lunge.z;
       }
-      if (!k.swipeHitChecked && k.actionTimer <= (isEasy ? 0.075 : 0.055)) {
+      if (!k.swipeHitChecked && k.actionTimer <= (isEasy ? 0.09 : 0.055)) {
         k.swipeHitChecked = true;
         const distFromImpact = Math.hypot(this.playerX - k.swipeTarget.x, this.playerZ - k.swipeTarget.z);
         const curDistToKeeper = Math.hypot(this.playerX - k.x, this.playerZ - k.z);
@@ -2228,7 +2195,7 @@ export class ZooBreakGame {
           !slideImmune &&
           this.invulnTimer <= 0 &&
           clearLOS &&
-          (isEasy ? distFromImpact < 0.96 : distFromImpact < 1.22 || curDistToKeeper < 1.32);
+          (isEasy ? distFromImpact < 0.85 : distFromImpact < 1.22 || curDistToKeeper < 1.32);
         if (hit) {
           this.applyNetCapture(k);
           return;
@@ -2243,7 +2210,7 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.swipeRing.visible = false;
         k.mode = 'recover';
-        k.actionTimer = isEasy ? 0.55 : 0.36;
+        k.actionTimer = isEasy ? 0.95 : 0.36;
       }
     } else if (k.mode === 'patrol' || k.mode === 'suspicious') {
       k.swipeRing.visible = false;
@@ -2268,7 +2235,7 @@ export class ZooBreakGame {
       }
       if (toPDist <= NET_REACH && clearLOS && !disguised && !floating && this.invulnTimer <= 0) {
         k.mode = 'windup';
-        k.actionTimer = isEasy ? 0.22 : 0.11;
+        k.actionTimer = isEasy ? 0.36 : 0.11;
         // Normal Mode leads along player velocity; Easy Mode aims straight at current position!
         const leadSec = isEasy ? 0 : 0.16;
         const leadX = this.playerX + this.playerVx * leadSec;
@@ -2283,7 +2250,7 @@ export class ZooBreakGame {
         };
       } else if (!spotted) {
         k.mode = 'search';
-        k.searchTimer = isEasy ? 2.4 : 4.5;
+        k.searchTimer = isEasy ? 1.5 : 4.5;
         k.pathRecalcTimer = 0;
       } else {
         const lead = this.playerMoving && toPDist > 2.2 ? 0.75 : 0;

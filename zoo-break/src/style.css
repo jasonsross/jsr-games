@@ -11,6 +11,8 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -24,6 +26,12 @@ body {
   background: #23331e;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   touch-action: none;
+  overscroll-behavior: none;
+}
+
+button {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
 }
 
 #game-root {
@@ -32,6 +40,7 @@ body {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  touch-action: none;
 }
 
 #game-root canvas {
@@ -649,6 +658,77 @@ body.is-mobile .dash-btn {
     width: 92px;
     height: 92px;
   }
+}
+
+/* ===== DEDICATED TABLET / iPAD HUD LAYOUT (769px–1366px touch) ===== */
+body.is-tablet .hud {
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+}
+
+body.is-tablet .hud-telemetry {
+  font-size: 14px;
+  padding: 8px 15px;
+  gap: 11px;
+}
+
+body.is-tablet .net-slot {
+  width: 16px;
+  height: 16px;
+}
+
+body.is-tablet .pill-zoom,
+body.is-tablet .pill-pause {
+  min-width: 48px;
+  height: 48px;
+  font-size: 14px;
+  padding: 0 14px;
+}
+
+body.is-tablet .pill-pause {
+  padding: 0;
+  border-radius: 50%;
+  font-size: 18px;
+}
+
+body.is-tablet .minimap {
+  width: 176px;
+  height: 116px;
+}
+
+body.is-tablet .joystick {
+  width: 132px;
+  height: 132px;
+}
+
+body.is-tablet .joystick-knob {
+  width: 54px;
+  height: 54px;
+}
+
+body.is-tablet .action-buttons {
+  gap: 16px;
+}
+
+body.is-tablet .action-btn {
+  width: 76px;
+  height: 76px;
+}
+
+body.is-tablet .dash-btn {
+  width: 90px;
+  height: 90px;
+}
+
+body.is-tablet .action-icon {
+  font-size: 24px;
+}
+
+body.is-tablet .action-label {
+  font-size: 12px;
 }
 
 /* Zoom & Animal Picker UI */

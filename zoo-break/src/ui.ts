@@ -139,6 +139,28 @@ export class GameUI {
     this.syncDeviceLayout();
     window.addEventListener('resize', () => this.syncDeviceLayout());
 
+    // Prevent iOS/iPadOS long-press magnifying glass, text selection, pinch-zoom, and double-tap zoom
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('selectstart', (e) => e.preventDefault());
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener(
+      'touchend',
+      (e) => {
+        const now = Date.now();
+        if (now - lastTouchEnd <= 320) {
+          const target = e.target as HTMLElement | null;
+          if (!target || !target.closest('button')) {
+            e.preventDefault();
+          }
+        }
+        lastTouchEnd = now;
+      },
+      { passive: false }
+    );
+
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
@@ -365,11 +387,13 @@ export class GameUI {
 
   private syncDeviceLayout(): void {
     const isTouch = detectMobileTouch();
-    const isNarrow = window.innerWidth <= 768;
-    const mobile = isTouch || isNarrow;
-    this.isMobileLayout = mobile;
+    const w = window.innerWidth;
+    const isPhone = w <= 768;
+    const isTablet = isTouch && w > 768 && w <= 1366;
+    this.isMobileLayout = isPhone;
     document.body.classList.toggle('is-touch', isTouch);
-    document.body.classList.toggle('is-mobile', mobile);
+    document.body.classList.toggle('is-mobile', isPhone);
+    document.body.classList.toggle('is-tablet', isTablet);
     this.updateZoomLabel();
   }
 
