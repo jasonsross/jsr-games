@@ -2,14 +2,14 @@
   "games": [
     {
       "slug": "zoo-break",
-      "title": "Zoo Break",
-      "tagline": "Run past the enclosures. Escape the gates.",
-      "description": "Pick your animal, slip past patrolling keepers, grab the keys, and break free from cages before lockdown in this fast-paced top-down escape game.",
-      "genre": "Arcade Escape",
-      "controls": "Keyboard & Touch",
+      "title": "Zoo Break (Three.js)",
+      "tagline": "Savanna mini-slice · 3D isometric diorama prototype",
+      "description": "Playable Savanna courtyard mini-slice built with Three.js, TypeScript, and Vite featuring orthographic isometric 3D, real directional cast shadows, physical tall-grass occlusion, and swinging iron gates.",
+      "genre": "Stealth Prototype",
+      "controls": "WASD / Arrows · Touch Stick · Shift Sprint",
       "href": "zoo-break/index.html",
       "cover": "zoo-break/cover.jpg",
-      "accent": "#182b1e",
+      "accent": "#c97a2d",
       "featured": true,
       "order": 1
     }
