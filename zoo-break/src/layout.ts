@@ -44,10 +44,10 @@ export interface EnclosureDef {
 }
 
 export const WORLD = {
-  width: 36,
-  depth: 24,
-  halfW: 18,
-  halfD: 12,
+  width: 48,
+  depth: 34,
+  halfW: 24,
+  halfD: 17,
 };
 
 export const SPAWN: Vec2 = { x: -5.8, z: 1.55 };
@@ -286,9 +286,15 @@ export function isNearFence(x: number, z: number, clearance = 0.34): boolean {
 
 /**
  * Returns true if there is an unobstructed line of sight between (x1, z1) and (x2, z2),
- * blocked by solid fences, the keeper kiosk, and all fenced animal enclosures.
+ * blocked by solid fences, the keeper kiosk, fenced animal enclosures, and active smoke clouds.
  */
-export function hasLineOfSight(x1: number, z1: number, x2: number, z2: number): boolean {
+export function hasLineOfSight(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  smokeClouds?: { x: number; z: number; r: number }[]
+): boolean {
   const fences = activeLevel ? activeLevel.fences : FENCES;
   for (const run of fences) {
     for (let i = 0; i < run.points.length - 1; i++) {
@@ -307,6 +313,11 @@ export function hasLineOfSight(x1: number, z1: number, x2: number, z2: number): 
     }
   } else {
     if (distToLineSegment(ENCLOSURE.x, ENCLOSURE.z, x1, z1, x2, z2) < 1.05) return false;
+  }
+  if (smokeClouds && smokeClouds.length > 0) {
+    for (const cloud of smokeClouds) {
+      if (distToLineSegment(cloud.x, cloud.z, x1, z1, x2, z2) < cloud.r) return false;
+    }
   }
   return true;
 }
@@ -366,7 +377,7 @@ export function isWalkable(x: number, z: number, gateOpen: boolean, floating = f
   if (x < -WORLD.halfW + 0.55 || z < -WORLD.halfD + 0.8 || z > WORLD.halfD - 0.65) return false;
   if (!gateOpen && x > gate.x - 0.35) return false;
   if (gateOpen && x > WORLD.halfW - 0.25) return false;
-  if (gateOpen && x > gate.x - 0.35 && Math.abs(z - gate.z) > 0.95) return false;
+  if (gateOpen && x > gate.x - 0.35 && Math.abs(z - gate.z) > 1.15) return false;
 
   // Balloons item lets the player float smoothly over fences, ponds & enclosures!
   if (floating) return true;
@@ -377,11 +388,12 @@ export function isWalkable(x: number, z: number, gateOpen: boolean, floating = f
   if (Math.hypot(x - kiosk.x, z - kiosk.z) < 1.1) return false;
   if (isNearFence(x, z, 0.32)) return false;
 
+  // Strictly walkable on the cobblestone path network + spawn/key pads
+  // (tall grass patches never let players clip off-path into the meadow!)
   const paths = activeLevel ? activeLevel.paths : PATHS;
   for (const seg of paths) {
     if (distToSegment(x, z, seg) <= seg.halfWidth + 0.14) return true;
   }
-  if (isPointInTallGrass(x, z)) return true;
 
   const spawn = activeLevel ? activeLevel.spawn : SPAWN;
   if (Math.hypot(x - spawn.x, z - spawn.z) < 1.35) return true;

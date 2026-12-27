@@ -6,7 +6,7 @@ import { LEVELS, LevelDef } from './levels/LevelCatalog';
 import { getBiomeById } from './biomes/AllBiomes';
 
 export type QualityMode = 'auto' | 'high' | 'eco';
-export type ZoomPreset = 'close' | 'med' | 'wide';
+export type ZoomPreset = 'close' | 'med' | 'wide' | 'overview';
 
 export interface InputState {
   dx: number;
@@ -17,6 +17,7 @@ export interface InputState {
 export interface HudCallbacks {
   onStartCampaign: () => void;
   onShowMenu: () => void;
+  onPauseChange: (paused: boolean) => void;
   onRetry: () => void;
   onNextLevel: () => void;
   onQualityChange: (mode: QualityMode) => void;
@@ -34,18 +35,25 @@ interface LevelRecord {
   stars: number;
 }
 
-const ZOOM_ORDER: ZoomPreset[] = ['close', 'med', 'wide'];
+const ZOOM_ORDER: ZoomPreset[] = ['close', 'med', 'wide', 'overview'];
 const ZOOM_LABELS: Record<ZoomPreset, string> = {
   close: '🔍 Close',
   med: '🔍 Med',
   wide: '🔍 Wide',
+  overview: '🔍 Overview',
 };
 
 export class GameUI {
   private netsPill = document.getElementById('nets-pill')!;
   private keyPill = document.getElementById('key-pill')!;
+  private timerScorePill = document.getElementById('timer-score-pill')!;
   private statusPill = document.getElementById('status-pill')!;
   private fpsPill = document.getElementById('fps-pill')!;
+  private pauseBtn = document.getElementById('pause-btn') as HTMLButtonElement;
+  private pauseModal = document.getElementById('pause-modal')!;
+  private resumeBtn = document.getElementById('resume-btn') as HTMLButtonElement;
+  private pauseRestartBtn = document.getElementById('pause-restart-btn') as HTMLButtonElement;
+  private fpsToggleBtn = document.getElementById('fps-toggle-btn') as HTMLButtonElement;
   private menuBtn = document.getElementById('menu-btn') as HTMLButtonElement;
   private levelBtn = document.getElementById('level-btn') as HTMLButtonElement;
   private animalBtn = document.getElementById('animal-btn') as HTMLButtonElement;
@@ -81,6 +89,12 @@ export class GameUI {
   private itemBtn = document.getElementById('item-btn') as HTMLButtonElement;
   private itemIcon = document.getElementById('item-icon')!;
   private itemLabel = document.getElementById('item-label')!;
+  private itemQueueBadge = document.getElementById('item-queue-badge')!;
+  private popupLayer = document.getElementById('popup-layer')!;
+  private compassArrow = document.getElementById('compass-arrow')!;
+  private compassIcon = document.getElementById('compass-icon')!;
+  private compassTip = document.getElementById('compass-tip')!;
+  private parkToast = document.getElementById('park-toast')!;
   readonly minimapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
 
   private keys = new Set<string>();
@@ -94,6 +108,8 @@ export class GameUI {
   private records: Partial<Record<BiomeId, LevelRecord>> = {};
   private fpsAccum = 0;
   private fpsFrames = 0;
+  private showFps = false;
+  private toastTimeout: number | null = null;
   private callbacks: HudCallbacks;
 
   constructor(callbacks: HudCallbacks) {
@@ -126,11 +142,17 @@ export class GameUI {
           }
           return;
         }
-        if (k === 'escape') {
-          this.animalModal.classList.add('hidden');
-          this.levelModal.classList.add('hidden');
+        if (k === 'escape' || k === 'p') {
+          if (!this.animalModal.classList.contains('hidden') || !this.levelModal.classList.contains('hidden')) {
+            this.animalModal.classList.add('hidden');
+            this.levelModal.classList.add('hidden');
+            this.syncModalPause();
+          } else if (this.overlay.classList.contains('hidden')) {
+            this.togglePauseModal();
+          }
           return;
         }
+        if (this.isAnyModalOpen()) return;
         if (k === 'z') {
           this.cycleZoom();
           return;
@@ -157,11 +179,29 @@ export class GameUI {
     this.splashLevelsBtn.addEventListener('click', () => {
       this.renderLevelGrid();
       this.levelModal.classList.remove('hidden');
+      this.syncModalPause();
+    });
+
+    this.pauseBtn.addEventListener('click', () => this.togglePauseModal());
+    this.resumeBtn.addEventListener('click', () => this.closePauseModal());
+    this.pauseModal.addEventListener('click', (e) => {
+      if (e.target === this.pauseModal) this.closePauseModal();
+    });
+    this.pauseRestartBtn.addEventListener('click', () => {
+      this.closePauseModal();
+      this.hideOverlay();
+      this.callbacks.onRetry();
     });
     this.menuBtn.addEventListener('click', () => {
+      this.closePauseModal();
       this.hideOverlay();
       this.showSplash();
       this.callbacks.onShowMenu();
+    });
+    this.fpsToggleBtn.addEventListener('click', () => {
+      this.showFps = !this.showFps;
+      this.fpsPill.classList.toggle('hidden', !this.showFps);
+      this.fpsToggleBtn.textContent = `FPS: ${this.showFps ? 'On' : 'Off'}`;
     });
 
     this.retryBtn.addEventListener('click', () => {
@@ -179,24 +219,38 @@ export class GameUI {
     this.levelBtn.addEventListener('click', () => {
       this.renderLevelGrid();
       this.levelModal.classList.remove('hidden');
+      this.syncModalPause();
     });
-    this.levelCloseBtn.addEventListener('click', () => this.levelModal.classList.add('hidden'));
+    this.levelCloseBtn.addEventListener('click', () => {
+      this.levelModal.classList.add('hidden');
+      this.syncModalPause();
+    });
     this.levelModal.addEventListener('click', (e) => {
-      if (e.target === this.levelModal) this.levelModal.classList.add('hidden');
+      if (e.target === this.levelModal) {
+        this.levelModal.classList.add('hidden');
+        this.syncModalPause();
+      }
     });
 
     this.animalBtn.addEventListener('click', () => {
       this.renderAnimalGrid();
       this.animalModal.classList.remove('hidden');
+      this.syncModalPause();
     });
-    this.animalCloseBtn.addEventListener('click', () => this.animalModal.classList.add('hidden'));
+    this.animalCloseBtn.addEventListener('click', () => {
+      this.animalModal.classList.add('hidden');
+      this.syncModalPause();
+    });
     this.animalModal.addEventListener('click', (e) => {
-      if (e.target === this.animalModal) this.animalModal.classList.add('hidden');
+      if (e.target === this.animalModal) {
+        this.animalModal.classList.add('hidden');
+        this.syncModalPause();
+      }
     });
 
     this.muteBtn.addEventListener('click', () => {
       const muted = this.callbacks.onMuteToggle();
-      this.muteBtn.textContent = muted ? '🔇' : '🔊';
+      this.muteBtn.textContent = muted ? '🔇 Sound: Off' : '🔊 Sound: On';
     });
 
     this.qualityBtn.addEventListener('click', () => {
@@ -230,9 +284,38 @@ export class GameUI {
     this.renderLevelGrid();
   }
 
+  private isAnyModalOpen(): boolean {
+    return (
+      !this.pauseModal.classList.contains('hidden') ||
+      !this.levelModal.classList.contains('hidden') ||
+      !this.animalModal.classList.contains('hidden')
+    );
+  }
+
+  private syncModalPause(): void {
+    const open = this.isAnyModalOpen();
+    if (open) this.keys.clear();
+    this.callbacks.onPauseChange(open);
+  }
+
+  private togglePauseModal(): void {
+    if (this.pauseModal.classList.contains('hidden')) {
+      this.pauseModal.classList.remove('hidden');
+    } else {
+      this.pauseModal.classList.add('hidden');
+    }
+    this.syncModalPause();
+  }
+
+  private closePauseModal(): void {
+    this.pauseModal.classList.add('hidden');
+    this.syncModalPause();
+  }
+
   showSplash(): void {
     this.renderSplashAnimals();
     this.splashScreen.classList.remove('hidden');
+    this.setCompass(false, 0, 0, 0, '🔑', false);
   }
 
   hideSplash(): void {
@@ -305,6 +388,7 @@ export class GameUI {
         this.levelModal.classList.add('hidden');
         this.hideSplash();
         this.hideOverlay();
+        this.syncModalPause();
         this.callbacks.onLevelSelect(lvl.id);
       });
       this.levelGrid.appendChild(btn);
@@ -327,6 +411,7 @@ export class GameUI {
       `;
       btn.addEventListener('click', () => {
         this.animalModal.classList.add('hidden');
+        this.syncModalPause();
         this.callbacks.onAnimalSelect(animal.id);
       });
       this.animalGrid.appendChild(btn);
@@ -338,6 +423,55 @@ export class GameUI {
     this.levelBtn.textContent = `${biome.emoji} ${level.index + 1}/${LEVELS.length} ${level.name}`;
     this.levelBtn.classList.toggle('night', biome.lighting.lampsLit);
     this.renderLevelGrid();
+  }
+
+  showParkToast(level: LevelDef, biome: BaseBiome): void {
+    if (this.toastTimeout !== null) {
+      window.clearTimeout(this.toastTimeout);
+      this.toastTimeout = null;
+    }
+    this.parkToast.innerHTML = `
+      <div class="park-toast-title">${biome.emoji} Park ${level.index + 1}: ${level.name}</div>
+      <div class="park-toast-sub">${level.subtitle} · 🔑 ${level.keys.length} Key${level.keys.length > 1 ? 's' : ''} · 👮 ${level.keeperRoutes.length} Keeper${level.keeperRoutes.length > 1 ? 's' : ''}</div>
+    `;
+    this.parkToast.classList.remove('hidden');
+    this.toastTimeout = window.setTimeout(() => {
+      this.parkToast.classList.add('hidden');
+      this.toastTimeout = null;
+    }, 3000);
+  }
+
+  spawnWorldPopup(screenX: number, screenY: number, text: string, color = '#ffe074'): void {
+    if (screenX < -60 || screenX > window.innerWidth + 60 || screenY < -60 || screenY > window.innerHeight + 60) {
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'world-popup';
+    el.textContent = text;
+    el.style.left = `${screenX.toFixed(1)}px`;
+    el.style.top = `${screenY.toFixed(1)}px`;
+    el.style.color = color;
+    this.popupLayer.appendChild(el);
+    window.setTimeout(() => el.remove(), 960);
+  }
+
+  setCompass(visible: boolean, x: number, y: number, angleRad: number, icon: string, isExit: boolean): void {
+    if (!visible) {
+      this.compassArrow.classList.add('hidden');
+      return;
+    }
+    this.compassArrow.classList.remove('hidden');
+    this.compassArrow.classList.toggle('exit-mode', isExit);
+    this.compassArrow.style.left = `${x.toFixed(1)}px`;
+    this.compassArrow.style.top = `${y.toFixed(1)}px`;
+    this.compassIcon.textContent = icon;
+    this.compassTip.style.transform = `rotate(${(angleRad + Math.PI / 2).toFixed(3)}rad)`;
+  }
+
+  setTimerScore(elapsedSec: number, score: number): void {
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = Math.floor(elapsedSec % 60);
+    this.timerScorePill.textContent = `⏱ ${mins}:${secs < 10 ? '0' : ''}${secs} · ★ ${score}`;
   }
 
   setAnimal(def: PlayableAnimalDef): void {
@@ -437,9 +571,16 @@ export class GameUI {
     this.dashLabel.textContent = onCd ? `${remainingSec.toFixed(1)}s` : this.currentAbilityName;
   }
 
-  setHeldItem(item: ItemDef | null, activeTimer: number): void {
+  setHeldItemQueue(queue: ItemDef[], activeTimer: number): void {
+    const item = queue[0] ?? null;
     this.itemBtn.classList.toggle('empty', !item && activeTimer <= 0);
     this.itemBtn.classList.toggle('active-disguise', activeTimer > 0);
+    if (queue.length > 1) {
+      this.itemQueueBadge.textContent = `×${queue.length}`;
+      this.itemQueueBadge.classList.remove('hidden');
+    } else {
+      this.itemQueueBadge.classList.add('hidden');
+    }
     if (activeTimer > 0) {
       this.itemLabel.textContent = `${activeTimer.toFixed(1)}s`;
     } else if (item) {
@@ -449,6 +590,10 @@ export class GameUI {
       this.itemIcon.textContent = '📦';
       this.itemLabel.textContent = 'Empty';
     }
+  }
+
+  setHeldItem(item: ItemDef | null, activeTimer: number): void {
+    this.setHeldItemQueue(item ? [item] : [], activeTimer);
   }
 
   setBreakFree(active: boolean, progress = 0): void {
@@ -480,6 +625,14 @@ export class GameUI {
     }
   }
 
+  getTotalCampaignStars(): number {
+    let sum = 0;
+    for (const lvl of LEVELS) {
+      sum += this.records[lvl.id]?.stars ?? 0;
+    }
+    return sum;
+  }
+
   showResult(
     won: boolean,
     elapsedSec: number,
@@ -491,16 +644,30 @@ export class GameUI {
     hasNextLevel = false
   ): void {
     this.setBreakFree(false, 0);
-    this.overlayBadge.textContent = `${levelName} · Zoo Break`;
-    this.overlayTitle.textContent = won ? 'Escaped!' : 'Netted!';
-    this.overlayDesc.textContent = won
-      ? 'You outsmarted the keepers, dodged the nets, and broke out through the brick archway!'
-      : `Caught in the net ${maxNets} times! Use cover, fences, items, and your animal ability to slip past.`;
+    this.setCompass(false, 0, 0, 0, '🔑', false);
+    const isGrandFinale = won && !hasNextLevel;
+    this.overlayBadge.textContent = isGrandFinale
+      ? '🏆 GRAND ZOO ESCAPE COMPLETE!'
+      : `${levelName} · Zoo Break`;
+    this.overlayTitle.textContent = isGrandFinale
+      ? 'You Escaped the Whole Zoo!'
+      : won
+        ? 'Escaped!'
+        : 'Netted!';
+    this.overlayDesc.textContent = isGrandFinale
+      ? 'Every park cleared! You outwitted every keeper across all 6 biomes and led the great breakout to freedom.'
+      : won
+        ? 'You outsmarted the keepers, dodged the nets, and broke out through the brick archway!'
+        : `Caught in the net ${maxNets} times! Use cover, fences, items, and your animal ability to slip past.`;
+    const finaleChip = isGrandFinale
+      ? `<span class="stat-chip">Campaign: ★ ${this.getTotalCampaignStars()} / ${LEVELS.length * 3}</span>`
+      : '';
     this.overlayStats.innerHTML = `
       <span class="stat-chip">Score: ${score}</span>
       <span class="stat-chip">Time: ${elapsedSec.toFixed(1)}s</span>
       <span class="stat-chip">Stealth: ${hiddenSec.toFixed(1)}s</span>
       <span class="stat-chip">Nets: ${netsUsed} / ${maxNets}</span>
+      ${finaleChip}
     `;
     this.nextBtn.classList.toggle('hidden', !(won && hasNextLevel));
     this.overlay.classList.remove('hidden');

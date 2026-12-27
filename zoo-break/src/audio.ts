@@ -100,6 +100,42 @@ export class SoundFX {
     });
   }
 
+  playSlip(): void {
+    this.tone(760, 210, 0.22, 'sine', 0.14);
+    this.tone(240, 620, 0.14, 'triangle', 0.1, 0.14);
+  }
+
+  playWhoopee(): void {
+    this.tone(160, 72, 0.32, 'sawtooth', 0.13);
+    this.tone(110, 62, 0.24, 'square', 0.08, 0.08);
+  }
+
+  playDuck(): void {
+    this.tone(540, 420, 0.09, 'sawtooth', 0.1);
+    this.tone(500, 380, 0.11, 'sawtooth', 0.09, 0.11);
+  }
+
+  playAirhorn(): void {
+    this.tone(420, 415, 0.36, 'sawtooth', 0.14);
+    this.tone(528, 524, 0.36, 'sawtooth', 0.12);
+    this.tone(630, 625, 0.34, 'square', 0.07);
+  }
+
+  playBonk(): void {
+    this.tone(240, 95, 0.16, 'triangle', 0.18);
+    this.tone(480, 260, 0.12, 'sine', 0.11, 0.04);
+  }
+
+  playSmoke(): void {
+    this.tone(320, 90, 0.28, 'sine', 0.11);
+    this.tone(180, 60, 0.34, 'triangle', 0.09, 0.04);
+  }
+
+  playCheer(): void {
+    this.tone(587, 784, 0.12, 'triangle', 0.09);
+    this.tone(784, 1046, 0.14, 'sine', 0.09, 0.08);
+  }
+
   playDefeat(): void {
     this.tone(360, 260, 0.18, 'sawtooth', 0.1, 0);
     this.tone(240, 150, 0.3, 'sawtooth', 0.1, 0.16);

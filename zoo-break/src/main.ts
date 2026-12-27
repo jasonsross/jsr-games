@@ -7,6 +7,7 @@ let game!: ZooBreakGame;
 const ui = new GameUI({
   onStartCampaign: () => game?.startCampaign(),
   onShowMenu: () => game?.pauseForMenu(),
+  onPauseChange: (paused) => game?.setPaused(paused),
   onRetry: () => game?.resetLevel(),
   onNextLevel: () => game?.nextLevel(),
   onQualityChange: (mode) => game?.setQuality(mode),

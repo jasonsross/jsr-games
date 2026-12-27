@@ -363,6 +363,7 @@ export interface ArticulatedKeeper {
   hearingMat: THREE.MeshBasicMaterial;
   alertBadge: THREE.Group;
   questionBadge: THREE.Group;
+  dizzyGroup: THREE.Group;
 }
 
 export function buildKeeper3D(): ArticulatedKeeper {
@@ -672,6 +673,20 @@ export function buildKeeper3D(): ArticulatedKeeper {
   questionBadge.visible = false;
   root.add(questionBadge);
 
+  // Orbiting 3D golden dizzy stars shown when slipped, bonked, or shaken off a net!
+  const dizzyGroup = new THREE.Group();
+  dizzyGroup.position.set(0, 1.48, 0);
+  const starMat = new THREE.MeshBasicMaterial({ color: 0xffe04a });
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), starMat);
+    star.position.set(Math.cos(ang) * 0.34, Math.sin(ang * 2) * 0.04, Math.sin(ang) * 0.34);
+    addInkOutline(star, 1.15, true);
+    dizzyGroup.add(star);
+  }
+  dizzyGroup.visible = false;
+  root.add(dizzyGroup);
+
   return {
     root,
     headGroup,
@@ -693,6 +708,7 @@ export function buildKeeper3D(): ArticulatedKeeper {
     hearingMat,
     alertBadge,
     questionBadge,
+    dizzyGroup,
   };
 }
 

@@ -1,48 +1,57 @@
 import * as THREE from 'three';
 import { addInkOutline, toonMat } from '../materials';
-import { buildBananaPeel3D, buildCardboardBox3D } from '../models';
+import { buildCardboardBox3D } from '../models';
 
 export type ItemId =
   | 'espresso'
   | 'berry'
-  | 'banana'
+  | 'smoke'
   | 'whoopee'
   | 'duck'
   | 'airhorn'
   | 'box'
   | 'balloons';
 
+export type ItemRarity = 'common' | 'uncommon' | 'rare';
+
 export interface ItemDef {
   id: ItemId;
   name: string;
   emoji: string;
   instant: boolean;
+  rarity: ItemRarity;
+  weight: number;
   color: number;
   desc: string;
 }
 
 export const ITEMS: ItemDef[] = [
-  { id: 'espresso', name: 'Espresso', emoji: '☕', instant: true, color: 0x6b3e26, desc: 'Instant 5s speed boost.' },
-  { id: 'berry', name: 'Berries', emoji: '🍓', instant: true, color: 0xd94565, desc: '+250 score and short burst.' },
-  { id: 'banana', name: 'Banana', emoji: '🍌', instant: false, color: 0xebc325, desc: 'Drops a peel that trips keepers.' },
-  { id: 'whoopee', name: 'Whoopee', emoji: '💨', instant: false, color: 0xe56aa8, desc: 'Plants a cushion trap that stuns keepers.' },
-  { id: 'duck', name: 'Duck', emoji: '🦆', instant: false, color: 0xf2c11d, desc: 'Tosses a decoy that lures keepers away.' },
-  { id: 'airhorn', name: 'Airhorn', emoji: '📣', instant: false, color: 0xe04f30, desc: 'Blasts nearby keepers dizzy.' },
-  { id: 'box', name: 'Box', emoji: '📦', instant: false, color: 0xc48f52, desc: 'Hides you from keepers for 4.8s.' },
-  { id: 'balloons', name: 'Balloons', emoji: '🎈', instant: false, color: 0xee5c84, desc: 'Floats you over fences for 4.4s.' },
+  { id: 'espresso', name: 'Espresso', emoji: '☕', instant: true, rarity: 'common', weight: 14, color: 0x6b3e26, desc: 'Instant 5s speed boost.' },
+  { id: 'berry', name: 'Berries', emoji: '🍓', instant: true, rarity: 'common', weight: 16, color: 0xd94565, desc: '+250 score and short burst.' },
+  { id: 'box', name: 'Box', emoji: '📦', instant: false, rarity: 'common', weight: 14, color: 0xc48f52, desc: 'Mobile disguise hiding you for 4.8s.' },
+  { id: 'duck', name: 'Duck', emoji: '🦆', instant: false, rarity: 'common', weight: 14, color: 0xf2c11d, desc: 'Tosses a bouncy decoy that quacks & lures keepers.' },
+  { id: 'whoopee', name: 'Whoopee', emoji: '💨', instant: false, rarity: 'uncommon', weight: 12, color: 0xe56aa8, desc: 'Plants a cushion trap that spins & stuns keepers.' },
+  { id: 'smoke', name: 'Smoke', emoji: '🌫️', instant: false, rarity: 'uncommon', weight: 12, color: 0x7c8a96, desc: 'Drops a 4.5s cloud that blocks keeper Line-of-Sight.' },
+  { id: 'airhorn', name: 'Airhorn', emoji: '📣', instant: false, rarity: 'rare', weight: 6, color: 0xe04f30, desc: 'Blasts nearby keepers into panic, making them flee!' },
+  { id: 'balloons', name: 'Balloons', emoji: '🎈', instant: false, rarity: 'rare', weight: 6, color: 0xee5c84, desc: 'Floats you over fences & enclosures for 3.6s.' },
 ];
 
 export function getItemDef(id: ItemId): ItemDef {
   return ITEMS.find((i) => i.id === id) ?? ITEMS[0];
 }
 
+export function pickWeightedItem(): ItemId {
+  const total = ITEMS.reduce((s, i) => s + i.weight, 0);
+  let r = Math.random() * total;
+  for (const it of ITEMS) {
+    r -= it.weight;
+    if (r <= 0) return it.id;
+  }
+  return 'box';
+}
+
 export function buildItemPickup3D(id: ItemId): THREE.Group {
   if (id === 'box') return buildCardboardBox3D(0.54);
-  if (id === 'banana') {
-    const p = buildBananaPeel3D();
-    p.scale.setScalar(1.35);
-    return p;
-  }
 
   const g = new THREE.Group();
   switch (id) {
@@ -76,6 +85,18 @@ export function buildItemPickup3D(id: ItemId): THREE.Group {
       leaf.position.set(0, 0.25, 0);
       leaf.rotation.x = Math.PI;
       g.add(leaf);
+      break;
+    }
+    case 'smoke': {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), toonMat(0x52616e));
+      orb.position.y = 0.16;
+      orb.castShadow = true;
+      addInkOutline(orb, 1.1, true);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.06, 8), toonMat(0xd4a446));
+      cap.position.y = 0.33;
+      const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), toonMat(0xe2edf5));
+      wisp.position.set(0.04, 0.4, 0);
+      g.add(orb, cap, wisp);
       break;
     }
     case 'whoopee': {

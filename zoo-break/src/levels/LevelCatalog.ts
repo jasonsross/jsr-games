@@ -61,11 +61,11 @@ export interface LevelDef {
 }
 
 /**
- * All 6 full-scale 36m x 24m zoo parks (over 5x the area of the mini-slice!),
+ * All 6 full-scale 48m x 34m zoo parks (matching the spacious feel of the original game!),
  * each with 5 fenced spectator enclosures, off-path scenic ponds, distinct maze topology,
- * and escalating difficulty: 1->2->2->3->3->4 keys & 1->2->2->3->3->4 keepers.
+ * and escalating difficulty: 1->2->3->4->4->5 keys & 1->2->2->3->3->4 keepers.
  */
-export const LEVELS: LevelDef[] = [
+const RAW_LEVELS: LevelDef[] = [
   // =========================================================================
   // PARK 1: SAVANNA (1 Key, 1 Keeper — Grand Golden-Hour Courtyard)
   // =========================================================================
@@ -101,40 +101,40 @@ export const LEVELS: LevelDef[] = [
     grassPatches: [
       {
         id: 'sav-w',
-        center: { x: -7.5, z: -1.6 },
+        center: { x: -7.8, z: -2.8 },
         lobes: [
-          { x: -7.9, z: -1.5, rx: 1.15, rz: 0.85 },
-          { x: -6.9, z: -1.9, rx: 0.95, rz: 0.72 },
+          { x: -8.1, z: -2.6, rx: 1.05, rz: 0.78 },
+          { x: -7.3, z: -3.1, rx: 0.9, rz: 0.7 },
         ],
       },
       {
         id: 'sav-c',
-        center: { x: 0.3, z: -1.5 },
+        center: { x: 0.4, z: -1.5 },
         lobes: [
-          { x: -0.2, z: -1.4, rx: 1.1, rz: 0.8 },
-          { x: 0.8, z: -1.7, rx: 1.0, rz: 0.78 },
+          { x: 0.2, z: -1.4, rx: 1.0, rz: 0.78 },
+          { x: 0.6, z: -1.7, rx: 0.92, rz: 0.74 },
         ],
       },
       {
         id: 'sav-s',
-        center: { x: -1.5, z: 5.4 },
+        center: { x: -1.6, z: 6.2 },
         lobes: [
-          { x: -1.8, z: 5.3, rx: 1.15, rz: 0.8 },
-          { x: -0.8, z: 5.6, rx: 0.95, rz: 0.72 },
+          { x: -1.9, z: 6.1, rx: 1.05, rz: 0.76 },
+          { x: -1.1, z: 6.3, rx: 0.9, rz: 0.7 },
         ],
       },
       {
         id: 'sav-e',
-        center: { x: 8.6, z: 2.2 },
+        center: { x: 8.6, z: 3.2 },
         lobes: [
-          { x: 8.2, z: 2.0, rx: 1.05, rz: 0.8 },
-          { x: 9.1, z: 2.4, rx: 0.9, rz: 0.72 },
+          { x: 8.3, z: 3.1, rx: 1.0, rz: 0.76 },
+          { x: 9.0, z: 3.3, rx: 0.88, rz: 0.7 },
         ],
       },
       {
         id: 'sav-ne',
-        center: { x: 6.8, z: -4.2 },
-        lobes: [{ x: 6.8, z: -4.2, rx: 1.1, rz: 0.8 }],
+        center: { x: 6.8, z: -4.1 },
+        lobes: [{ x: 6.8, z: -4.1, rx: 1.02, rz: 0.76 }],
       },
     ],
     ponds: [
@@ -180,7 +180,7 @@ export const LEVELS: LevelDef[] = [
     items: [
       { id: 'box', x: -6.2, z: 1.4 },
       { id: 'espresso', x: 0.5, z: 6.2 },
-      { id: 'banana', x: -2.0, z: -5.5 },
+      { id: 'smoke', x: -2.0, z: -5.5 },
       { id: 'berry', x: 7.8, z: 0.2 },
     ],
     keeperRoutes: [
@@ -285,7 +285,7 @@ export const LEVELS: LevelDef[] = [
       { x: 10.6, z: -3.2 },
     ],
     items: [
-      { id: 'banana', x: -7.5, z: -5.2 },
+      { id: 'smoke', x: -7.5, z: -5.2 },
       { id: 'duck', x: -3.0, z: 0.4 },
       { id: 'berry', x: 4.5, z: 5.1 },
       { id: 'box', x: 4.2, z: -5.2 },
@@ -324,14 +324,14 @@ export const LEVELS: LevelDef[] = [
   },
 
   // =========================================================================
-  // PARK 3: COASTAL (2 Keys, 2 Keepers — Grand Harbor Boardwalk & Cove)
+  // PARK 3: COASTAL (3 Keys, 2 Keepers — Grand Harbor Boardwalk & Cove)
   // =========================================================================
   {
     id: 'coastal',
     index: 2,
     name: 'Coastal',
     subtitle: 'Sunlit Cove Boardwalk',
-    difficulty: 'Normal · 2 Keys · 2 Keepers',
+    difficulty: 'Normal · 3 Keys · 2 Keepers',
     spawn: { x: -14.5, z: 0.0 },
     gatePos: { x: 15.6, z: 0.0 },
     freedomX: 16.8,
@@ -402,15 +402,16 @@ export const LEVELS: LevelDef[] = [
       { x: 7.2, z: 7.0 },
     ],
     keys: [
+      { x: -7.2, z: 0.0 },
       { x: 0.0, z: -5.8 },
       { x: 0.0, z: 5.8 },
     ],
     items: [
-      { id: 'balloons', x: -7.2, z: 0.0 },
+      { id: 'balloons', x: -7.2, z: -5.2 },
       { id: 'airhorn', x: 7.2, z: 0.0 },
       { id: 'espresso', x: -10.8, z: 3.4 },
       { id: 'duck', x: 0.0, z: -2.4 },
-      { id: 'berry', x: 7.2, z: 5.2 },
+      { id: 'smoke', x: 7.2, z: 5.2 },
     ],
     keeperRoutes: [
       [
@@ -442,14 +443,14 @@ export const LEVELS: LevelDef[] = [
   },
 
   // =========================================================================
-  // PARK 4: DESERT (3 Keys, 3 Keepers — Sandstone Canyon Switchbacks)
+  // PARK 4: DESERT (4 Keys, 3 Keepers — Sandstone Canyon Switchbacks)
   // =========================================================================
   {
     id: 'desert',
     index: 3,
     name: 'Desert',
     subtitle: 'Sandstone Oasis Canyon',
-    difficulty: 'Hard · 3 Keys · 3 Keepers',
+    difficulty: 'Hard · 4 Keys · 3 Keepers',
     spawn: { x: -14.4, z: 5.6 },
     gatePos: { x: 15.6, z: -4.8 },
     freedomX: 16.8,
@@ -506,12 +507,13 @@ export const LEVELS: LevelDef[] = [
     ],
     keys: [
       { x: -11.4, z: -5.4 },
+      { x: -4.2, z: 0.1 },
       { x: 3.6, z: 5.5 },
       { x: 11.2, z: 0.1 },
     ],
     items: [
       { id: 'whoopee', x: -4.2, z: 5.6 },
-      { id: 'box', x: -4.2, z: -5.4 },
+      { id: 'smoke', x: -4.2, z: -5.4 },
       { id: 'berry', x: 0.0, z: 0.1 },
       { id: 'airhorn', x: 3.6, z: -5.4 },
       { id: 'espresso', x: 11.2, z: 5.2 },
@@ -550,14 +552,14 @@ export const LEVELS: LevelDef[] = [
   },
 
   // =========================================================================
-  // PARK 5: ALPINE (3 Keys, 3 Keepers — Snowy Pine Ridge + Natural Ice Trails)
+  // PARK 5: ALPINE (4 Keys, 3 Keepers — Snowy Pine Ridge + Natural Ice Trails)
   // =========================================================================
   {
     id: 'alpine',
     index: 4,
     name: 'Alpine',
     subtitle: 'Snowy Pine Ridge & Ice',
-    difficulty: 'Hard · 3 Keys · 3 Keepers',
+    difficulty: 'Hard · 4 Keys · 3 Keepers',
     spawn: { x: -14.5, z: 0.0 },
     gatePos: { x: 15.6, z: 0.0 },
     freedomX: 16.8,
@@ -623,6 +625,7 @@ export const LEVELS: LevelDef[] = [
       { x: 12.8, z: -1.8 },
     ],
     keys: [
+      { x: -3.8, z: 0.0 },
       { x: 0.0, z: -6.2 },
       { x: 0.0, z: 6.2 },
       { x: 11.0, z: 0.0 },
@@ -632,7 +635,7 @@ export const LEVELS: LevelDef[] = [
       { id: 'duck', x: 4.2, z: -5.8 },
       { id: 'espresso', x: -3.8, z: -5.8 },
       { id: 'whoopee', x: 4.2, z: 0.0 },
-      { id: 'berry', x: 4.2, z: 5.8 },
+      { id: 'smoke', x: 4.2, z: 5.8 },
     ],
     keeperRoutes: [
       [
@@ -669,14 +672,14 @@ export const LEVELS: LevelDef[] = [
   },
 
   // =========================================================================
-  // PARK 6: TWILIGHT FINALE (4 Keys, 4 Flashlight Keepers — Shadow Stealth!)
+  // PARK 6: TWILIGHT FINALE (5 Keys, 4 Flashlight Keepers — Shadow Stealth!)
   // =========================================================================
   {
     id: 'twilight',
     index: 5,
     name: 'Twilight',
     subtitle: 'Moonlit Flashlight Finale',
-    difficulty: 'Finale · 4 Keys · 4 Keepers',
+    difficulty: 'Finale · 5 Keys · 4 Keepers',
     spawn: { x: -14.5, z: 5.4 },
     gatePos: { x: 15.6, z: 0.0 },
     freedomX: 16.8,
@@ -732,6 +735,7 @@ export const LEVELS: LevelDef[] = [
     ],
     keys: [
       { x: -11.6, z: -5.4 },
+      { x: -4.0, z: 5.5 },
       { x: 0.0, z: -5.5 },
       { x: 4.0, z: 5.4 },
       { x: 11.4, z: -5.2 },
@@ -742,7 +746,7 @@ export const LEVELS: LevelDef[] = [
       { id: 'balloons', x: 11.4, z: 5.2 },
       { id: 'whoopee', x: 0.0, z: 0.0 },
       { id: 'duck', x: 4.0, z: -5.4 },
-      { id: 'espresso', x: -4.0, z: 5.4 },
+      { id: 'smoke', x: -4.0, z: 0.0 },
     ],
     keeperRoutes: [
       [
@@ -782,6 +786,73 @@ export const LEVELS: LevelDef[] = [
     ],
   },
 ];
+
+/**
+ * Scales every park cleanly from the base 36m×24m design coordinates to the full
+ * 48m×34m spacious park world so walkways, enclosures, stealth loops, and sightlines
+ * match the expansive scale of the original Zoo Break!
+ */
+function scaleLevel(lvl: LevelDef, sx = 1.33, sz = 1.38): LevelDef {
+  const sVec = (v: Vec2): Vec2 => ({ x: +(v.x * sx).toFixed(2), z: +(v.z * sz).toFixed(2) });
+  return {
+    ...lvl,
+    spawn: sVec(lvl.spawn),
+    gatePos: sVec(lvl.gatePos),
+    freedomX: +(lvl.freedomX * sx).toFixed(2),
+    kioskPos: sVec(lvl.kioskPos),
+    paths: lvl.paths.map((p) => ({
+      a: sVec(p.a),
+      ctrl: sVec(p.ctrl),
+      b: sVec(p.b),
+      halfWidth: +(p.halfWidth * 1.12).toFixed(2),
+    })),
+    fences: lvl.fences.map((f) => ({ points: f.points.map(sVec) })),
+    grassPatches: lvl.grassPatches.map((gp) => ({
+      id: gp.id,
+      center: sVec(gp.center),
+      lobes: gp.lobes.map((l) => ({
+        x: +(l.x * sx).toFixed(2),
+        z: +(l.z * sz).toFixed(2),
+        rx: +(l.rx * 1.15).toFixed(2),
+        rz: +(l.rz * 1.15).toFixed(2),
+      })),
+    })),
+    ponds: lvl.ponds.map((p) => ({
+      x: +(p.x * sx).toFixed(2),
+      z: +(p.z * sz).toFixed(2),
+      rx: +(p.rx * 1.24).toFixed(2),
+      rz: +(p.rz * 1.24).toFixed(2),
+      rocks: p.rocks.map((r) => ({ x: +(r.x * sx).toFixed(2), z: +(r.z * sz).toFixed(2), r: +(r.r * 1.12).toFixed(2) })),
+      lilies: p.lilies.map((l) => ({
+        x: +(l.x * sx).toFixed(2),
+        z: +(l.z * sz).toFixed(2),
+        r: +(l.r * 1.12).toFixed(2),
+        bloom: l.bloom,
+      })),
+    })),
+    iceZones: lvl.iceZones?.map((iz) => ({
+      x: +(iz.x * sx).toFixed(2),
+      z: +(iz.z * sz).toFixed(2),
+      rx: +(iz.rx * 1.22).toFixed(2),
+      rz: +(iz.rz * 1.18).toFixed(2),
+    })),
+    enclosures: lvl.enclosures.map((e) => ({
+      ...e,
+      x: +(e.x * sx).toFixed(2),
+      z: +(e.z * sz).toFixed(2),
+      rx: +(e.rx * 1.22).toFixed(2),
+      rz: +(e.rz * 1.22).toFixed(2),
+    })),
+    lamps: lvl.lamps.map(sVec),
+    keys: lvl.keys.map(sVec),
+    items: lvl.items.map((it) => ({ id: it.id, ...sVec(it) })),
+    keeperRoutes: lvl.keeperRoutes.map((route) => route.map(sVec)),
+    trees: lvl.trees.map((t) => ({ ...t, ...sVec(t), scale: +(t.scale * 1.08).toFixed(2) })),
+    shrubs: lvl.shrubs.map((s) => ({ ...s, ...sVec(s) })),
+  };
+}
+
+export const LEVELS: LevelDef[] = RAW_LEVELS.map((l) => scaleLevel(l));
 
 export function getLevelById(id: BiomeId): LevelDef {
   return LEVELS.find((l) => l.id === id) ?? LEVELS[0];

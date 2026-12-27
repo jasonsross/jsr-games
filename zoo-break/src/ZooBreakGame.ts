@@ -5,7 +5,7 @@ import type { BaseBiome, BiomeId } from './biomes/BaseBiome';
 import { PlayableAnimalDef, PlayableAnimalId, getAnimalDef } from './animals/AnimalCatalog';
 import { createPlayableAnimalRig } from './animals/PlayableRigs';
 import { createSpectatorAnimalRig } from './animals/SpectatorRigs';
-import { ItemId, buildItemPickup3D, getItemDef } from './items/ItemCatalog';
+import { ItemDef, ItemId, buildItemPickup3D, getItemDef, pickWeightedItem } from './items/ItemCatalog';
 import {
   WORLD,
   Vec2,
@@ -62,7 +62,28 @@ interface WorldTrap {
   mesh: THREE.Group;
   x: number;
   z: number;
+  vx: number;
+  vz: number;
   life: number;
+  quackTimer: number;
+}
+
+interface SmokeCloud {
+  mesh: THREE.Group;
+  x: number;
+  z: number;
+  r: number;
+  life: number;
+  maxLife: number;
+}
+
+interface Particle3D {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
 }
 
 interface KeyEntry {
@@ -80,7 +101,18 @@ interface PickupEntry {
   collected: boolean;
 }
 
-type KeeperMode = 'patrol' | 'suspicious' | 'chase' | 'search' | 'windup' | 'swipe' | 'pinning' | 'recover';
+type KeeperMode =
+  | 'patrol'
+  | 'suspicious'
+  | 'chase'
+  | 'search'
+  | 'windup'
+  | 'swipe'
+  | 'pinning'
+  | 'recover'
+  | 'slipped'
+  | 'stunned'
+  | 'panic';
 
 interface KeeperAgent {
   rig: ArticulatedKeeper;
@@ -90,6 +122,8 @@ interface KeeperAgent {
   x: number;
   z: number;
   yaw: number;
+  spinAngle: number;
+  tiltBack: number;
   mode: KeeperMode;
   patrolPauseTimer: number;
   suspicion: number;
@@ -103,7 +137,6 @@ interface KeeperAgent {
   chaseTarget: Vec2;
 }
 
-const TAPS_TO_BREAK_FREE = 4;
 const SLAB_W = WORLD.width + 2.4;
 const SLAB_D = WORLD.depth + 2.4;
 const CAM_OFF_X = 6.2;
@@ -112,9 +145,18 @@ const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 const NET_REACH = 1.38;
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
-  close: 0.76,
-  med: 1.0,
-  wide: 1.32,
+  close: 0.72,
+  med: 1.05,
+  wide: 1.65,
+  overview: 2.35,
+};
+
+const ENCLOSURE_CHEERS: Record<string, string[]> = {
+  giraffe: ['GO!', 'RUN!', 'YOU GOT THIS!'],
+  lion: ['ROAR!', 'BREAK FREE!', 'GO GO!'],
+  panda: ['WHOO!', 'SNEAKY!', 'NICE!'],
+  flamingo: ['FLAP!', 'FLY FREE!', 'YAY!'],
+  otter: ['SPLASH!', 'WOOHOO!', 'GO!'],
 };
 
 export class ZooBreakGame {
@@ -135,6 +177,7 @@ export class ZooBreakGame {
   private lastTs = 0;
   private elapsed = 0;
   private started = false;
+  private paused = false;
   private finished = false;
 
   private currentLevel: LevelDef = LEVELS[0];
@@ -151,7 +194,9 @@ export class ZooBreakGame {
   private keys: KeyEntry[] = [];
   private pickups: PickupEntry[] = [];
   private traps: WorldTrap[] = [];
-  private enclosures: { spec: { x: number; z: number }; live: LiveEnclosure }[] = [];
+  private smokeClouds: SmokeCloud[] = [];
+  private particles: Particle3D[] = [];
+  private enclosures: { spec: { x: number; z: number; species: string }; live: LiveEnclosure; cheerCd: number }[] = [];
   private lamps: ParkLamp[] = [];
   private occluders: OccluderEntry[] = [];
   private rippleRings: THREE.Mesh[] = [];
@@ -161,6 +206,8 @@ export class ZooBreakGame {
   private plumeMesh: THREE.InstancedMesh | null = null;
   private grassInstances: GrassInstance[] = [];
   private dummy = new THREE.Object3D();
+  private projVec = new THREE.Vector3();
+  private particleGeo = new THREE.SphereGeometry(0.11, 6, 6);
 
   // Player state
   private playerX = 0;
@@ -179,11 +226,14 @@ export class ZooBreakGame {
   private slideTimer = 0;
   private speedBoostTimer = 0;
   private balloonTimer = 0;
-  private heldItem: ItemId | null = null;
+  private heldItems: ItemId[] = [];
   private boxDisguiseTimer = 0;
   private dodgeNoticeTimer = 0;
   private abilityNoticeText = '';
   private abilityNoticeTimer = 0;
+  private itemRespawnTimer = 11.0;
+  private dustTimer = 0;
+  private cameraShake = 0;
 
   // Net capture state
   private netsUsed = 0;
@@ -205,8 +255,8 @@ export class ZooBreakGame {
   private camTarget = new THREE.Vector3(0, 0.35, 0);
   private camDistScale = 1.0;
   private camHeight = 8.9;
-  private zoomMult = 1.0;
-  private targetZoomMult = 1.0;
+  private zoomMult = 1.05;
+  private targetZoomMult = 1.05;
   private camForward = new THREE.Vector3();
   private camRight = new THREE.Vector3();
 
@@ -219,7 +269,7 @@ export class ZooBreakGame {
 
     this.scene = new THREE.Scene();
     this.scene.add(this.worldGroup);
-    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 130);
+    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 220);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
@@ -231,14 +281,14 @@ export class ZooBreakGame {
     this.scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xffe8ae, 1.65);
-    this.sun.position.set(11, 15, 7);
+    this.sun.position.set(14, 19, 9);
     this.sun.castShadow = true;
-    this.sun.shadow.camera.left = -14;
-    this.sun.shadow.camera.right = 14;
-    this.sun.shadow.camera.top = 12;
-    this.sun.shadow.camera.bottom = -12;
+    this.sun.shadow.camera.left = -18;
+    this.sun.shadow.camera.right = 18;
+    this.sun.shadow.camera.top = 15;
+    this.sun.shadow.camera.bottom = -15;
     this.sun.shadow.camera.near = 2;
-    this.sun.shadow.camera.far = 42;
+    this.sun.shadow.camera.far = 56;
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
@@ -296,9 +346,12 @@ export class ZooBreakGame {
           disguised: this.boxDisguiseTimer > 0,
           camo: this.camoTimer > 0,
           floating: this.balloonTimer > 0,
-          heldItem: this.heldItem,
+          heldItem: this.heldItems[0] ?? null,
+          heldItems: [...this.heldItems],
         },
-        keepers: this.keepers.map((k) => ({ x: k.x, z: k.z, mode: k.mode })),
+        keepers: this.keepers.map((k) => ({ x: k.x, z: k.z, mode: k.mode, spinAngle: k.spinAngle })),
+        smokeClouds: this.smokeClouds.length,
+        paused: this.paused,
         netsUsed: this.netsUsed,
         maxNets: this.animalDef.maxNets,
         keysCollected: this.keysCollected,
@@ -309,6 +362,9 @@ export class ZooBreakGame {
       loadLevel: (id: BiomeId) => this.loadLevel(id),
       selectAnimal: (id: PlayableAnimalId) => this.selectAnimal(id),
       setZoom: (preset: ZoomPreset) => this.setZoomPreset(preset),
+      giveItem: (id: ItemId) => {
+        if (this.heldItems.length < 3) this.heldItems.push(id);
+      },
       reset: () => this.resetLevel(),
     };
   }
@@ -323,6 +379,8 @@ export class ZooBreakGame {
     this.keys = [];
     this.pickups = [];
     this.traps = [];
+    this.smokeClouds = [];
+    this.particles = [];
     this.enclosures = [];
     this.lamps = [];
     this.occluders = [];
@@ -339,10 +397,10 @@ export class ZooBreakGame {
     setActiveLevel(this.currentLevel);
     this.navGrid.rebuild();
 
-    // Lighting & fog
+    // Lighting & extended fog (crisp even in Overview 2.35× zoom!)
     const L = this.activeBiome.lighting;
     this.scene.background = new THREE.Color(L.bgColor);
-    this.scene.fog = new THREE.Fog(L.fogColor, 30, 62);
+    this.scene.fog = new THREE.Fog(L.fogColor, 55, 125);
     this.hemi.color.setHex(L.hemiSky);
     this.hemi.groundColor.setHex(L.hemiGround);
     this.hemi.intensity = L.hemiIntensity;
@@ -365,7 +423,7 @@ export class ZooBreakGame {
       ];
       const live = buildGiraffeEnclosure3D(enc.x, enc.z, enc.rx, enc.rz, animals, enc.label, pal.enclosureFloor);
       this.worldGroup.add(live.group);
-      this.enclosures.push({ spec: { x: enc.x, z: enc.z }, live });
+      this.enclosures.push({ spec: { x: enc.x, z: enc.z, species: enc.species }, live, cheerCd: 0 });
     });
 
     // 4. Fences, kiosk, trees, shrubs, tall grass, lampposts, exit gate
@@ -404,7 +462,7 @@ export class ZooBreakGame {
       this.pickups.push({ id: it.id, mesh, x: it.x, z: it.z, collected: false });
     });
 
-    // 7. Spawn 1–3 independent keepers!
+    // 7. Spawn 1–4 independent keepers!
     const swGeo = new THREE.RingGeometry(0.42, 0.56, 24);
     swGeo.rotateX(-Math.PI / 2);
     this.currentLevel.keeperRoutes.forEach((route) => {
@@ -431,6 +489,8 @@ export class ZooBreakGame {
         x: route[0].x,
         z: route[0].z,
         yaw: -Math.PI / 2,
+        spinAngle: 0,
+        tiltBack: 0,
         mode: 'patrol',
         patrolPauseTimer: 0,
         suspicion: 0,
@@ -447,13 +507,16 @@ export class ZooBreakGame {
 
     this.ui.setLevel(this.currentLevel, this.activeBiome);
     this.resetLevel();
+    if (this.started) {
+      this.ui.showParkToast(this.currentLevel, this.activeBiome);
+    }
   }
 
   private buildLevelGround(): void {
     const pal = this.activeBiome.palette;
-    const meadowTex = makeSeamlessMeadowTexture(36, 36, pal);
+    const meadowTex = makeSeamlessMeadowTexture(48, 48, pal);
     const meadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(220, 220),
+      new THREE.PlaneGeometry(300, 300),
       new THREE.MeshStandardMaterial({ map: meadowTex, roughness: 0.94 })
     );
     meadowPlane.rotation.x = -Math.PI / 2;
@@ -486,19 +549,19 @@ export class ZooBreakGame {
     pathOverlay.receiveShadow = true;
     this.worldGroup.add(pathOverlay);
 
-    // Outer background park scenery ring well beyond the 36x24m park (zero awkward edge!)
+    // Outer background park scenery ring well beyond the 48x34m park (zero awkward edge!)
     const outerTrees: [number, number, number][] = [
-      [-22, -14, 1.5],
-      [-12, -15.5, 1.45],
-      [0, -16, 1.55],
-      [12, -15.2, 1.45],
-      [22, -13.5, 1.5],
-      [23.5, -2, 1.4],
-      [22.5, 12.5, 1.4],
-      [-23, 0, 1.45],
-      [-21.5, 13.5, 1.35],
-      [-9, 15.2, 1.35],
-      [8, 15.4, 1.38],
+      [-29, -19, 1.6],
+      [-16, -21.5, 1.55],
+      [0, -22, 1.65],
+      [16, -21.2, 1.55],
+      [29, -18.5, 1.6],
+      [31, -2.5, 1.5],
+      [30, 17.5, 1.5],
+      [-31, 0, 1.55],
+      [-29, 18.5, 1.45],
+      [-12, 21, 1.45],
+      [11, 21.2, 1.48],
     ];
     outerTrees.forEach(([tx, tz, sc], idx) => {
       const tree = buildSmoothPropCard('./assets/tree.png', 3.55 * sc, 3.35 * sc, -0.08);
@@ -511,14 +574,14 @@ export class ZooBreakGame {
     const rockMat = toonMat(0x9a8f7b);
     const bushMat = toonMat(pal.grassBladeColor);
     const outerProps: [number, number, number, boolean][] = [
-      [-19.5, -6, 0.7, false],
-      [-20.0, 6.5, 0.78, true],
-      [19.8, -6.5, 0.72, false],
-      [19.5, 7.2, 0.68, true],
-      [-6.5, -13.5, 0.8, true],
-      [6.5, -13.8, 0.72, false],
-      [-4.2, 13.4, 0.68, true],
-      [9.4, 13.2, 0.72, false],
+      [-26.5, -8, 0.8, false],
+      [-27.0, 9.0, 0.88, true],
+      [26.8, -9.0, 0.82, false],
+      [26.5, 9.8, 0.78, true],
+      [-8.8, -18.8, 0.9, true],
+      [8.8, -19.2, 0.82, false],
+      [-5.8, 18.6, 0.78, true],
+      [12.4, 18.4, 0.82, false],
     ];
     outerProps.forEach(([px, pz, r, isBush]) => {
       const m = new THREE.Mesh(
@@ -804,23 +867,95 @@ export class ZooBreakGame {
 
   startCampaign(): void {
     this.started = true;
+    this.paused = false;
     this.loadLevel('savanna');
   }
 
   startLevel(id: BiomeId): void {
     this.started = true;
+    this.paused = false;
     this.loadLevel(id);
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (paused) {
+      this.pointerTarget = null;
+    }
   }
 
   pauseForMenu(): void {
     this.started = false;
+    this.paused = false;
     this.pointerTarget = null;
   }
 
   nextLevel(): void {
     this.started = true;
+    this.paused = false;
     const nextIdx = (this.currentLevel.index + 1) % LEVELS.length;
     this.loadLevel(LEVELS[nextIdx].id);
+  }
+
+  private spawnPopup(x: number, y: number, z: number, text: string, color = '#ffe074'): void {
+    this.projVec.set(x, y, z).project(this.camera);
+    if (this.projVec.z > 1) return;
+    const sx = (this.projVec.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-this.projVec.y * 0.5 + 0.5) * window.innerHeight;
+    this.ui.spawnWorldPopup(sx, sy, text, color);
+  }
+
+  private spawnBurstParticles(x: number, y: number, z: number, color: number, count = 8, speed = 2.6): void {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(this.particleGeo, mat.clone());
+      m.position.set(x, y, z);
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const spd = speed * (0.55 + Math.random() * 0.75);
+      this.worldGroup.add(m);
+      this.particles.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: 1.5 + Math.random() * 1.9,
+        vz: Math.sin(ang) * spd,
+        life: 0.55 + Math.random() * 0.25,
+        maxLife: 0.75,
+      });
+    }
+  }
+
+  private spawnSmokeCloud(x: number, z: number): void {
+    const g = new THREE.Group();
+    g.position.set(x, 0.1, z);
+    const puffs: [number, number, number, number][] = [
+      [0, 0.75, 0, 1.05],
+      [-0.78, 0.6, 0.45, 0.85],
+      [0.82, 0.65, -0.35, 0.88],
+      [0.35, 0.95, 0.72, 0.82],
+      [-0.55, 0.85, -0.68, 0.82],
+      [0.05, 1.25, 0.1, 0.74],
+    ];
+    puffs.forEach(([px, py, pz, r]) => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 10, 8),
+        new THREE.MeshStandardMaterial({
+          color: 0xdce4ea,
+          roughness: 0.95,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+        })
+      );
+      m.position.set(px, py, pz);
+      g.add(m);
+    });
+    this.worldGroup.add(g);
+    this.smokeClouds.push({ mesh: g, x, z, r: 2.6, life: 4.5, maxLife: 4.5 });
+  }
+
+  private getTapsToBreakFree(): number {
+    // Escalating escape challenge: 1st net = 5 taps, 2nd = 8 taps, 3rd (Elephant) = 11 taps
+    return 5 + Math.max(0, this.netsUsed - 1) * 3;
   }
 
   selectAnimal(id: PlayableAnimalId): void {
@@ -845,7 +980,7 @@ export class ZooBreakGame {
   }
 
   triggerDash(): void {
-    if (this.finished || this.netted || this.dashCd > 0) return;
+    if (!this.started || this.paused || this.finished || this.netted || this.dashCd > 0) return;
     this.boxDisguiseTimer = 0;
     this.dashCd = this.animalDef.abilityCd;
 
@@ -854,42 +989,59 @@ export class ZooBreakGame {
         this.spawnTrap('banana');
         this.dashTimer = 0.34;
         this.setNotice('Banana Peel Dropped!', 0.9);
+        this.spawnPopup(this.playerX, 1.35, this.playerZ, 'PEEL!', '#ffe159');
         this.sfx.playDash();
         break;
       }
       case 'cheetah':
-        this.dashTimer = 0.95;
-        this.setNotice('Cheetah Sprint!', 0.95);
+        this.dashTimer = 1.1;
+        this.setNotice('Cheetah Sprint!', 1.0);
+        this.spawnPopup(this.playerX, 1.35, this.playerZ, 'ZOOM!', '#ffba52');
+        this.spawnBurstParticles(this.playerX, 0.2, this.playerZ, 0xe8d5a8, 6, 2.0);
         this.sfx.playDash();
         break;
       case 'elephant':
-        this.chargeTimer = 0.72;
-        this.dashTimer = 0.72;
-        this.setNotice('Elephant Charge!', 0.9);
+        this.chargeTimer = 0.78;
+        this.dashTimer = 0.78;
+        this.setNotice('Elephant Charge!', 0.95);
+        this.spawnPopup(this.playerX, 1.55, this.playerZ, 'CHARGE!', '#a8d5ff');
         this.sfx.playDash();
         break;
       case 'penguin':
-        this.slideTimer = 0.78;
-        this.dashTimer = 0.78;
-        this.setNotice('Belly Slide!', 0.85);
+        this.slideTimer = 0.85;
+        this.dashTimer = 0.85;
+        this.setNotice('Belly Slide!', 0.9);
+        this.spawnPopup(this.playerX, 1.25, this.playerZ, 'SLIDE!', '#9ee7ff');
+        this.spawnBurstParticles(this.playerX, 0.15, this.playerZ, 0xd8f3ff, 6, 1.8);
         this.sfx.playDash();
         break;
       case 'chameleon':
-        this.camoTimer = 4.0;
+        this.camoTimer = 3.8;
         this.setNotice('Chameleon Camo!', 1.0);
+        this.spawnPopup(this.playerX, 1.3, this.playerZ, 'CAMO!', '#7cf08f');
         this.sfx.playBoxToggle();
         break;
     }
   }
 
   private spawnTrap(kind: 'banana' | 'whoopee' | 'duck'): void {
-    const offset = kind === 'duck' ? 0.9 : -0.48;
+    const offset = kind === 'duck' ? 0.65 : -0.48;
     const tx = this.playerX + Math.sin(this.playerYaw) * offset;
     const tz = this.playerZ + Math.cos(this.playerYaw) * offset;
     const mesh = kind === 'banana' ? buildBananaPeel3D() : buildItemPickup3D(kind);
     mesh.position.set(tx, 0.02, tz);
     this.worldGroup.add(mesh);
-    this.traps.push({ kind, mesh, x: tx, z: tz, life: kind === 'duck' ? 8.5 : 15 });
+    const throwSpd = kind === 'duck' ? 4.4 : 0;
+    this.traps.push({
+      kind,
+      mesh,
+      x: tx,
+      z: tz,
+      vx: Math.sin(this.playerYaw) * throwSpd,
+      vz: Math.cos(this.playerYaw) * throwSpd,
+      life: kind === 'duck' ? 8.5 : 16,
+      quackTimer: 0.45,
+    });
   }
 
   private setNotice(text: string, sec = 1.0): void {
@@ -898,54 +1050,62 @@ export class ZooBreakGame {
   }
 
   triggerItem(): void {
-    if (this.finished || this.netted) return;
+    if (!this.started || this.paused || this.finished || this.netted) return;
     if (this.boxDisguiseTimer > 0) {
       this.boxDisguiseTimer = 0;
       this.sfx.playBoxToggle();
       return;
     }
-    if (!this.heldItem) return;
-    const item = this.heldItem;
-    this.heldItem = null;
+    if (this.heldItems.length === 0) return;
+    const item = this.heldItems.shift()!;
 
     switch (item) {
       case 'box':
         this.boxDisguiseTimer = 4.8;
-        this.setNotice('Box Disguise!', 0.9);
+        this.setNotice('Box Disguise!', 0.95);
+        this.spawnPopup(this.playerX, 1.35, this.playerZ, 'BOXED!', '#f4d28b');
         this.sfx.playBoxToggle();
         break;
-      case 'banana':
-        this.spawnTrap('banana');
-        this.setNotice('Banana Peel Dropped!', 0.9);
-        this.sfx.playDash();
+      case 'smoke':
+        this.spawnSmokeCloud(this.playerX, this.playerZ);
+        this.setNotice('Smoke Cloud! LOS Blocked!', 1.15);
+        this.spawnPopup(this.playerX, 1.45, this.playerZ, 'SMOKE!', '#e2eef5');
+        this.spawnBurstParticles(this.playerX, 0.4, this.playerZ, 0xcfdbe2, 10, 2.4);
+        this.sfx.playSmoke();
         break;
       case 'whoopee':
         this.spawnTrap('whoopee');
         this.setNotice('Whoopee Trap Planted!', 1.0);
+        this.spawnPopup(this.playerX, 1.25, this.playerZ, 'TRAP!', '#ff85b3');
         this.sfx.playBoxToggle();
         break;
       case 'duck':
         this.spawnTrap('duck');
         this.setNotice('Decoy Duck Tossed!', 1.0);
-        this.sfx.playSuspicious();
+        this.spawnPopup(this.playerX, 1.35, this.playerZ, 'QUACK!', '#ffe052');
+        this.sfx.playDuck();
         break;
       case 'airhorn': {
         let hit = 0;
         this.keepers.forEach((k) => {
-          if (Math.hypot(k.x - this.playerX, k.z - this.playerZ) < 5.5 && k.mode !== 'pinning') {
-            k.mode = 'recover';
-            k.actionTimer = 3.2;
+          if (Math.hypot(k.x - this.playerX, k.z - this.playerZ) < 7.2 && k.mode !== 'pinning') {
+            k.mode = 'panic';
+            k.actionTimer = 4.2;
             k.swipeRing.visible = false;
+            this.spawnPopup(k.x, 1.9, k.z, 'PANIC!', '#ff7652');
             hit++;
           }
         });
-        this.setNotice(hit > 0 ? 'Airhorn Blast! Keepers Stunned!' : 'Airhorn Blast!', 1.15);
-        this.sfx.playAlert();
+        this.cameraShake = 0.24;
+        this.spawnPopup(this.playerX, 1.5, this.playerZ, 'HOOOONK!', '#ff6b4a');
+        this.setNotice(hit > 0 ? 'Airhorn! Keepers Fleeing!' : 'Airhorn Blast!', 1.2);
+        this.sfx.playAirhorn();
         break;
       }
       case 'balloons':
-        this.balloonTimer = 4.4;
+        this.balloonTimer = 3.6;
         this.setNotice('Balloons! Float Over Fences!', 1.1);
+        this.spawnPopup(this.playerX, 1.55, this.playerZ, 'FLOAT!', '#ff9ed2');
         this.sfx.playBreakFreePop();
         break;
     }
@@ -975,21 +1135,27 @@ export class ZooBreakGame {
   }
 
   handleBreakFreeTap(): void {
-    if (!this.netted || this.finished) return;
+    if (!this.netted || this.finished || this.paused) return;
+    const needed = this.getTapsToBreakFree();
     this.breakFreeTaps += 1;
     this.netShake = 1.0;
     this.sfx.playBreakFreeTap();
-    this.ui.setBreakFree(true, this.breakFreeTaps / TAPS_TO_BREAK_FREE);
+    this.ui.setBreakFree(true, this.breakFreeTaps / needed);
 
-    if (this.breakFreeTaps >= TAPS_TO_BREAK_FREE) {
+    if (this.breakFreeTaps >= needed) {
       this.netted = false;
       this.breakFreeTaps = 0;
       this.invulnTimer = 2.6;
+      this.cameraShake = 0.22;
       if (this.pinningKeeper) {
-        this.pinningKeeper.mode = 'recover';
-        this.pinningKeeper.actionTimer = 2.2;
+        this.pinningKeeper.mode = 'stunned';
+        this.pinningKeeper.actionTimer = 2.6;
+        this.pinningKeeper.spinAngle = 0;
+        this.spawnPopup(this.pinningKeeper.x, 1.95, this.pinningKeeper.z, 'DIZZY!', '#ffe066');
+        this.spawnBurstParticles(this.pinningKeeper.x, 1.1, this.pinningKeeper.z, 0xffe055, 10, 2.8);
         this.pinningKeeper = null;
       }
+      this.spawnPopup(this.playerX, 1.45, this.playerZ, 'FREE!', '#7ef08c');
       this.ui.setBreakFree(false, 0);
       this.sfx.playBreakFreePop();
     }
@@ -1043,10 +1209,13 @@ export class ZooBreakGame {
     this.slideTimer = 0;
     this.speedBoostTimer = 0;
     this.balloonTimer = 0;
-    this.heldItem = null;
+    this.heldItems = [];
     this.boxDisguiseTimer = 0;
     this.dodgeNoticeTimer = 0;
     this.abilityNoticeTimer = 0;
+    this.itemRespawnTimer = 11.0;
+    this.dustTimer = 0;
+    this.cameraShake = 0;
     this.pointerTarget = null;
     this.playerRig.setAlpha(1);
     this.disguiseBoxMesh.visible = false;
@@ -1054,6 +1223,13 @@ export class ZooBreakGame {
 
     for (const t of this.traps) this.worldGroup.remove(t.mesh);
     this.traps = [];
+    for (const sc of this.smokeClouds) this.worldGroup.remove(sc.mesh);
+    this.smokeClouds = [];
+    for (const pt of this.particles) this.worldGroup.remove(pt.mesh);
+    this.particles = [];
+    this.enclosures.forEach((e) => {
+      e.cheerCd = 0;
+    });
 
     this.netsUsed = 0;
     this.netted = false;
@@ -1066,6 +1242,8 @@ export class ZooBreakGame {
       k.x = k.route[0].x;
       k.z = k.route[0].z;
       k.yaw = -Math.PI / 2;
+      k.spinAngle = 0;
+      k.tiltBack = 0;
       k.routeIdx = 1 % k.route.length;
       k.mode = 'patrol';
       k.patrolPauseTimer = 0;
@@ -1074,9 +1252,11 @@ export class ZooBreakGame {
       k.actionTimer = 0;
       k.swipeHitChecked = false;
       k.netHeadScale = 1;
+      k.rig.root.rotation.set(0, k.yaw, 0);
       k.rig.netHead.scale.setScalar(1);
       k.rig.alertBadge.visible = false;
       k.rig.questionBadge.visible = false;
+      k.rig.dizzyGroup.visible = false;
       k.swipeRing.visible = false;
     });
 
@@ -1093,27 +1273,39 @@ export class ZooBreakGame {
     this.gateOpen = false;
     this.gateOpenProg = 0;
     this.finished = false;
+    this.paused = false;
     this.elapsed = 0;
 
     this.ui.setAnimal(this.animalDef);
     this.ui.setNets(0, this.animalDef.maxNets);
     this.ui.setBreakFree(false, 0);
     this.ui.setKeys(0, this.keys.length);
-    this.ui.setHeldItem(null, 0);
+    this.ui.setTimerScore(0, 0);
+    this.ui.setHeldItemQueue([], 0);
     this.ui.setDashCooldown(0);
     this.ui.setStatus('Exposed', 'default');
   }
 
   private tick(dt: number): void {
     this.ui.tickFps(dt);
+    if (this.paused) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
     this.elapsed += dt;
     this.updateCamera(dt);
 
     if (this.started && !this.finished) {
       this.updatePlayer(dt);
       this.updateTraps(dt);
+      this.updateSmokeAndParticles(dt);
       this.keepers.forEach((k) => this.updateKeeper(k, dt));
-      this.checkObjective();
+      this.checkObjective(dt);
+      this.updateCompass();
+    } else {
+      this.updateSmokeAndParticles(dt);
+      this.ui.setCompass(false, 0, 0, 0, '🔑', false);
     }
 
     this.updateGateAndWorld(dt);
@@ -1196,7 +1388,9 @@ export class ZooBreakGame {
     if (this.abilityNoticeTimer > 0) this.abilityNoticeTimer = Math.max(0, this.abilityNoticeTimer - dt);
 
     this.ui.setDashCooldown(this.dashCd);
-    this.ui.setHeldItem(this.heldItem ? getItemDef(this.heldItem) : null, this.boxDisguiseTimer || this.balloonTimer);
+    this.ui.setTimerScore(this.elapsed, this.score);
+    const heldDefs: ItemDef[] = this.heldItems.map((id) => getItemDef(id));
+    this.ui.setHeldItemQueue(heldDefs, this.boxDisguiseTimer || this.balloonTimer);
 
     const input = this.ui.getInput();
     if (input.hasDirectInput) this.pointerTarget = null;
@@ -1239,6 +1433,9 @@ export class ZooBreakGame {
     const dashing = this.dashTimer > 0;
     const invulnBoost = this.invulnTimer > 1.6 ? 1.25 : 1;
     const espressoBoost = this.speedBoostTimer > 0 ? 1.38 : 1;
+    const onIce = !floating && isPointInIce(this.playerX, this.playerZ);
+    const iceBoost = onIce ? this.animalDef.iceMult : 1;
+    const camoPace = camo ? 0.85 : 1;
     const dashMult =
       this.animalDef.id === 'cheetah'
         ? 1.72
@@ -1248,10 +1445,12 @@ export class ZooBreakGame {
             ? 1.78
             : 1.48;
     const speed =
-      (disguised ? 1.05 : this.animalDef.speed * (dashing ? dashMult : 1)) * invulnBoost * espressoBoost;
+      (disguised ? 1.05 : this.animalDef.speed * (dashing ? dashMult : 1) * camoPace) *
+      invulnBoost *
+      espressoBoost *
+      iceBoost;
 
     // Alpine natural icy trail glide inertia!
-    const onIce = !floating && isPointInIce(this.playerX, this.playerZ);
     const targetVx = moving ? dirX * speed : 0;
     const targetVz = moving ? dirZ * speed : 0;
     const accel = onIce ? 2.8 : 22;
@@ -1267,6 +1466,32 @@ export class ZooBreakGame {
         const targetYaw = Math.atan2(dirX, dirZ);
         this.playerYaw += normalizeAngleDiff(targetYaw, this.playerYaw) * Math.min(1, dt * 12);
       }
+      if ((dashing || this.speedBoostTimer > 0) && !floating) {
+        this.dustTimer -= dt;
+        if (this.dustTimer <= 0) {
+          this.dustTimer = 0.12;
+          this.spawnBurstParticles(
+            this.playerX,
+            0.12,
+            this.playerZ,
+            onIce ? 0xdbf4ff : 0xe4d2a4,
+            2,
+            0.9
+          );
+        }
+      }
+    }
+
+    // Chameleon Camo breaks if physically bumping a keeper (< 0.75m)!
+    if (camo) {
+      for (const k of this.keepers) {
+        if (Math.hypot(k.x - this.playerX, k.z - this.playerZ) < 0.75) {
+          this.camoTimer = 0;
+          this.setNotice('Camo Broken — Too Close!', 1.0);
+          this.spawnPopup(this.playerX, 1.35, this.playerZ, 'BUMP!', '#ff8866');
+          break;
+        }
+      }
     }
 
     if (this.pointerTarget && !this.netted) {
@@ -1278,7 +1503,7 @@ export class ZooBreakGame {
     }
 
     const inGrass = !floating && Boolean(isPointInTallGrass(this.playerX, this.playerZ));
-    this.playerHidden = !this.netted && (inGrass || disguised || camo);
+    this.playerHidden = !this.netted && (inGrass || disguised || this.camoTimer > 0);
     if (this.playerHidden) this.hiddenTime += dt;
 
     this.netShake = Math.max(0, this.netShake - dt * 4.5);
@@ -1295,7 +1520,7 @@ export class ZooBreakGame {
       charging: this.chargeTimer > 0,
       hidden: inGrass,
       caged: this.netted,
-      camoAlpha: camo ? 0.28 : 1.0,
+      camoAlpha: this.camoTimer > 0 ? 0.28 : 1.0,
     });
     const blinkVisible = this.invulnTimer <= 0 || Math.sin(this.elapsed * 26) > -0.35;
     this.playerRig.root.visible = !disguised && blinkVisible;
@@ -1327,7 +1552,7 @@ export class ZooBreakGame {
       this.ui.setStatus(this.abilityNoticeText, 'invuln');
     } else if (floating) {
       this.ui.setStatus(`Balloons (${this.balloonTimer.toFixed(1)}s)`, 'invuln');
-    } else if (camo) {
+    } else if (this.camoTimer > 0) {
       this.ui.setStatus(`Camo (${this.camoTimer.toFixed(1)}s)`, 'hidden');
     } else if (disguised) {
       this.ui.setStatus('Box Disguise', 'hidden');
@@ -1353,40 +1578,69 @@ export class ZooBreakGame {
       t.life -= dt;
       t.mesh.rotation.y += dt * (t.kind === 'duck' ? 3.5 : 1.4);
       if (t.kind === 'duck') {
-        t.mesh.position.y = 0.04 + Math.abs(Math.sin(this.elapsed * 7)) * 0.1;
+        // Bouncy forward toss with gentle friction
+        if (Math.hypot(t.vx, t.vz) > 0.08) {
+          const nx = t.x + t.vx * dt;
+          const nz = t.z + t.vz * dt;
+          if (isWalkable(nx, t.z, false)) t.x = nx;
+          else t.vx *= -0.4;
+          if (isWalkable(t.x, nz, false)) t.z = nz;
+          else t.vz *= -0.4;
+          const drag = Math.exp(-3.4 * dt);
+          t.vx *= drag;
+          t.vz *= drag;
+          t.mesh.position.x = t.x;
+          t.mesh.position.z = t.z;
+        }
+        const hop = Math.abs(Math.sin(this.elapsed * 8.5)) * (0.14 + Math.hypot(t.vx, t.vz) * 0.08);
+        t.mesh.position.y = 0.04 + hop;
+        t.quackTimer -= dt;
+        if (t.quackTimer <= 0) {
+          t.quackTimer = 1.85;
+          this.spawnPopup(t.x, 0.85, t.z, 'QUACK!', '#ffe052');
+          this.sfx.playDuck();
+        }
         // Lure nearby patrolling/searching keepers toward the decoy duck!
         this.keepers.forEach((k) => {
-          if ((k.mode === 'patrol' || k.mode === 'search' || k.mode === 'suspicious') && Math.hypot(k.x - t.x, k.z - t.z) < 5.8) {
+          if ((k.mode === 'patrol' || k.mode === 'search' || k.mode === 'suspicious') && Math.hypot(k.x - t.x, k.z - t.z) < 7.5) {
             k.mode = 'search';
             k.lastKnownPos = { x: t.x, z: t.z };
-            k.searchTimer = 2.4;
+            k.searchTimer = 2.6;
           }
         });
       }
 
       let triggered = false;
       for (const k of this.keepers) {
-        if (k.mode === 'recover' || k.mode === 'pinning') continue;
+        if (k.mode === 'recover' || k.mode === 'slipped' || k.mode === 'stunned' || k.mode === 'pinning') continue;
         const d = Math.hypot(k.x - t.x, k.z - t.z);
-        if (t.kind === 'banana' && d < 0.68) {
-          k.mode = 'recover';
-          k.actionTimer = 2.4;
+        if (t.kind === 'banana' && d < 0.72) {
+          k.mode = 'slipped';
+          k.actionTimer = 2.5;
+          k.spinAngle = 0;
           k.swipeRing.visible = false;
+          this.cameraShake = 0.16;
           this.setNotice('Keeper Slipped!', 1.0);
-          this.sfx.playNetMiss();
+          this.spawnPopup(k.x, 1.9, k.z, 'SLIP!', '#ffe159');
+          this.spawnBurstParticles(k.x, 0.6, k.z, 0xffe052, 8, 2.4);
+          this.sfx.playSlip();
           triggered = true;
           break;
         }
-        if (t.kind === 'whoopee' && d < 0.9) {
+        if (t.kind === 'whoopee' && d < 0.95) {
           this.keepers.forEach((other) => {
-            if (Math.hypot(other.x - t.x, other.z - t.z) < 2.6 && other.mode !== 'pinning') {
-              other.mode = 'recover';
+            if (Math.hypot(other.x - t.x, other.z - t.z) < 3.0 && other.mode !== 'pinning') {
+              other.mode = 'stunned';
               other.actionTimer = 2.8;
+              other.spinAngle = 0;
               other.swipeRing.visible = false;
+              this.spawnPopup(other.x, 1.9, other.z, 'PFFFFT!', '#ff85b3');
             }
           });
+          this.cameraShake = 0.22;
+          this.spawnBurstParticles(t.x, 0.5, t.z, 0xff85b3, 12, 3.0);
           this.setNotice('Whoopee Blast! Keeper Stunned!', 1.1);
-          this.sfx.playBreakFreePop();
+          this.sfx.playWhoopee();
           triggered = true;
           break;
         }
@@ -1395,6 +1649,44 @@ export class ZooBreakGame {
       if (triggered || t.life <= 0) {
         this.worldGroup.remove(t.mesh);
         this.traps.splice(i, 1);
+      }
+    }
+  }
+
+  private updateSmokeAndParticles(dt: number): void {
+    for (let i = this.smokeClouds.length - 1; i >= 0; i--) {
+      const sc = this.smokeClouds[i];
+      sc.life -= dt;
+      const frac = Math.max(0, sc.life / sc.maxLife);
+      sc.mesh.rotation.y += dt * 0.45;
+      const pulse = 1.0 + (1 - frac) * 0.22 + Math.sin(this.elapsed * 3 + i) * 0.04;
+      sc.mesh.scale.setScalar(pulse);
+      sc.mesh.traverse((child) => {
+        const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (mat && mat.opacity !== undefined) {
+          mat.opacity = Math.min(0.76, frac * 1.15);
+        }
+      });
+      if (sc.life <= 0) {
+        this.worldGroup.remove(sc.mesh);
+        this.smokeClouds.splice(i, 1);
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      p.vy -= 5.8 * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y = Math.max(0.05, p.mesh.position.y + p.vy * dt);
+      p.mesh.position.z += p.vz * dt;
+      const frac = Math.max(0, p.life / p.maxLife);
+      p.mesh.scale.setScalar(0.35 + frac * 0.75);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = frac * 0.9;
+      if (p.life <= 0) {
+        this.worldGroup.remove(p.mesh);
+        (p.mesh.material as THREE.Material).dispose();
+        this.particles.splice(i, 1);
       }
     }
   }
@@ -1436,7 +1728,7 @@ export class ZooBreakGame {
     const disguised = this.boxDisguiseTimer > 0;
     const camo = this.camoTimer > 0;
     const dashing = this.dashTimer > 0;
-    const clearLOS = hasLineOfSight(k.x, k.z, this.playerX, this.playerZ);
+    const clearLOS = hasLineOfSight(k.x, k.z, this.playerX, this.playerZ, this.smokeClouds);
     const stealthFactor = camo ? 0.24 : this.animalDef.stealthMult;
     const motionBonus = !inGrass && !camo && (this.playerMoving || dashing) ? (dashing ? 1.6 : 0.9) : 0;
     const sightRange = disguised
@@ -1461,13 +1753,23 @@ export class ZooBreakGame {
       !this.netted && !disguised && this.invulnTimer <= 0 && toPDist < hearingRadius && (clearLOS || dashing);
     const instantSpot = inVisionCone && toPDist < (dashing ? 4.8 : 3.6);
 
-    // Elephant Charge knocks keeper dizzy!
-    if (this.chargeTimer > 0 && k.mode !== 'recover' && k.mode !== 'pinning' && toPDist < 1.25) {
-      k.mode = 'recover';
-      k.actionTimer = 2.5;
+    // Elephant Charge knocks keeper dizzy with BONK!
+    if (
+      this.chargeTimer > 0 &&
+      k.mode !== 'stunned' &&
+      k.mode !== 'slipped' &&
+      k.mode !== 'pinning' &&
+      toPDist < 1.35
+    ) {
+      k.mode = 'stunned';
+      k.actionTimer = 2.6;
+      k.spinAngle = 0;
       k.swipeRing.visible = false;
+      this.cameraShake = 0.24;
       this.setNotice('Keeper Knocked Dizzy!', 1.1);
-      this.sfx.playBreakFreePop();
+      this.spawnPopup(k.x, 1.95, k.z, 'BONK!', '#ffbe55');
+      this.spawnBurstParticles(k.x, 0.9, k.z, 0xffe066, 10, 2.8);
+      this.sfx.playBonk();
     }
 
     let keeperWalking = false;
@@ -1479,6 +1781,43 @@ export class ZooBreakGame {
       // Another keeper is currently pinning the player — stand back and watch
       k.swipeRing.visible = false;
       k.yaw += normalizeAngleDiff(toPYaw, k.yaw) * Math.min(1, dt * 6);
+    } else if (k.mode === 'slipped') {
+      k.actionTimer -= dt;
+      k.spinAngle += dt * 11.5;
+      k.tiltBack += (0.52 - k.tiltBack) * Math.min(1, dt * 10);
+      k.swipeRing.visible = false;
+      if (k.actionTimer <= 0) {
+        k.spinAngle = 0;
+        k.tiltBack = 0;
+        k.mode = inVisionCone || heardClose ? 'chase' : 'patrol';
+      }
+    } else if (k.mode === 'stunned') {
+      k.actionTimer -= dt;
+      k.spinAngle += dt * 7.5;
+      k.tiltBack += (Math.sin(this.elapsed * 9) * 0.14 - k.tiltBack) * Math.min(1, dt * 10);
+      k.swipeRing.visible = false;
+      if (this.invulnTimer > 1.4 && toPDist < 2.0 && toPDist > 0.01) {
+        const bx = k.x - (toPDx / toPDist) * 1.15 * dt;
+        const bz = k.z - (toPDz / toPDist) * 1.15 * dt;
+        if (isWalkable(bx, k.z, false)) k.x = bx;
+        if (isWalkable(k.x, bz, false)) k.z = bz;
+      }
+      if (k.actionTimer <= 0) {
+        k.spinAngle = 0;
+        k.tiltBack = 0;
+        k.mode = inVisionCone || heardClose ? 'chase' : 'patrol';
+      }
+    } else if (k.mode === 'panic') {
+      k.actionTimer -= dt;
+      k.swipeRing.visible = false;
+      const awayX = toPDist > 0.01 ? -toPDx / toPDist : 1;
+      const awayZ = toPDist > 0.01 ? -toPDz / toPDist : 0;
+      const fleeTargetX = Math.max(-WORLD.halfW + 1.5, Math.min(WORLD.halfW - 1.5, k.x + awayX * 5.0));
+      const fleeTargetZ = Math.max(-WORLD.halfD + 1.5, Math.min(WORLD.halfD - 1.5, k.z + awayZ * 5.0));
+      keeperWalking = this.steerKeeperToward(k, fleeTargetX, fleeTargetZ, 2.42 * 1.25, dt, true);
+      if (k.actionTimer <= 0) {
+        k.mode = 'patrol';
+      }
     } else if (k.mode === 'recover') {
       k.actionTimer -= dt;
       k.swipeRing.visible = false;
@@ -1519,13 +1858,24 @@ export class ZooBreakGame {
       if (!k.swipeHitChecked && k.actionTimer <= 0.08) {
         k.swipeHitChecked = true;
         const distFromImpact = Math.hypot(this.playerX - k.swipeTarget.x, this.playerZ - k.swipeTarget.z);
-        const hit = !this.netted && !disguised && !floating && this.invulnTimer <= 0 && clearLOS && distFromImpact < 0.88;
+        const slideImmune = this.slideTimer > 0;
+        const hit =
+          !this.netted &&
+          !disguised &&
+          !floating &&
+          !slideImmune &&
+          this.invulnTimer <= 0 &&
+          clearLOS &&
+          distFromImpact < 0.88;
         if (hit) {
           this.applyNetCapture(k);
           return;
         } else {
           this.sfx.playNetMiss();
           this.dodgeNoticeTimer = 0.75;
+          if (slideImmune && distFromImpact < 1.1) {
+            this.spawnPopup(this.playerX, 1.3, this.playerZ, 'SLIDE DODGE!', '#8ce8ff');
+          }
         }
       }
       if (k.actionTimer <= 0) {
@@ -1551,11 +1901,11 @@ export class ZooBreakGame {
         k.yaw += Math.sin(this.elapsed * 3.4) * 1.75 * dt;
       } else {
         const wp = k.route[k.routeIdx];
-        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.28) {
+        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.35) {
           k.routeIdx = (k.routeIdx + 1) % k.route.length;
           k.patrolPauseTimer = 0.85;
         } else {
-          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, 1.72, dt, false);
+          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, 1.78, dt, false);
         }
       }
     } else if (k.mode === 'suspicious') {
@@ -1570,7 +1920,7 @@ export class ZooBreakGame {
       const toLastYaw = Math.atan2(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
       k.yaw += normalizeAngleDiff(toLastYaw, k.yaw) * Math.min(1, dt * 9);
       if (Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z) > 0.65) {
-        keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.62, dt, true);
+        keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.65, dt, true);
       }
       if (k.suspicion >= 1) {
         k.mode = 'chase';
@@ -1612,7 +1962,7 @@ export class ZooBreakGame {
       } else {
         const distLast = Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
         if (distLast > 0.55) {
-          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.9, dt, true);
+          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.92, dt, true);
         } else {
           k.searchTimer -= dt;
           k.yaw += Math.sin(this.elapsed * 5.2) * 1.9 * dt;
@@ -1622,19 +1972,30 @@ export class ZooBreakGame {
     }
 
     // Visual animations & physical net-pole posture
-    const isChase = k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe';
+    const isDizzy = k.mode === 'slipped' || k.mode === 'stunned';
+    const isChase = k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe' || k.mode === 'panic';
     const isQuestion = k.mode === 'suspicious' || k.mode === 'search';
     const isNight = this.activeBiome.lighting.keeperFlashlight;
     const walk = keeperWalking ? Math.sin(this.elapsed * (isChase ? 13 : 8.5)) : 0;
     const pinRattle = k.mode === 'pinning' ? Math.sin(this.elapsed * 52) * this.netShake * 0.04 : 0;
 
-    k.rig.root.position.set(k.x + pinRattle, 0.02 + Math.abs(walk) * 0.03, k.z);
-    k.rig.root.rotation.y = k.yaw;
-    k.rig.legL.rotation.x = walk * 0.62;
+    if (!isDizzy) {
+      k.tiltBack += (0 - k.tiltBack) * Math.min(1, dt * 10);
+    }
+
+    k.rig.root.position.set(k.x + pinRattle, 0.02 + Math.abs(walk) * 0.03 + (k.mode === 'slipped' ? 0.08 : 0), k.z);
+    k.rig.root.rotation.set(-k.tiltBack, k.yaw + k.spinAngle, isDizzy ? Math.sin(this.elapsed * 12) * 0.14 : 0);
+    k.rig.legL.rotation.x = k.mode === 'slipped' ? -0.9 : walk * 0.62;
     k.rig.kneeL.rotation.x = keeperWalking ? Math.max(0, -walk) * 0.78 + 0.08 : 0.06;
-    k.rig.legR.rotation.x = -walk * 0.62;
+    k.rig.legR.rotation.x = k.mode === 'slipped' ? 0.75 : -walk * 0.62;
     k.rig.kneeR.rotation.x = keeperWalking ? Math.max(0, walk) * 0.78 + 0.08 : 0.06;
-    k.rig.armL.rotation.x = isNight ? -0.85 : k.mode === 'pinning' ? 0.5 : -walk * 0.45;
+    k.rig.armL.rotation.x = isDizzy
+      ? -1.2 + Math.sin(this.elapsed * 16) * 0.35
+      : isNight
+        ? -0.85
+        : k.mode === 'pinning'
+          ? 0.5
+          : -walk * 0.45;
 
     const targetHeadYaw =
       k.mode === 'patrol'
@@ -1662,9 +2023,9 @@ export class ZooBreakGame {
       targetGroupPosX = 0.05;
       targetRigX = 0.82;
       targetHeadScale = this.animalDef.netScale;
-    } else if (k.mode === 'recover') {
-      targetGroupX = -0.35;
-      targetRigX = 0.48;
+    } else if (k.mode === 'recover' || isDizzy) {
+      targetGroupX = -0.55;
+      targetRigX = 0.45;
     }
 
     k.rig.netGroup.position.x += (targetGroupPosX - k.rig.netGroup.position.x) * Math.min(1, dt * 16);
@@ -1673,7 +2034,7 @@ export class ZooBreakGame {
     k.netHeadScale += (targetHeadScale - k.netHeadScale) * Math.min(1, dt * 14);
     k.rig.netHead.scale.set(k.netHeadScale, k.netHeadScale * 0.925, k.netHeadScale);
 
-    const isCalm = k.mode === 'recover' || k.mode === 'pinning';
+    const isCalm = k.mode === 'recover' || k.mode === 'pinning' || isDizzy || k.mode === 'panic';
     k.rig.visionMat.color.setHex(
       isChase ? 0xff5a45 : isQuestion ? 0xf6c24a : isNight ? 0xffe48c : 0xffffff
     );
@@ -1686,6 +2047,12 @@ export class ZooBreakGame {
     k.rig.hearingRing.scale.setScalar(dashing ? 1.55 : 1.0);
     k.rig.hearingMat.color.setHex(heardClose ? 0xffb84d : 0xffffff);
     k.rig.hearingMat.opacity = isCalm ? 0.03 : heardClose ? 0.42 : dashing ? 0.26 : 0.12;
+
+    k.rig.dizzyGroup.visible = isDizzy;
+    if (isDizzy) {
+      k.rig.dizzyGroup.rotation.y = this.elapsed * 5.2;
+      k.rig.dizzyGroup.position.y = 1.62 + Math.sin(this.elapsed * 8) * 0.05;
+    }
 
     k.rig.alertBadge.visible = isChase;
     if (isChase) {
@@ -1702,21 +2069,24 @@ export class ZooBreakGame {
     }
   }
 
-  private checkObjective(): void {
+  private checkObjective(dt: number): void {
     this.keys.forEach((k) => {
       if (k.collected) return;
       k.mesh.rotation.y = this.elapsed * 1.9;
       k.mesh.position.y = 0.65 + Math.sin(this.elapsed * 3.2) * 0.14;
-      if (Math.hypot(this.playerX - k.x, this.playerZ - k.z) < 0.82) {
+      if (Math.hypot(this.playerX - k.x, this.playerZ - k.z) < 0.88) {
         k.collected = true;
         k.mesh.visible = false;
         this.keysCollected += 1;
         this.score += 300;
         this.sfx.playKeyPickup();
+        this.spawnPopup(k.x, 1.4, k.z, 'KEY! +300', '#ffe052');
+        this.spawnBurstParticles(k.x, 0.75, k.z, 0xffd54f, 10, 2.4);
         this.ui.setKeys(this.keysCollected, this.keys.length);
         if (this.keysCollected >= this.keys.length) {
           this.gateOpen = true;
-          this.setNotice('Gate Open — Escape!', 1.4);
+          this.setNotice('Gate Open — Escape!', 1.6);
+          this.spawnPopup(this.playerX, 1.75, this.playerZ, 'GATE OPEN!', '#7ef08c');
         }
       }
     });
@@ -1725,8 +2095,9 @@ export class ZooBreakGame {
       if (p.collected) return;
       p.mesh.rotation.y = this.elapsed * 1.5;
       p.mesh.position.y = 0.3 + Math.sin(this.elapsed * 2.8) * 0.08;
-      if (Math.hypot(this.playerX - p.x, this.playerZ - p.z) < 0.78) {
+      if (Math.hypot(this.playerX - p.x, this.playerZ - p.z) < 0.82) {
         const def = getItemDef(p.id);
+        if (!def.instant && this.heldItems.length >= 3) return;
         p.collected = true;
         p.mesh.visible = false;
         this.sfx.playItemPickup();
@@ -1735,17 +2106,39 @@ export class ZooBreakGame {
             this.speedBoostTimer = 5.0;
             this.score += 100;
             this.setNotice('Espresso Boost! (5s)', 1.1);
+            this.spawnPopup(p.x, 1.2, p.z, 'SPEED +100', '#ffd070');
           } else {
             this.speedBoostTimer = 2.4;
             this.score += 250;
             this.setNotice('Berries! +250 Score', 1.1);
+            this.spawnPopup(p.x, 1.2, p.z, '+250', '#ff82a8');
           }
         } else {
-          this.heldItem = def.id;
+          this.heldItems.push(def.id);
           this.setNotice(`Picked up ${def.emoji} ${def.name}!`, 1.0);
+          this.spawnPopup(p.x, 1.2, p.z, `${def.emoji} ${def.name}`, '#9ee7ff');
         }
       }
     });
+
+    // Periodic weighted item respawn on collected spots so large parks stay lively!
+    this.itemRespawnTimer -= dt;
+    if (this.itemRespawnTimer <= 0) {
+      this.itemRespawnTimer = 11.5;
+      const emptySpots = this.pickups.filter(
+        (p) => p.collected && Math.hypot(p.x - this.playerX, p.z - this.playerZ) > 5.0
+      );
+      if (emptySpots.length > 0) {
+        const spot = emptySpots[Math.floor(Math.random() * emptySpots.length)];
+        const newId = pickWeightedItem();
+        this.worldGroup.remove(spot.mesh);
+        spot.id = newId;
+        spot.mesh = buildItemPickup3D(newId);
+        spot.mesh.position.set(spot.x, 0.3, spot.z);
+        spot.collected = false;
+        this.worldGroup.add(spot.mesh);
+      }
+    }
 
     if (this.gateOpen && this.playerX > this.currentLevel.freedomX) {
       this.finished = true;
@@ -1765,15 +2158,80 @@ export class ZooBreakGame {
     }
   }
 
+  private updateCompass(): void {
+    let target: Vec2 | null = null;
+    let isExit = false;
+    if (this.gateOpen) {
+      target = this.currentLevel.gatePos;
+      isExit = true;
+    } else {
+      let bestD = Infinity;
+      for (const k of this.keys) {
+        if (k.collected) continue;
+        const d = Math.hypot(k.x - this.playerX, k.z - this.playerZ);
+        if (d < bestD) {
+          bestD = d;
+          target = { x: k.x, z: k.z };
+        }
+      }
+    }
+    if (!target) {
+      this.ui.setCompass(false, 0, 0, 0, '🔑', false);
+      return;
+    }
+
+    this.projVec.set(target.x, 0.7, target.z).project(this.camera);
+    const inFront = this.projVec.z <= 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    let sx = (this.projVec.x * 0.5 + 0.5) * w;
+    let sy = (-this.projVec.y * 0.5 + 0.5) * h;
+
+    const padX = 56;
+    const padTop = 92;
+    const padBot = 112;
+    const onScreen = inFront && sx > padX && sx < w - padX && sy > padTop && sy < h - padBot;
+    if (onScreen) {
+      this.ui.setCompass(false, 0, 0, 0, '🔑', isExit);
+      return;
+    }
+
+    if (!inFront) {
+      sx = w - sx;
+      sy = h - sy;
+    }
+    const cx = w / 2;
+    const cy = h / 2;
+    const angle = Math.atan2(sy - cy, sx - cx);
+    const rx = cx - padX;
+    const ry = cy - Math.max(padTop, padBot);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const t = Math.min(Math.abs(rx / (cos || 1e-5)), Math.abs(ry / (sin || 1e-5)));
+    const ex = Math.max(padX, Math.min(w - padX, cx + cos * t));
+    const ey = Math.max(padTop, Math.min(h - padBot, cy + sin * t));
+
+    this.ui.setCompass(true, ex, ey, angle, isExit ? '🚪' : '🔑', isExit);
+  }
+
   private updateGateAndWorld(dt: number): void {
     const target = this.gateOpen ? 1 : 0;
     this.gateOpenProg += (target - this.gateOpenProg) * Math.min(1, dt * 4.0);
     this.gateHingeTop.rotation.y = -this.gateOpenProg * 1.45;
     this.gateHingeBot.rotation.y = this.gateOpenProg * 1.45;
 
-    this.enclosures.forEach(({ spec, live }) => {
-      const nearEnc = Math.hypot(this.playerX - spec.x, this.playerZ - spec.z) < 3.4 || this.gateOpen;
-      live.animals.forEach((rig, idx) => {
+    this.enclosures.forEach((entry) => {
+      if (entry.cheerCd > 0) entry.cheerCd = Math.max(0, entry.cheerCd - dt);
+      const nearEnc = Math.hypot(this.playerX - entry.spec.x, this.playerZ - entry.spec.z) < 4.4 || this.gateOpen;
+      if (this.started && !this.finished && nearEnc && entry.cheerCd <= 0 && !this.gateOpen) {
+        entry.cheerCd = 12.0;
+        const lines = ENCLOSURE_CHEERS[entry.spec.species] ?? ['GO!'];
+        const line = lines[Math.floor(Math.random() * lines.length)];
+        this.score += 50;
+        this.spawnPopup(entry.spec.x, 1.85, entry.spec.z, `${line} +50`, '#9dff9e');
+        this.sfx.playCheer();
+      }
+      entry.live.animals.forEach((rig, idx) => {
         rig.updateAnimation({
           elapsed: this.elapsed + idx * 0.85,
           moving: false,
@@ -1843,7 +2301,7 @@ export class ZooBreakGame {
     const mz = (z: number) => ((z + WORLD.halfD) / WORLD.depth) * (H - 12) + 6;
 
     ctx.strokeStyle = 'rgba(232, 214, 174, 0.72)';
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
     this.currentLevel.paths.forEach((seg) => {
       ctx.beginPath();
@@ -1859,14 +2317,14 @@ export class ZooBreakGame {
     ctx.fillStyle = 'rgba(69, 179, 182, 0.72)';
     this.currentLevel.ponds.forEach((p) => {
       ctx.beginPath();
-      ctx.ellipse(mx(p.x), mz(p.z), 8, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx(p.x), mz(p.z), 7, 5, 0, 0, Math.PI * 2);
       ctx.fill();
     });
 
     ctx.fillStyle = 'rgba(196, 176, 106, 0.52)';
     this.currentLevel.enclosures.forEach((enc) => {
       ctx.beginPath();
-      ctx.ellipse(mx(enc.x), mz(enc.z), 7, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx(enc.x), mz(enc.z), 6.5, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -1888,7 +2346,12 @@ export class ZooBreakGame {
     });
 
     this.keepers.forEach((k) => {
-      ctx.fillStyle = k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe' ? '#ff523b' : '#f2c249';
+      ctx.fillStyle =
+        k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe'
+          ? '#ff523b'
+          : k.mode === 'slipped' || k.mode === 'stunned'
+            ? '#ffe066'
+            : '#f2c249';
       ctx.beginPath();
       ctx.arc(mx(k.x), mz(k.z), 3.4, 0, Math.PI * 2);
       ctx.fill();
@@ -1906,22 +2369,38 @@ export class ZooBreakGame {
   private updateCamera(dt: number): void {
     const desiredX = this.started
       ? Math.max(-WORLD.halfW + 4.5, Math.min(WORLD.halfW - 3.5, this.playerX + Math.sin(this.playerYaw) * 0.65))
-      : Math.sin(this.elapsed * 0.18) * 6.5;
+      : Math.sin(this.elapsed * 0.18) * 9.0;
     const desiredZ = this.started
       ? Math.max(-WORLD.halfD + 3.0, Math.min(WORLD.halfD - 2.5, this.playerZ + Math.cos(this.playerYaw) * 0.35))
-      : Math.cos(this.elapsed * 0.14) * 3.5;
+      : Math.cos(this.elapsed * 0.14) * 5.0;
     this.camTarget.x += (desiredX - this.camTarget.x) * Math.min(1, dt * 6);
     this.camTarget.z += (desiredZ - this.camTarget.z) * Math.min(1, dt * 6);
     this.zoomMult += (this.targetZoomMult - this.zoomMult) * Math.min(1, dt * 7);
 
-    // Keep directional sun shadow frustum centered on the active view across the full 36x24m park!
+    // Keep directional sun shadow frustum scaled cleanly with 4-tier zoom!
+    const frustum = 16 * Math.max(1, this.zoomMult * 0.85);
+    if (Math.abs(this.sun.shadow.camera.right - frustum) > 0.5) {
+      this.sun.shadow.camera.left = -frustum;
+      this.sun.shadow.camera.right = frustum;
+      this.sun.shadow.camera.top = frustum * 0.85;
+      this.sun.shadow.camera.bottom = -frustum * 0.85;
+      this.sun.shadow.camera.updateProjectionMatrix();
+    }
     this.sun.target.position.set(this.camTarget.x, 0, this.camTarget.z);
-    this.sun.position.set(this.camTarget.x + 11, 15, this.camTarget.z + 7);
+    this.sun.position.set(this.camTarget.x + 14, 19, this.camTarget.z + 9);
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.cameraShake > 0.005) {
+      this.cameraShake = Math.max(0, this.cameraShake - dt * 1.4);
+      shakeX = (Math.random() - 0.5) * this.cameraShake * 1.4;
+      shakeY = (Math.random() - 0.5) * this.cameraShake * 1.1;
+    }
 
     const dist = this.camDistScale * this.zoomMult;
     this.camera.position.set(
-      this.camTarget.x + CAM_OFF_X * dist,
-      this.camHeight * this.zoomMult,
+      this.camTarget.x + CAM_OFF_X * dist + shakeX,
+      this.camHeight * this.zoomMult + shakeY,
       this.camTarget.z + CAM_OFF_Z * dist
     );
     this.camera.lookAt(this.camTarget.x, 0.42, this.camTarget.z);
