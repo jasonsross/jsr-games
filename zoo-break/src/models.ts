@@ -748,42 +748,76 @@ export function buildGiraffeEnclosure3D(
   rz: number,
   animals: BaseAnimalRig[] = [],
   label = 'GIRAFFE MEADOW',
-  floorColor = 0xc4b06a
+  floorColor = 0xc4b06a,
+  species: string = 'giraffe'
 ): LiveEnclosure {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
 
-  // Biome-matched meadow/sand/snow floor inside enclosure
-  const floor = new THREE.Mesh(
-    new THREE.CylinderGeometry(rx, rx * 1.03, 0.08, 24),
-    toonMat(floorColor)
-  );
-  floor.scale.set(1, 1, rz / rx);
-  floor.position.y = 0.02;
+  // Rounded-rectangle paddock contour (feels like a real curated zoo exhibit instead of a random circle!)
+  const cornerR = Math.min(rx, rz) * 0.42;
+  const hw = rx;
+  const hd = rz;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + cornerR, -hd);
+  shape.lineTo(hw - cornerR, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + cornerR);
+  shape.lineTo(hw, hd - cornerR);
+  shape.quadraticCurveTo(hw, hd, hw - cornerR, hd);
+  shape.lineTo(-hw + cornerR, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - cornerR);
+  shape.lineTo(-hw, -hd + cornerR);
+  shape.quadraticCurveTo(-hw, -hd, -hw + cornerR, -hd);
+
+  const isWaterHabitat = species === 'flamingo' || species === 'otter';
+
+  // Stone/mulch curb rim framing the exhibit
+  const rimGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false });
+  rimGeo.rotateX(Math.PI / 2);
+  const rim = new THREE.Mesh(rimGeo, toonMat(isWaterHabitat ? 0x8b8575 : 0x7a6544));
+  rim.scale.set(1.045, 1, 1.055);
+  rim.position.y = 0.08;
+  rim.receiveShadow = true;
+  group.add(rim);
+
+  // Inner habitat floor (lush turf, warm sand, or shimmering water lagoon)
+  const floorGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: false });
+  floorGeo.rotateX(Math.PI / 2);
+  const floorMat = isWaterHabitat
+    ? new THREE.MeshStandardMaterial({
+        color: floorColor,
+        roughness: 0.18,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.92,
+      })
+    : toonMat(floorColor);
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.position.y = 0.11;
   floor.receiveShadow = true;
   group.add(floor);
 
-  // Rustic wooden oval fence posts & rails around enclosure
-  const woodMat = toonMat(0x8f5f35);
-  const railMat = toonMat(0xaa7846);
-  const posts = 14;
-  for (let i = 0; i < posts; i++) {
-    const a1 = (i / posts) * Math.PI * 2;
-    const a2 = ((i + 1) / posts) * Math.PI * 2;
-    const p1x = Math.cos(a1) * rx;
-    const p1z = Math.sin(a1) * rz;
-    const p2x = Math.cos(a2) * rx;
-    const p2z = Math.sin(a2) * rz;
+  // Rustic wooden post-and-rail paddock fence tracing the rounded-rectangle perimeter
+  const woodMat = toonMat(0x8a5b32);
+  const railMat = toonMat(0xa87544);
+  const perimPts = shape.getSpacedPoints(18);
+  for (let i = 0; i < perimPts.length - 1; i++) {
+    const p1 = perimPts[i];
+    const p2 = perimPts[i + 1];
+    const p1x = p1.x;
+    const p1z = p1.y;
+    const p2x = p2.x;
+    const p2z = p2.y;
 
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.64, 7), woodMat);
-    post.position.set(p1x, 0.32, p1z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.86, 7), woodMat);
+    post.position.set(p1x, 0.43, p1z);
     post.castShadow = true;
     group.add(post);
 
     const len = Math.hypot(p2x - p1x, p2z - p1z);
     const ang = Math.atan2(p2z - p1z, p2x - p1x);
-    [0.24, 0.46].forEach((ry) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.045), railMat);
+    [0.3, 0.62].forEach((ry) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.065, 0.055), railMat);
       rail.position.set((p1x + p2x) / 2, ry, (p1z + p2z) / 2);
       rail.rotation.y = -ang;
       rail.castShadow = true;
@@ -791,40 +825,118 @@ export function buildGiraffeEnclosure3D(
     });
   }
 
-  // Wooden signboard on the front edge
+  // Species-specific interior habitat props so every exhibit looks like a real zoo enclosure!
+  const rockMat = toonMat(0x968b78);
+  const rockDark = toonMat(0x786e5d);
+  if (species === 'lion') {
+    // Stepped sunning rock kopje + fallen savanna log
+    const kopje1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), rockMat);
+    kopje1.scale.set(1.4, 0.58, 1.0);
+    kopje1.position.set(0, 0.36, -rz * 0.28);
+    kopje1.castShadow = true;
+    kopje1.receiveShadow = true;
+    const kopje2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), rockDark);
+    kopje2.scale.set(1.2, 0.52, 0.9);
+    kopje2.position.set(-rx * 0.32, 0.24, -rz * 0.16);
+    kopje2.castShadow = true;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.45, 7), toonMat(0x6e4a2b));
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = 0.25;
+    log.position.set(rx * 0.28, 0.2, rz * 0.26);
+    log.castShadow = true;
+    group.add(kopje1, kopje2, log);
+  } else if (species === 'panda') {
+    // Clumps of tall segmented bamboo stalks + zen boulder
+    const bamMat = toonMat(0x559c42);
+    const leafMat = toonMat(0x3e8232);
+    const clusters: [number, number][] = [
+      [-rx * 0.55, -rz * 0.38],
+      [-rx * 0.45, -rz * 0.28],
+      [rx * 0.52, -rz * 0.34],
+      [rx * 0.42, -rz * 0.24],
+    ];
+    clusters.forEach(([bx, bz], idx) => {
+      const h = 1.65 + (idx % 2) * 0.55;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, h, 6), bamMat);
+      stalk.position.set(bx, h / 2 + 0.05, bz);
+      stalk.castShadow = true;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), leafMat);
+      crown.scale.set(1.2, 0.65, 1.1);
+      crown.position.set(bx, h + 0.08, bz);
+      group.add(stalk, crown);
+    });
+    const zenRock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 1), rockMat);
+    zenRock.scale.set(1.2, 0.65, 1.0);
+    zenRock.position.set(0, 0.26, -rz * 0.3);
+    group.add(zenRock);
+  } else if (species === 'giraffe') {
+    // Raised wooden hay feeder + shade boulder
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.55, 7), woodMat);
+    post.position.set(0, 0.78, -rz * 0.34);
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.26, 0.45), railMat);
+    trough.position.set(0, 1.48, -rz * 0.34);
+    const hay = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), toonMat(0xe0be5a));
+    hay.scale.set(1.3, 0.7, 0.9);
+    hay.position.set(0, 1.66, -rz * 0.34);
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 0), rockMat);
+    rock.scale.set(1.3, 0.55, 1.0);
+    rock.position.set(-rx * 0.45, 0.22, rz * 0.22);
+    group.add(post, trough, hay, rock);
+  } else {
+    // Flamingo / Otter lagoon: stepping boulders & shoreline reeds
+    [
+      [-rx * 0.55, -rz * 0.25, 0.52],
+      [rx * 0.52, -rz * 0.32, 0.48],
+      [0, -rz * 0.36, 0.42],
+    ].forEach(([bx, bz, br]) => {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(br, 0), rockMat);
+      rock.scale.set(1.25, 0.55, 1.0);
+      rock.position.set(bx, 0.22, bz);
+      rock.castShadow = true;
+      group.add(rock);
+    });
+    const reedMat = toonMat(0x4b8f42);
+    [-rx * 0.62, rx * 0.6].forEach((rxPos) => {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.85, 5), reedMat);
+      tuft.position.set(rxPos, 0.42, rz * 0.25);
+      group.add(tuft);
+    });
+  }
+
+  // Wooden exhibit signboard mounted cleanly on the front viewing rail
   const signCanvas = document.createElement('canvas');
   signCanvas.width = 256;
   signCanvas.height = 64;
   const sctx = signCanvas.getContext('2d')!;
-  sctx.fillStyle = '#6c4424';
+  sctx.fillStyle = '#5c381c';
   sctx.fillRect(0, 0, 256, 64);
-  sctx.strokeStyle = '#d4a464';
+  sctx.strokeStyle = '#e0b26c';
   sctx.lineWidth = 6;
   sctx.strokeRect(4, 4, 248, 56);
-  sctx.fillStyle = '#fff5dc';
-  sctx.font = 'bold 22px Inter, sans-serif';
+  sctx.fillStyle = '#fff6df';
+  sctx.font = 'bold 21px Inter, sans-serif';
   sctx.textAlign = 'center';
   sctx.textBaseline = 'middle';
   sctx.fillText(label, 128, 33);
   const signTex = new THREE.CanvasTexture(signCanvas);
   signTex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(1.15, 0.28, 0.06),
+    new THREE.BoxGeometry(1.48, 0.36, 0.08),
     [woodMat, woodMat, woodMat, woodMat, new THREE.MeshBasicMaterial({ map: signTex }), woodMat]
   );
-  sign.position.set(0, 0.42, rz + 0.06);
+  sign.position.set(0, 0.62, rz + 0.09);
   group.add(sign);
 
   // Place high-detail BaseAnimalRig spectators inside enclosure spaced by enclosure size
-  const sx = Math.max(0.65, rx * 0.36);
-  const sz = Math.max(0.18, rz * 0.14);
+  const sx = Math.max(0.75, rx * 0.38);
+  const sz = Math.max(0.18, rz * 0.16);
   const placements: [number, number, number][] = [
-    [-sx, -sz, 0.72],
-    [sx, sz, -0.85],
+    [-sx, sz * 0.4, 0.65],
+    [sx, sz * 0.6, -0.78],
   ];
   animals.forEach((rig, idx) => {
     const [gx, gz, rotY] = placements[idx % placements.length];
-    rig.root.position.set(gx, 0.05, gz);
+    rig.root.position.set(gx, 0.12, gz);
     rig.root.rotation.y = rotY;
     group.add(rig.root);
   });
@@ -1163,5 +1275,106 @@ export function buildParkBench3D(): THREE.Group {
     legB.position.set(lx, 0.31, -0.14);
     g.add(legF, legB);
   });
+  return g;
+}
+
+export function buildZooFountain3D(waterColor = 0x3ba8c4): THREE.Group {
+  const g = new THREE.Group();
+  const stone = toonMat(0xd4cbb8);
+  const stoneDark = toonMat(0xaba18e);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: waterColor,
+    roughness: 0.14,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.9,
+  });
+
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.7, 0.42, 16), stone);
+  rim.position.y = 0.21;
+  rim.castShadow = true;
+  rim.receiveShadow = true;
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.32, 0.36, 16), waterMat);
+  basin.position.y = 0.24;
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.15, 10), stoneDark);
+  col.position.y = 0.65;
+  col.castShadow = true;
+  const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.32, 0.28, 12), stone);
+  upperBowl.position.y = 1.24;
+  upperBowl.castShadow = true;
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), stoneDark);
+  finial.position.y = 1.54;
+  const spray = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.55, 8), waterMat);
+  spray.position.y = 1.65;
+  g.add(rim, basin, col, upperBowl, finial, spray);
+  return g;
+}
+
+export function buildPicnicArea3D(umbrellaColor = 0xd95b43): THREE.Group {
+  const g = new THREE.Group();
+  const wood = toonMat(0x9e6a3a);
+  const dark = toonMat(0x6e4724);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.78), wood);
+  top.position.y = 0.64;
+  top.castShadow = true;
+  g.add(top);
+  [-0.55, 0.55].forEach((bz) => {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.28), wood);
+    bench.position.set(0, 0.36, bz);
+    bench.castShadow = true;
+    g.add(bench);
+  });
+  [-0.52, 0.52].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.64, 1.15), dark);
+    leg.position.set(lx, 0.32, 0);
+    g.add(leg);
+  });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.25, 8), dark);
+  pole.position.y = 1.15;
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.28, 0.52, 8), toonMat(umbrellaColor));
+  canopy.position.y = 2.24;
+  canopy.castShadow = true;
+  g.add(pole, canopy);
+  return g;
+}
+
+export function buildFlowerPlanter3D(): THREE.Group {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.68), toonMat(0x8c5e35));
+  box.position.y = 0.19;
+  box.castShadow = true;
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 0.54), toonMat(0x4f3a25));
+  soil.position.y = 0.36;
+  const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), toonMat(0x4c913d));
+  bush.scale.set(2.0, 0.75, 0.85);
+  bush.position.y = 0.54;
+  g.add(box, soil, bush);
+  [
+    [-0.45, 0xff7fa8],
+    [-0.15, 0xffe05a],
+    [0.18, 0xff9d5c],
+    [0.46, 0xffffff],
+  ].forEach(([fx, col]) => {
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), toonMat(col as number));
+    fl.position.set(fx as number, 0.72, ((fx as number) * 10) % 2 === 0 ? 0.12 : -0.1);
+    g.add(fl);
+  });
+  return g;
+}
+
+export function buildZooSignpost3D(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = toonMat(0x7c4e28);
+  const plank = toonMat(0xdcb474);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 1.9, 7), wood);
+  post.position.y = 0.95;
+  post.castShadow = true;
+  const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.06), plank);
+  arm1.position.set(0.32, 1.62, 0);
+  arm1.rotation.y = 0.25;
+  const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.22, 0.06), plank);
+  arm2.position.set(-0.28, 1.32, 0);
+  arm2.rotation.y = -0.35;
+  g.add(post, arm1, arm2);
   return g;
 }

@@ -31,6 +31,10 @@ import {
   buildKeeper3D,
   buildLamppost3D,
   buildParkBench3D,
+  buildZooFountain3D,
+  buildPicnicArea3D,
+  buildFlowerPlanter3D,
+  buildZooSignpost3D,
   buildSmoothPropCard,
   makeBrickTexture,
   makePathOverlayTexture,
@@ -440,7 +444,8 @@ export class ZooBreakGame {
         enc.rz,
         animals,
         enc.label,
-        enc.floorColor ?? pal.enclosureFloor
+        enc.floorColor ?? pal.enclosureFloor,
+        enc.species
       );
       this.worldGroup.add(live.group);
       this.enclosures.push({ spec: { x: enc.x, z: enc.z, species: enc.species }, live, cheerCd: 0 });
@@ -717,6 +722,27 @@ export class ZooBreakGame {
       bench.position.set(b.x, 0, b.z);
       bench.rotation.y = b.yaw;
       this.worldGroup.add(bench);
+    });
+
+    const umbrellaColors = [0xd95b43, 0x3b8ea5, 0xe2a83b];
+    this.currentLevel.zooProps.forEach((zp, idx) => {
+      let mesh: THREE.Group;
+      if (zp.kind === 'fountain') {
+        mesh = buildZooFountain3D(pal.waterColor);
+        mesh.scale.setScalar(1.22);
+      } else if (zp.kind === 'picnic') {
+        mesh = buildPicnicArea3D(umbrellaColors[idx % umbrellaColors.length]);
+        mesh.scale.setScalar(1.28);
+      } else if (zp.kind === 'planter') {
+        mesh = buildFlowerPlanter3D();
+        mesh.scale.setScalar(1.25);
+      } else {
+        mesh = buildZooSignpost3D();
+        mesh.scale.setScalar(1.3);
+      }
+      mesh.position.set(zp.x, 0, zp.z);
+      if (zp.yaw) mesh.rotation.y = zp.yaw;
+      this.worldGroup.add(mesh);
     });
 
     const kiosk = buildSmoothPropCard('./assets/kiosk.png', 3.1, 3.06, -0.08);

@@ -34,6 +34,13 @@ export interface BenchSpec {
   yaw: number;
 }
 
+export interface ZooPropSpec {
+  kind: 'fountain' | 'picnic' | 'planter' | 'signpost';
+  x: number;
+  z: number;
+  yaw?: number;
+}
+
 export interface IceZoneSpec {
   x: number;
   z: number;
@@ -63,6 +70,7 @@ export interface LevelDef {
   plazas: PlazaSpec[];
   fences: FenceRun[];
   benches: BenchSpec[];
+  zooProps: ZooPropSpec[];
   grassPatches: GrassPatch[];
   /** Strictly OFF-PATH scenic ponds (never puddles on cobblestones!) */
   ponds: PondSpec[];
@@ -125,7 +133,7 @@ const PX_PER_M = 30;
 /**
  * Converts an original full-scale Zoo Break node-graph park (1820x1360 up to 2220x1620 px)
  * into our 3D 76m x 56m world at 1m = 30px, filling interior blocks with real zoo exhibits,
- * plazas, benches, lampposts, off-path scenic ponds, and zero pointless floating fences!
+ * plazas, benches, lampposts, fountains, picnic rest areas, flower planters, and lush parkland groves!
  */
 function buildZooPark(bp: RawParkBlueprint): LevelDef {
   const cx = bp.worldW / 2;
@@ -159,6 +167,7 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     return { x: p.x, z: p.z, r: +((n.r / PX_PER_M) * 0.85).toFixed(2) };
   });
 
+  // Generous rounded-rectangle zoo exhibits that fill the blocks between walkways!
   const enclosures: EnclosureSpec[] = bp.enclosures.map((e) => {
     const p = toWorld(e.x, e.y);
     return {
@@ -166,8 +175,8 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
       label: e.label,
       x: p.x,
       z: p.z,
-      rx: +((e.rx / PX_PER_M) * 0.88).toFixed(2),
-      rz: +((e.ry / PX_PER_M) * 0.88).toFixed(2),
+      rx: +((e.rx / PX_PER_M) * 1.18).toFixed(2),
+      rz: +((e.ry / PX_PER_M) * 1.18).toFixed(2),
       floorColor: e.floorColor,
     };
   });
@@ -210,7 +219,6 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
   const grassPatches: GrassPatch[] = [];
   for (let i = 0; i < paths.length && grassPatches.length < 7; i++) {
     const seg = paths[i];
-    // Quadratic midpoint (t = 0.5)
     const mx = +(0.25 * seg.a.x + 0.5 * seg.ctrl.x + 0.25 * seg.b.x).toFixed(2);
     const mz = +(0.25 * seg.a.z + 0.5 * seg.ctrl.z + 0.25 * seg.b.z).toFixed(2);
     const tooClose = avoidPts.some((pt) => Math.hypot(mx - pt.x, mz - pt.z) < 5.2);
@@ -242,24 +250,53 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     })
   );
 
-  // Place lampposts & park benches neatly around plazas so the zoo feels lived-in & realistic
+  // Helper to verify an off-path landscaping spot doesn't overlap any walkway, plaza, exhibit, or pond
+  const isClearOffPath = (x: number, z: number, pad: number): boolean => {
+    if (Math.hypot(x - kioskPos.x, z - kioskPos.z) < 3.4 + pad) return false;
+    if (Math.hypot(x - gatePos.x, z - gatePos.z) < 4.5 + pad) return false;
+    for (const pl of plazas) {
+      if (Math.hypot(x - pl.x, z - pl.z) < pl.r + pad) return false;
+    }
+    for (const enc of enclosures) {
+      if (Math.abs(x - enc.x) < enc.rx + pad && Math.abs(z - enc.z) < enc.rz + pad) return false;
+    }
+    for (const pd of ponds) {
+      if (Math.hypot((x - pd.x) / (pd.rx + pad), (z - pd.z) / (pd.rz + pad)) < 1.05) return false;
+    }
+    for (const seg of paths) {
+      for (let t = 0; t <= 1; t += 0.125) {
+        const mt = 1 - t;
+        const px = mt * mt * seg.a.x + 2 * mt * t * seg.ctrl.x + t * t * seg.b.x;
+        const pz = mt * mt * seg.a.z + 2 * mt * t * seg.ctrl.z + t * t * seg.b.z;
+        if (Math.hypot(x - px, z - pz) < seg.halfWidth + pad) return false;
+      }
+    }
+    return true;
+  };
+
+  // Place lampposts, benches, flower planters & directional signposts cleanly framing the plazas
   const lamps: Vec2[] = [];
   const benches: BenchSpec[] = [];
+  const zooProps: ZooPropSpec[] = [];
   const shrubs: ShrubSpot[] = [];
+
   bp.nodes.forEach((n, idx) => {
     if (idx === 0 || idx >= bp.nodes.length - 1) return;
     const p = toWorld(n.x, n.y);
     const r = (n.r / PX_PER_M) * 0.85;
     if (idx % 2 === 1) {
-      lamps.push({ x: +(p.x - r * 0.72).toFixed(2), z: +(p.z - r * 0.78).toFixed(2) });
+      lamps.push({ x: +(p.x - r * 0.78).toFixed(2), z: +(p.z - r * 0.78).toFixed(2) });
+      if (idx === 1 || idx === 5) {
+        zooProps.push({ kind: 'signpost', x: +(p.x + r * 0.88).toFixed(2), z: +(p.z - r * 0.65).toFixed(2) });
+      }
     }
     if (idx % 2 === 0) {
-      benches.push({ x: +(p.x + r * 0.75).toFixed(2), z: +(p.z - r * 0.72).toFixed(2), yaw: -0.65 });
-      shrubs.push({
+      benches.push({ x: +(p.x + r * 0.82).toFixed(2), z: +(p.z - r * 0.76).toFixed(2), yaw: -0.65 });
+      zooProps.push({
+        kind: 'planter',
         x: +(p.x - r * 0.92).toFixed(2),
-        z: +(p.z + r * 0.82).toFixed(2),
-        scale: 0.95,
-        kind: idx % 4 === 0 ? 'flowers' : 'fern',
+        z: +(p.z + r * 0.85).toFixed(2),
+        yaw: 0.4,
       });
     }
   });
@@ -269,6 +306,47 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     scale: sc,
     tint: bp.treeTint,
   }));
+
+  // Deterministic auto-landscaping pass: fills empty off-path pockets with fountains, picnic rest areas,
+  // curated tree groves, and botanical flowerbeds/shrubs so the park feels like a lush real zoo!
+  let seed = 1337 + bp.index * 997;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  let fountainsPlaced = 0;
+  let picnicsPlaced = 0;
+  const halfW = bp.worldW / (2 * PX_PER_M) - 2.2;
+  const halfD = bp.worldH / (2 * PX_PER_M) - 2.2;
+
+  for (let gx = -halfW; gx <= halfW; gx += 6.2) {
+    for (let gz = -halfD; gz <= halfD; gz += 5.8) {
+      const px = +(gx + (rand() - 0.5) * 2.4).toFixed(2);
+      const pz = +(gz + (rand() - 0.5) * 2.2).toFixed(2);
+      if (!isClearOffPath(px, pz, 2.2)) continue;
+      if (trees.some((t) => Math.hypot(t.x - px, t.z - pz) < 4.4)) continue;
+      if (zooProps.some((zp) => Math.hypot(zp.x - px, zp.z - pz) < 4.6)) continue;
+
+      if (fountainsPlaced < 1 && Math.hypot(px, pz) < 12 && isClearOffPath(px, pz, 2.8)) {
+        zooProps.push({ kind: 'fountain', x: px, z: pz });
+        fountainsPlaced++;
+      } else if (picnicsPlaced < 3 && Math.abs(px) < halfW - 4 && rand() < 0.24 && isClearOffPath(px, pz, 2.4)) {
+        zooProps.push({ kind: 'picnic', x: px, z: pz, yaw: (rand() - 0.5) * 0.8 });
+        picnicsPlaced++;
+      } else if (rand() < 0.62) {
+        trees.push({ x: px, z: pz, scale: +(1.15 + rand() * 0.35).toFixed(2), tint: bp.treeTint });
+      } else {
+        const kinds: ShrubSpot['kind'][] = ['fern', 'bush', 'flowers'];
+        shrubs.push({
+          x: px,
+          z: pz,
+          scale: +(1.05 + rand() * 0.45).toFixed(2),
+          kind: kinds[Math.floor(rand() * kinds.length)],
+        });
+      }
+    }
+  }
 
   return {
     id: bp.id,
@@ -283,8 +361,9 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     kioskPos,
     paths,
     plazas,
-    fences: [], // Zero random floating fences — real zoo enclosures provide authentic fenced boundaries!
+    fences: [],
     benches,
+    zooProps,
     grassPatches,
     ponds,
     iceZones,
