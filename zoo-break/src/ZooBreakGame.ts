@@ -1009,29 +1009,49 @@ export class ZooBreakGame {
 
   private spawnSmokeCloud(x: number, z: number): void {
     const g = new THREE.Group();
-    g.position.set(x, 0.1, z);
+    g.position.set(x, 0.15, z);
     const puffs: [number, number, number, number][] = [
-      [0, 0.75, 0, 1.05],
-      [-0.78, 0.6, 0.45, 0.85],
-      [0.82, 0.65, -0.35, 0.88],
-      [0.35, 0.95, 0.72, 0.82],
-      [-0.55, 0.85, -0.68, 0.82],
-      [0.05, 1.25, 0.1, 0.74],
+      [0, 1.15, 0, 1.65],
+      [-1.15, 0.95, 0.65, 1.32],
+      [1.2, 1.0, -0.55, 1.35],
+      [0.55, 1.4, 1.05, 1.25],
+      [-0.85, 1.3, -1.0, 1.25],
+      [0.08, 1.95, 0.12, 1.15],
+      [-0.45, 1.7, 0.55, 1.05],
+      [0.55, 1.65, -0.55, 1.05],
     ];
     puffs.forEach(([px, py, pz, r]) => {
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 10, 8),
+        new THREE.SphereGeometry(r, 12, 10),
         new THREE.MeshStandardMaterial({
-          color: 0xdce4ea,
-          roughness: 0.95,
+          color: 0xe6eef4,
+          emissive: 0xaab8c4,
+          emissiveIntensity: 0.28,
+          roughness: 0.92,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.88,
           depthWrite: false,
         })
       );
       m.position.set(px, py, pz);
+      m.renderOrder = 25;
       g.add(m);
     });
+    const ringGeo = new THREE.RingGeometry(2.35, 2.6, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ring = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xeef5fa,
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    ring.position.y = 0.04;
+    ring.renderOrder = 24;
+    g.add(ring);
     this.worldGroup.add(g);
     this.smokeClouds.push({ mesh: g, x, z, r: 2.6, life: 4.5, maxLife: 4.5 });
   }
@@ -1782,7 +1802,7 @@ export class ZooBreakGame {
       sc.mesh.traverse((child) => {
         const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
         if (mat && mat.opacity !== undefined) {
-          mat.opacity = Math.min(0.76, frac * 1.15);
+          mat.opacity = Math.min(0.88, frac * 1.35);
         }
       });
       if (sc.life <= 0) {
