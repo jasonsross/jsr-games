@@ -111,6 +111,7 @@ type KeeperMode =
   | 'suspicious'
   | 'chase'
   | 'search'
+  | 'lured'
   | 'windup'
   | 'swipe'
   | 'pinning'
@@ -151,6 +152,17 @@ const CAM_OFF_X = 0;
 const CAM_OFF_Z = 11.4;
 const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 const NET_REACH = 2.35;
+
+const ITEM_PICKUP_SCALES: Record<ItemId, number> = {
+  espresso: 2.15,
+  berry: 1.95,
+  box: 1.35,
+  duck: 1.95,
+  whoopee: 1.65,
+  smoke: 1.95,
+  airhorn: 2.15,
+  balloons: 2.55,
+};
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
   close: 0.85,
@@ -234,6 +246,7 @@ export class ZooBreakGame {
   private slideTimer = 0;
   private speedBoostTimer = 0;
   private balloonTimer = 0;
+  private balloonLift = 0;
   private heldItems: ItemId[] = [];
   private boxDisguiseTimer = 0;
   private dodgeNoticeTimer = 0;
@@ -310,12 +323,12 @@ export class ZooBreakGame {
     this.playerRig.root.scale.setScalar(this.animalDef.rigScale);
     this.scene.add(this.playerRig.root);
 
-    this.disguiseBoxMesh = buildCardboardBox3D(1.72);
+    this.disguiseBoxMesh = buildCardboardBox3D(1.15);
     this.disguiseBoxMesh.visible = false;
     this.scene.add(this.disguiseBoxMesh);
 
     this.balloonMesh = buildItemPickup3D('balloons');
-    this.balloonMesh.scale.setScalar(1.95);
+    this.balloonMesh.scale.setScalar(3.0);
     this.balloonMesh.visible = false;
     this.scene.add(this.balloonMesh);
 
@@ -484,7 +497,7 @@ export class ZooBreakGame {
     this.currentLevel.items.forEach((it) => {
       const id = pickWeightedItem();
       const mesh = buildItemPickup3D(id);
-      mesh.scale.setScalar(1.95);
+      mesh.scale.setScalar(ITEM_PICKUP_SCALES[id]);
       mesh.position.set(it.x, 0.55, it.z);
       this.worldGroup.add(mesh);
       this.pickups.push({ id, mesh, x: it.x, z: it.z, collected: false });
@@ -1099,10 +1112,10 @@ export class ZooBreakGame {
     const tx = this.playerX + Math.sin(this.playerYaw) * offset;
     const tz = this.playerZ + Math.cos(this.playerYaw) * offset;
     const mesh = kind === 'banana' ? buildBananaPeel3D() : buildItemPickup3D(kind);
-    mesh.scale.setScalar(kind === 'banana' ? 4.8 : 2.25);
+    mesh.scale.setScalar(kind === 'banana' ? 2.7 : kind === 'whoopee' ? 1.75 : 1.95);
     mesh.position.set(tx, 0.08, tz);
     this.worldGroup.add(mesh);
-    const throwSpd = kind === 'duck' ? 4.4 : 0;
+    const throwSpd = kind === 'duck' ? 6.2 : 0;
     this.traps.push({
       kind,
       mesh,
@@ -1280,6 +1293,7 @@ export class ZooBreakGame {
     this.slideTimer = 0;
     this.speedBoostTimer = 0;
     this.balloonTimer = 0;
+    this.balloonLift = 0;
     this.heldItems = [];
     this.boxDisguiseTimer = 0;
     this.dodgeNoticeTimer = 0;
@@ -1456,7 +1470,19 @@ export class ZooBreakGame {
     if (this.chargeTimer > 0) this.chargeTimer = Math.max(0, this.chargeTimer - dt);
     if (this.slideTimer > 0) this.slideTimer = Math.max(0, this.slideTimer - dt);
     if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
+    const wasFloating = this.balloonTimer > 0;
     if (this.balloonTimer > 0) this.balloonTimer = Math.max(0, this.balloonTimer - dt);
+    if (wasFloating && this.balloonTimer <= 0) {
+      this.spawnBurstParticles(this.playerX, this.balloonLift + 0.8, this.playerZ, 0xff7aa8, 12, 3.0);
+      if (!isWalkable(this.playerX, this.playerZ, this.gateOpen, false)) {
+        const safe = this.navGrid.nearestWalkable(this.playerX, this.playerZ);
+        this.playerX = safe.x;
+        this.playerZ = safe.z;
+        this.playerVx = 0;
+        this.playerVz = 0;
+        this.spawnPopup(this.playerX, 1.85, this.playerZ, 'POP! LANDED', '#ff9ec2');
+      }
+    }
     if (this.boxDisguiseTimer > 0) this.boxDisguiseTimer = Math.max(0, this.boxDisguiseTimer - dt);
     if (this.dodgeNoticeTimer > 0) this.dodgeNoticeTimer = Math.max(0, this.dodgeNoticeTimer - dt);
     if (this.abilityNoticeTimer > 0) this.abilityNoticeTimer = Math.max(0, this.abilityNoticeTimer - dt);
@@ -1588,7 +1614,10 @@ export class ZooBreakGame {
 
     this.netShake = Math.max(0, this.netShake - dt * 4.5);
     const wriggleX = this.netted ? Math.sin(this.elapsed * 48) * (0.03 + this.netShake * 0.08) : 0;
-    const floatY = floating ? 0.68 + Math.sin(this.elapsed * 5) * 0.1 : 0.02;
+    const targetLift = floating ? 2.45 : 0;
+    this.balloonLift += (targetLift - this.balloonLift) * Math.min(1, dt * (floating ? 6.5 : 14));
+    const floatY =
+      this.balloonLift > 0.03 ? this.balloonLift + (floating ? Math.sin(this.elapsed * 5.2) * 0.16 : 0) : 0.02;
 
     this.playerRig.root.position.set(this.playerX + wriggleX, floatY, this.playerZ);
     this.playerRig.root.rotation.y = this.playerYaw;
@@ -1617,7 +1646,7 @@ export class ZooBreakGame {
 
     this.balloonMesh.visible = floating;
     if (floating) {
-      this.balloonMesh.position.set(this.playerX, floatY + 0.72, this.playerZ);
+      this.balloonMesh.position.set(this.playerX, floatY + 0.95, this.playerZ);
       this.balloonMesh.rotation.y = this.elapsed * 1.4;
     }
 
@@ -1680,12 +1709,21 @@ export class ZooBreakGame {
           this.spawnPopup(t.x, 0.85, t.z, 'QUACK!', '#ffe052');
           this.sfx.playDuck();
         }
-        // Lure nearby patrolling/searching keepers toward the decoy duck!
+        // Lure nearby keepers (including chasing ones!) to run over and investigate the quacking duck!
         this.keepers.forEach((k) => {
-          if ((k.mode === 'patrol' || k.mode === 'search' || k.mode === 'suspicious') && Math.hypot(k.x - t.x, k.z - t.z) < 7.5) {
-            k.mode = 'search';
+          if (
+            (k.mode === 'patrol' || k.mode === 'search' || k.mode === 'chase' || k.mode === 'lured') &&
+            Math.hypot(k.x - t.x, k.z - t.z) < 12.5
+          ) {
+            const newlyLured = k.mode !== 'lured';
+            k.mode = 'lured';
             k.lastKnownPos = { x: t.x, z: t.z };
-            k.searchTimer = 2.6;
+            k.actionTimer = Math.max(k.actionTimer, 2.2);
+            k.swipeRing.visible = false;
+            if (newlyLured) {
+              k.pathRecalcTimer = 0;
+              this.spawnPopup(k.x, 1.9, k.z, 'HUH?!', '#ffe052');
+            }
           }
         });
       }
@@ -2123,12 +2161,31 @@ export class ZooBreakGame {
           k.mode = 'patrol';
         }
       }
+    } else if (k.mode === 'lured') {
+      // Distracted by a quacking rubber duck! Runs over to inspect it unless player bumps right into them.
+      k.actionTimer -= dt;
+      if (canBeSeen && toPDist < 1.8) {
+        k.mode = 'chase';
+        k.lastKnownPos = { x: this.playerX, z: this.playerZ };
+        k.pathRecalcTimer = 0;
+        this.sfx.playAlert();
+      } else if (k.actionTimer <= 0) {
+        k.mode = 'patrol';
+      } else {
+        const distDuck = Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
+        if (distDuck > 1.05) {
+          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 1.05, dt, true);
+        } else {
+          const toDuckYaw = Math.atan2(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
+          k.yaw += normalizeAngleDiff(toDuckYaw, k.yaw) * Math.min(1, dt * 8);
+        }
+      }
     }
 
     // Visual animations & physical net-pole posture
     const isDizzy = k.mode === 'slipped' || k.mode === 'stunned';
     const isChase = k.mode === 'chase' || k.mode === 'windup' || k.mode === 'swipe' || k.mode === 'panic';
-    const isQuestion = k.mode === 'search';
+    const isQuestion = k.mode === 'search' || k.mode === 'lured';
     const walk = keeperWalking ? Math.sin(this.elapsed * (isChase ? 13 : 8.5)) : 0;
     const pinRattle = k.mode === 'pinning' ? Math.sin(this.elapsed * 52) * this.netShake * 0.04 : 0;
 
@@ -2285,7 +2342,7 @@ export class ZooBreakGame {
         this.worldGroup.remove(spot.mesh);
         spot.id = newId;
         spot.mesh = buildItemPickup3D(newId);
-        spot.mesh.scale.setScalar(1.95);
+        spot.mesh.scale.setScalar(ITEM_PICKUP_SCALES[newId]);
         spot.mesh.position.set(spot.x, 0.55, spot.z);
         spot.collected = false;
         this.worldGroup.add(spot.mesh);
