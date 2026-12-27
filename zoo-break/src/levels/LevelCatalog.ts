@@ -195,28 +195,6 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     };
   });
 
-  // Tall-grass stealth alcoves placed cleanly along walkway nodes (never off-path!)
-  const grassPatches: GrassPatch[] = bp.grassNodes.map((nid, idx) => {
-    const n = nodeMap.get(nid)!;
-    const p = toWorld(n.x, n.y);
-    return {
-      id: `${bp.id}-g${idx}`,
-      center: p,
-      lobes: [
-        { x: +(p.x - 0.55).toFixed(2), z: +(p.z - 0.35).toFixed(2), rx: 1.25, rz: 0.95 },
-        { x: +(p.x + 0.55).toFixed(2), z: +(p.z + 0.35).toFixed(2), rx: 1.15, rz: 0.9 },
-      ],
-    };
-  });
-
-  const iceZones: IceZoneSpec[] | undefined = bp.iceNodes
-    ? bp.iceNodes.map((nid) => {
-        const n = nodeMap.get(nid)!;
-        const p = toWorld(n.x, n.y);
-        return { x: p.x, z: p.z, rx: 3.1, rz: 2.2 };
-      })
-    : undefined;
-
   const keys: Vec2[] = bp.keyNodes.map((nid) => {
     const n = nodeMap.get(nid)!;
     return toWorld(n.x, n.y);
@@ -226,6 +204,36 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     id: it.id,
     ...toWorld(it.x, it.y),
   }));
+
+  // Place tall-grass stealth alcoves at curved walkway midpoints well clear of keys, items & spawn!
+  const avoidPts: Vec2[] = [spawn, gatePos, ...keys, ...items];
+  const grassPatches: GrassPatch[] = [];
+  for (let i = 0; i < paths.length && grassPatches.length < 7; i++) {
+    const seg = paths[i];
+    // Quadratic midpoint (t = 0.5)
+    const mx = +(0.25 * seg.a.x + 0.5 * seg.ctrl.x + 0.25 * seg.b.x).toFixed(2);
+    const mz = +(0.25 * seg.a.z + 0.5 * seg.ctrl.z + 0.25 * seg.b.z).toFixed(2);
+    const tooClose = avoidPts.some((pt) => Math.hypot(mx - pt.x, mz - pt.z) < 3.6);
+    const nearOtherGrass = grassPatches.some((g) => Math.hypot(mx - g.center.x, mz - g.center.z) < 5.5);
+    if (!tooClose && !nearOtherGrass) {
+      grassPatches.push({
+        id: `${bp.id}-g${grassPatches.length}`,
+        center: { x: mx, z: mz },
+        lobes: [
+          { x: +(mx - 0.55).toFixed(2), z: +(mz - 0.35).toFixed(2), rx: 1.35, rz: 1.05 },
+          { x: +(mx + 0.55).toFixed(2), z: +(mz + 0.35).toFixed(2), rx: 1.25, rz: 0.98 },
+        ],
+      });
+    }
+  }
+
+  const iceZones: IceZoneSpec[] | undefined = bp.iceNodes
+    ? bp.iceNodes.map((nid) => {
+        const n = nodeMap.get(nid)!;
+        const p = toWorld(n.x, n.y);
+        return { x: p.x, z: p.z, rx: 3.1, rz: 2.2 };
+      })
+    : undefined;
 
   const keeperRoutes: Vec2[][] = bp.keeperRoutes.map((route) =>
     route.map((nid) => {

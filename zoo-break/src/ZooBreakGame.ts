@@ -146,7 +146,7 @@ const SLAB_D = WORLD.depth + 2.4;
 const CAM_OFF_X = 6.2;
 const CAM_OFF_Z = 13.4;
 const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
-const NET_REACH = 1.75;
+const NET_REACH = 2.15;
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
   close: 0.78,
@@ -306,12 +306,12 @@ export class ZooBreakGame {
     this.playerRig.root.scale.setScalar(this.animalDef.rigScale);
     this.scene.add(this.playerRig.root);
 
-    this.disguiseBoxMesh = buildCardboardBox3D(1.32);
+    this.disguiseBoxMesh = buildCardboardBox3D(1.72);
     this.disguiseBoxMesh.visible = false;
     this.scene.add(this.disguiseBoxMesh);
 
     this.balloonMesh = buildItemPickup3D('balloons');
-    this.balloonMesh.scale.setScalar(1.95);
+    this.balloonMesh.scale.setScalar(2.45);
     this.balloonMesh.visible = false;
     this.scene.add(this.balloonMesh);
 
@@ -422,8 +422,8 @@ export class ZooBreakGame {
     const pal = this.activeBiome.palette;
     this.currentLevel.enclosures.forEach((enc) => {
       const animals = [
-        createSpectatorAnimalRig(enc.species, 1.35),
-        createSpectatorAnimalRig(enc.species, 1.14),
+        createSpectatorAnimalRig(enc.species, 1.72),
+        createSpectatorAnimalRig(enc.species, 1.45),
       ];
       const live = buildGiraffeEnclosure3D(
         enc.x,
@@ -461,8 +461,8 @@ export class ZooBreakGame {
     // 5. Golden keys
     this.currentLevel.keys.forEach((kp) => {
       const mesh = buildGoldenKey3D();
-      mesh.scale.setScalar(1.48);
-      mesh.position.set(kp.x, 0.82, kp.z);
+      mesh.scale.setScalar(1.95);
+      mesh.position.set(kp.x, 0.96, kp.z);
       this.worldGroup.add(mesh);
       this.keys.push({ mesh, x: kp.x, z: kp.z, collected: false });
     });
@@ -470,18 +470,18 @@ export class ZooBreakGame {
     // 6. Item pickups (all 8 items across the 6 levels!)
     this.currentLevel.items.forEach((it) => {
       const mesh = buildItemPickup3D(it.id);
-      mesh.scale.setScalar(1.48);
-      mesh.position.set(it.x, 0.42, it.z);
+      mesh.scale.setScalar(1.95);
+      mesh.position.set(it.x, 0.55, it.z);
       this.worldGroup.add(mesh);
       this.pickups.push({ id: it.id, mesh, x: it.x, z: it.z, collected: false });
     });
 
     // 7. Spawn 3–6 independent keepers!
-    const swGeo = new THREE.RingGeometry(0.55, 0.72, 24);
+    const swGeo = new THREE.RingGeometry(0.72, 0.92, 24);
     swGeo.rotateX(-Math.PI / 2);
     this.currentLevel.keeperRoutes.forEach((route) => {
       const rig = buildKeeper3D();
-      rig.root.scale.setScalar(1.58);
+      rig.root.scale.setScalar(2.05);
       rig.flashlightGroup.visible = L.keeperFlashlight;
       rig.flashlightLight.visible = L.keeperFlashlight && !this.isEco;
       rig.root.position.set(route[0].x, 0, route[0].z);
@@ -705,7 +705,7 @@ export class ZooBreakGame {
 
     this.currentLevel.benches.forEach((b) => {
       const bench = buildParkBench3D();
-      bench.scale.setScalar(1.32);
+      bench.scale.setScalar(1.62);
       bench.position.set(b.x, 0, b.z);
       bench.rotation.y = b.yaw;
       this.worldGroup.add(bench);
@@ -1051,12 +1051,12 @@ export class ZooBreakGame {
   }
 
   private spawnTrap(kind: 'banana' | 'whoopee' | 'duck'): void {
-    const offset = kind === 'duck' ? 0.85 : -0.62;
+    const offset = kind === 'duck' ? 1.05 : -0.78;
     const tx = this.playerX + Math.sin(this.playerYaw) * offset;
     const tz = this.playerZ + Math.cos(this.playerYaw) * offset;
     const mesh = kind === 'banana' ? buildBananaPeel3D() : buildItemPickup3D(kind);
-    mesh.scale.setScalar(1.42);
-    mesh.position.set(tx, 0.04, tz);
+    mesh.scale.setScalar(kind === 'banana' ? 2.45 : 1.95);
+    mesh.position.set(tx, 0.06, tz);
     this.worldGroup.add(mesh);
     const throwSpd = kind === 'duck' ? 4.4 : 0;
     this.traps.push({
@@ -1363,7 +1363,7 @@ export class ZooBreakGame {
     const dz = this.playerZ - keeper.z;
     const d = Math.hypot(dx, dz) || 1;
     keeper.yaw = Math.atan2(dx, dz);
-    const idealDist = 1.55;
+    const idealDist = 1.95;
     const tx = this.playerX - (dx / d) * idealDist;
     const tz = this.playerZ - (dz / d) * idealDist;
     if (isWalkable(tx, tz, false)) {
@@ -1650,7 +1650,7 @@ export class ZooBreakGame {
       for (const k of this.keepers) {
         if (k.mode === 'recover' || k.mode === 'slipped' || k.mode === 'stunned' || k.mode === 'pinning') continue;
         const d = Math.hypot(k.x - t.x, k.z - t.z);
-        if (t.kind === 'banana' && d < 0.72) {
+        if (t.kind === 'banana' && d < 1.15) {
           k.mode = 'slipped';
           k.actionTimer = 2.5;
           k.spinAngle = 0;
@@ -1663,7 +1663,7 @@ export class ZooBreakGame {
           triggered = true;
           break;
         }
-        if (t.kind === 'whoopee' && d < 0.95) {
+        if (t.kind === 'whoopee' && d < 1.35) {
           this.keepers.forEach((other) => {
             if (Math.hypot(other.x - t.x, other.z - t.z) < 3.0 && other.mode !== 'pinning') {
               other.mode = 'stunned';
@@ -2196,20 +2196,20 @@ export class ZooBreakGame {
     this.keys.forEach((k) => {
       if (k.collected) return;
       k.mesh.rotation.y = this.elapsed * 1.9;
-      k.mesh.position.y = 0.82 + Math.sin(this.elapsed * 3.2) * 0.16;
-      if (Math.hypot(this.playerX - k.x, this.playerZ - k.z) < 1.15) {
+      k.mesh.position.y = 0.96 + Math.sin(this.elapsed * 3.2) * 0.18;
+      if (Math.hypot(this.playerX - k.x, this.playerZ - k.z) < 1.35) {
         k.collected = true;
         k.mesh.visible = false;
         this.keysCollected += 1;
         this.score += 300;
         this.sfx.playKeyPickup();
-        this.spawnPopup(k.x, 1.55, k.z, 'KEY! +300', '#ffe052');
-        this.spawnBurstParticles(k.x, 0.85, k.z, 0xffd54f, 10, 2.4);
+        this.spawnPopup(k.x, 1.75, k.z, 'KEY! +300', '#ffe052');
+        this.spawnBurstParticles(k.x, 0.95, k.z, 0xffd54f, 10, 2.4);
         this.ui.setKeys(this.keysCollected, this.keys.length);
         if (this.keysCollected >= this.keys.length) {
           this.gateOpen = true;
           this.setNotice('Gate Open — Escape!', 1.6);
-          this.spawnPopup(this.playerX, 1.85, this.playerZ, 'GATE OPEN!', '#7ef08c');
+          this.spawnPopup(this.playerX, 2.05, this.playerZ, 'GATE OPEN!', '#7ef08c');
         }
       }
     });
@@ -2217,8 +2217,8 @@ export class ZooBreakGame {
     this.pickups.forEach((p) => {
       if (p.collected) return;
       p.mesh.rotation.y = this.elapsed * 1.5;
-      p.mesh.position.y = 0.42 + Math.sin(this.elapsed * 2.8) * 0.1;
-      if (Math.hypot(this.playerX - p.x, this.playerZ - p.z) < 1.1) {
+      p.mesh.position.y = 0.55 + Math.sin(this.elapsed * 2.8) * 0.12;
+      if (Math.hypot(this.playerX - p.x, this.playerZ - p.z) < 1.28) {
         const def = getItemDef(p.id);
         if (!def.instant && this.heldItems.length >= 3) return;
         p.collected = true;
@@ -2229,17 +2229,17 @@ export class ZooBreakGame {
             this.speedBoostTimer = 5.0;
             this.score += 100;
             this.setNotice('Espresso Boost! (5s)', 1.1);
-            this.spawnPopup(p.x, 1.35, p.z, 'SPEED +100', '#ffd070');
+            this.spawnPopup(p.x, 1.5, p.z, 'SPEED +100', '#ffd070');
           } else {
             this.speedBoostTimer = 2.4;
             this.score += 250;
             this.setNotice('Berries! +250 Score', 1.1);
-            this.spawnPopup(p.x, 1.35, p.z, '+250', '#ff82a8');
+            this.spawnPopup(p.x, 1.5, p.z, '+250', '#ff82a8');
           }
         } else {
           this.heldItems.push(def.id);
           this.setNotice(`Picked up ${def.emoji} ${def.name}!`, 1.0);
-          this.spawnPopup(p.x, 1.35, p.z, `${def.emoji} ${def.name}`, '#9ee7ff');
+          this.spawnPopup(p.x, 1.5, p.z, `${def.emoji} ${def.name}`, '#9ee7ff');
         }
       }
     });
@@ -2257,8 +2257,8 @@ export class ZooBreakGame {
         this.worldGroup.remove(spot.mesh);
         spot.id = newId;
         spot.mesh = buildItemPickup3D(newId);
-        spot.mesh.scale.setScalar(1.48);
-        spot.mesh.position.set(spot.x, 0.42, spot.z);
+        spot.mesh.scale.setScalar(1.95);
+        spot.mesh.position.set(spot.x, 0.55, spot.z);
         spot.collected = false;
         this.worldGroup.add(spot.mesh);
       }
