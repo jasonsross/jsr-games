@@ -105,6 +105,7 @@ export class GameUI {
   private currentAnimalId: PlayableAnimalId = 'monkey';
   private currentLevelId: BiomeId = 'savanna';
   private currentAbilityName = 'Peel';
+  private campaignMode = true;
   private records: Partial<Record<BiomeId, LevelRecord>> = {};
   private fpsAccum = 0;
   private fpsFrames = 0;
@@ -217,6 +218,7 @@ export class GameUI {
     this.zoomBtn.addEventListener('click', () => this.cycleZoom());
 
     this.levelBtn.addEventListener('click', () => {
+      if (this.campaignMode) return;
       this.renderLevelGrid();
       this.levelModal.classList.remove('hidden');
       this.syncModalPause();
@@ -233,6 +235,7 @@ export class GameUI {
     });
 
     this.animalBtn.addEventListener('click', () => {
+      if (this.campaignMode) return;
       this.renderAnimalGrid();
       this.animalModal.classList.remove('hidden');
       this.syncModalPause();
@@ -325,6 +328,14 @@ export class GameUI {
     this.splashScreen.classList.add('hidden');
   }
 
+  setRunMode(isCampaign: boolean): void {
+    this.campaignMode = isCampaign;
+    this.levelBtn.classList.toggle('locked-campaign', isCampaign);
+    this.animalBtn.classList.toggle('locked-campaign', isCampaign);
+    this.levelBtn.title = isCampaign ? 'Campaign run — progress sequentially' : 'Switch park (Custom Play)';
+    this.animalBtn.title = isCampaign ? 'Animal locked for this campaign run' : 'Switch animal (Custom Play)';
+  }
+
   private renderSplashAnimals(): void {
     this.splashAnimals.innerHTML = '';
     for (const animal of PLAYABLE_ANIMALS) {
@@ -338,7 +349,7 @@ export class GameUI {
       this.splashAnimals.appendChild(btn);
     }
     const cur = PLAYABLE_ANIMALS.find((a) => a.id === this.currentAnimalId) ?? PLAYABLE_ANIMALS[0];
-    this.splashAnimalDesc.innerHTML = `<strong>${cur.emoji} ${cur.name}</strong> — <em>${cur.abilityIcon} ${cur.abilityName}</em>: ${cur.desc} <span style="opacity:0.78">(${cur.meta})</span>`;
+    this.splashAnimalDesc.innerHTML = `<strong>${cur.abilityIcon} ${cur.abilityName}</strong> · ${cur.meta}`;
   }
 
   getZoomPreset(): ZoomPreset {
@@ -384,8 +395,7 @@ export class GameUI {
           <span>${biome.emoji} ${lvl.index + 1}. ${lvl.name}</span>
           <span class="animal-card-ability">${starsStr}</span>
         </div>
-        <div class="animal-card-meta">🔑 ${lvl.keys.length} · 👮 ${lvl.keeperRoutes.length} Keeper${lvl.keeperRoutes.length > 1 ? 's' : ''}${rec ? ` · Best ${rec.bestSec.toFixed(1)}s` : ''}</div>
-        <div class="animal-card-desc">${lvl.subtitle}</div>
+        <div class="animal-card-meta">🔑 ${lvl.keys.length} · 👮 ${lvl.keeperRoutes.length}${rec ? ` · ⏱ ${rec.bestSec.toFixed(1)}s` : ''}</div>
       `;
       btn.addEventListener('click', () => {
         this.levelModal.classList.add('hidden');
@@ -410,7 +420,6 @@ export class GameUI {
           <span class="animal-card-ability">${animal.abilityIcon} ${animal.abilityName}</span>
         </div>
         <div class="animal-card-meta">${animal.meta}</div>
-        <div class="animal-card-desc">${animal.desc}</div>
       `;
       btn.addEventListener('click', () => {
         this.animalModal.classList.add('hidden');

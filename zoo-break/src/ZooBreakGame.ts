@@ -902,12 +902,14 @@ export class ZooBreakGame {
   startCampaign(): void {
     this.started = true;
     this.paused = false;
+    this.ui.setRunMode(true);
     this.loadLevel('savanna');
   }
 
   startLevel(id: BiomeId): void {
     this.started = true;
     this.paused = false;
+    this.ui.setRunMode(false);
     this.loadLevel(id);
   }
 
