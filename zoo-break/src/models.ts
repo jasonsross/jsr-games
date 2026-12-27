@@ -1278,36 +1278,126 @@ export function buildParkBench3D(): THREE.Group {
   return g;
 }
 
-export function buildZooFountain3D(waterColor = 0x3ba8c4): THREE.Group {
+export interface LiveFountain {
+  group: THREE.Group;
+  droplets: { mesh: THREE.Mesh; angle: number; phase: number; speed: number; radius: number }[];
+  ripples: THREE.Mesh[];
+}
+
+export function buildZooFountain3D(waterColor = 0x3ba8c4, waterTex?: THREE.Texture): LiveFountain {
   const g = new THREE.Group();
-  const stone = toonMat(0xd4cbb8);
-  const stoneDark = toonMat(0xaba18e);
-  const waterMat = new THREE.MeshStandardMaterial({
+  const stone = toonMat(0xdcd3c0);
+  const stoneTrim = toonMat(0xc5baa4);
+  const stoneDark = toonMat(0x8e8471);
+
+  const waterMat = new THREE.MeshPhysicalMaterial({
     color: waterColor,
-    roughness: 0.14,
-    metalness: 0.12,
+    map: waterTex ?? null,
+    roughness: 0.1,
+    metalness: 0.08,
+    clearcoat: 0.9,
+    clearcoatRoughness: 0.12,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.88,
   });
 
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.7, 0.42, 16), stone);
-  rim.position.y = 0.21;
-  rim.castShadow = true;
-  rim.receiveShadow = true;
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.32, 0.36, 16), waterMat);
-  basin.position.y = 0.24;
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.15, 10), stoneDark);
-  col.position.y = 0.65;
+  const streamMat = new THREE.MeshPhysicalMaterial({
+    color: 0xb8f0ff,
+    emissive: 0x5cc4dc,
+    emissiveIntensity: 0.18,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+  });
+
+  // 1. Hollow carved stone outer wall (ring wall + dark recessed basin floor -> ZERO Z-fighting!)
+  const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.88, 0.12, 24), stoneTrim);
+  basePlinth.position.y = 0.06;
+  basePlinth.receiveShadow = true;
+  const basinFloor = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.08, 24), stoneDark);
+  basinFloor.position.y = 0.12;
+  const rimTorus = new THREE.Mesh(new THREE.TorusGeometry(1.54, 0.17, 10, 28), stone);
+  rimTorus.rotation.x = Math.PI / 2;
+  rimTorus.position.y = 0.34;
+  rimTorus.castShadow = true;
+  rimTorus.receiveShadow = true;
+  const outerWall = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.74, 0.34, 24, 1, true), stoneTrim);
+  outerWall.position.y = 0.23;
+  outerWall.castShadow = true;
+  outerWall.receiveShadow = true;
+  g.add(basePlinth, basinFloor, outerWall, rimTorus);
+
+  // 2. Shimmering water disc seated cleanly INSIDE the stone rim
+  const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(1.44, 28), waterMat);
+  waterDisc.rotation.x = -Math.PI / 2;
+  waterDisc.position.y = 0.34;
+  waterDisc.receiveShadow = true;
+  g.add(waterDisc);
+
+  // 3. Expanding concentric water ripples
+  const ripples: THREE.Mesh[] = [];
+  for (let i = 0; i < 2; i++) {
+    const rGeo = new THREE.RingGeometry(0.45, 0.53, 28);
+    rGeo.rotateX(-Math.PI / 2);
+    const rMesh = new THREE.Mesh(
+      rGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xe8fbff,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    rMesh.position.y = 0.355;
+    g.add(rMesh);
+    ripples.push(rMesh);
+  }
+
+  // 4. Sculpted pedestal & upper stone bowl
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.08, 12), stoneDark);
+  col.position.y = 0.66;
   col.castShadow = true;
-  const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.32, 0.28, 12), stone);
-  upperBowl.position.y = 1.24;
+  const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.28, 0.26, 16), stone);
+  upperBowl.position.y = 1.22;
   upperBowl.castShadow = true;
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), stoneDark);
-  finial.position.y = 1.54;
-  const spray = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.55, 8), waterMat);
-  spray.position.y = 1.65;
-  g.add(rim, basin, col, upperBowl, finial, spray);
-  return g;
+  const upperWater = new THREE.Mesh(new THREE.CircleGeometry(0.62, 18), waterMat);
+  upperWater.rotation.x = -Math.PI / 2;
+  upperWater.position.y = 1.36;
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), stoneTrim);
+  finial.position.y = 1.48;
+  g.add(col, upperBowl, upperWater, finial);
+
+  // 5. Four graceful curved parabolic water arcs pouring from the top spout into the basin!
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(Math.cos(ang) * 0.14, 1.62, Math.sin(ang) * 0.14),
+      new THREE.Vector3(Math.cos(ang) * 0.68, 1.56, Math.sin(ang) * 0.68),
+      new THREE.Vector3(Math.cos(ang) * 1.02, 0.36, Math.sin(ang) * 1.02)
+    );
+    const arc = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.048, 6, false), streamMat);
+    g.add(arc);
+  }
+
+  // 6. Animated sparkling water droplets rising from the spout and splashing into the basin
+  const dropGeo = new THREE.SphereGeometry(0.068, 6, 6);
+  const dropMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.85 });
+  const droplets: LiveFountain['droplets'] = [];
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(dropGeo, dropMat);
+    g.add(m);
+    droplets.push({
+      mesh: m,
+      angle: (i / 10) * Math.PI * 2,
+      phase: (i / 10) * Math.PI * 2,
+      speed: 1.8 + (i % 3) * 0.35,
+      radius: 0.72 + (i % 2) * 0.32,
+    });
+  }
+
+  return { group: g, droplets, ripples };
 }
 
 export function buildPicnicArea3D(umbrellaColor = 0xd95b43): THREE.Group {

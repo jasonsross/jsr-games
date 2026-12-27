@@ -553,3 +553,75 @@ export function makePathOverlayTexture(
   tex.anisotropy = 8;
   return tex;
 }
+
+/**
+ * Tileable sunlit water caustics & soft ripple highlights for ponds and fountains.
+ */
+export function makeWaterCausticTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Soft tileable cyan-white shimmer bands & caustic cells
+  const rand = seeded(9187);
+  for (let i = 0; i < 48; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 14 + rand() * 26;
+    for (const ox of [-256, 0, 256]) {
+      for (const oy of [-256, 0, 256]) {
+        const g = ctx.createRadialGradient(x + ox, y + oy, r * 0.15, x + ox, y + oy, r);
+        g.addColorStop(0, 'rgba(180, 232, 245, 0.28)');
+        g.addColorStop(0.65, 'rgba(255, 255, 255, 0.55)');
+        g.addColorStop(1, 'rgba(145, 212, 230, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 24; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 10 + rand() * 18;
+    for (const ox of [-256, 0, 256]) {
+      for (const oy of [-256, 0, 256]) {
+        ctx.beginPath();
+        ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.2, 2.2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Soft radial ground contact shadow blob so characters feel crisply grounded under shade or Eco mode.
+ */
+export function makeContactShadowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  g.addColorStop(0, 'rgba(12, 20, 12, 0.46)');
+  g.addColorStop(0.55, 'rgba(12, 20, 12, 0.22)');
+  g.addColorStop(1, 'rgba(12, 20, 12, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+

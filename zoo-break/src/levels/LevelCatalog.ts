@@ -214,22 +214,31 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     ...toWorld(it.x, it.y),
   }));
 
-  // Place tall-grass stealth alcoves at curved walkway midpoints well clear of keys, items & spawn!
+  // Place up to 8 tall-grass stealth alcoves at curved walkway midpoints, prioritizing cover near keys
+  // while staying strictly clear of keys, items & spawn!
   const avoidPts: Vec2[] = [spawn, gatePos, ...keys, ...items];
+  const grassCandidates = paths
+    .map((seg) => ({
+      x: +(0.25 * seg.a.x + 0.5 * seg.ctrl.x + 0.25 * seg.b.x).toFixed(2),
+      z: +(0.25 * seg.a.z + 0.5 * seg.ctrl.z + 0.25 * seg.b.z).toFixed(2),
+    }))
+    .filter((pt) => !avoidPts.some((ap) => Math.hypot(pt.x - ap.x, pt.z - ap.z) < 5.0))
+    .sort((a, b) => {
+      const da = Math.min(...keys.map((k) => Math.hypot(a.x - k.x, a.z - k.z)));
+      const db = Math.min(...keys.map((k) => Math.hypot(b.x - k.x, b.z - k.z)));
+      return da - db;
+    });
   const grassPatches: GrassPatch[] = [];
-  for (let i = 0; i < paths.length && grassPatches.length < 7; i++) {
-    const seg = paths[i];
-    const mx = +(0.25 * seg.a.x + 0.5 * seg.ctrl.x + 0.25 * seg.b.x).toFixed(2);
-    const mz = +(0.25 * seg.a.z + 0.5 * seg.ctrl.z + 0.25 * seg.b.z).toFixed(2);
-    const tooClose = avoidPts.some((pt) => Math.hypot(mx - pt.x, mz - pt.z) < 5.2);
-    const nearOtherGrass = grassPatches.some((g) => Math.hypot(mx - g.center.x, mz - g.center.z) < 6.0);
-    if (!tooClose && !nearOtherGrass) {
+  for (const pt of grassCandidates) {
+    if (grassPatches.length >= 8) break;
+    const nearOtherGrass = grassPatches.some((g) => Math.hypot(pt.x - g.center.x, pt.z - g.center.z) < 5.8);
+    if (!nearOtherGrass) {
       grassPatches.push({
         id: `${bp.id}-g${grassPatches.length}`,
-        center: { x: mx, z: mz },
+        center: { x: pt.x, z: pt.z },
         lobes: [
-          { x: +(mx - 0.55).toFixed(2), z: +(mz - 0.35).toFixed(2), rx: 1.35, rz: 1.05 },
-          { x: +(mx + 0.55).toFixed(2), z: +(mz + 0.35).toFixed(2), rx: 1.25, rz: 0.98 },
+          { x: +(pt.x - 0.55).toFixed(2), z: +(pt.z - 0.35).toFixed(2), rx: 1.35, rz: 1.05 },
+          { x: +(pt.x + 0.55).toFixed(2), z: +(pt.z + 0.35).toFixed(2), rx: 1.25, rz: 0.98 },
         ],
       });
     }
@@ -604,11 +613,11 @@ export const LEVELS: LevelDef[] = [
     ],
     keyNodes: [2, 3, 6],
     keeperRoutes: [
-      [1, 2, 4, 3],
-      [1, 3, 6, 4],
-      [2, 5, 7, 4],
-      [3, 6, 7, 5],
-      [4, 5, 7, 6],
+      [2, 4, 3, 1],
+      [3, 6, 4, 2],
+      [4, 5, 7, 2],
+      [5, 7, 6, 4],
+      [6, 7, 5, 3],
     ],
     itemSpots: [
       { id: 'balloons', x: 430, y: 750 },
@@ -695,7 +704,7 @@ export const LEVELS: LevelDef[] = [
     keyNodes: [2, 5, 8, 10],
     keeperRoutes: [
       [1, 2, 3, 4],
-      [5, 6, 7, 4],
+      [7, 4, 5, 6],
       [4, 7, 10, 9, 8],
       [8, 9, 10, 11, 6],
       [6, 11, 12, 10, 7],
@@ -783,7 +792,7 @@ export const LEVELS: LevelDef[] = [
       [4, 5, 6, 7],
       [6, 7, 8, 5],
       [8, 9, 10, 4],
-      [1, 5, 8, 9],
+      [5, 8, 9, 1],
       [2, 4, 9, 8],
     ],
     itemSpots: [
@@ -866,12 +875,12 @@ export const LEVELS: LevelDef[] = [
     ],
     keyNodes: [2, 4, 6, 8, 9],
     keeperRoutes: [
-      [1, 2, 3, 4],
+      [2, 3, 4, 1],
       [3, 4, 5, 6],
       [5, 6, 7, 8],
       [7, 8, 1, 2],
-      [1, 9, 5, 4, 3],
-      [3, 9, 7, 6, 5],
+      [9, 5, 4, 3, 1],
+      [4, 3, 9, 7, 6],
     ],
     itemSpots: [
       { id: 'box', x: 1060, y: 250 },

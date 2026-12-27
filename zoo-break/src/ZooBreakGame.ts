@@ -18,10 +18,11 @@ import {
   setActiveLevel,
 } from './layout';
 import { LEVELS, LevelDef, getLevelById } from './levels/LevelCatalog';
-import { makeWoodPlankTexture } from './materials';
+import { makeContactShadowTexture, makeWaterCausticTexture, makeWoodPlankTexture } from './materials';
 import {
   ArticulatedKeeper,
   LiveEnclosure,
+  LiveFountain,
   ParkLamp,
   buildBananaPeel3D,
   buildCardboardBox3D,
@@ -204,9 +205,13 @@ export class ZooBreakGame {
   private activeBiome: BaseBiome = ALL_BIOMES[0];
   private animalDef: PlayableAnimalDef = getAnimalDef('monkey');
   private playerRig: BaseAnimalRig;
+  private playerShadowMesh: THREE.Mesh;
   private disguiseBoxMesh: THREE.Group;
   private balloonMesh: THREE.Group;
   private steerRing: THREE.Mesh;
+  private waterCausticTex: THREE.CanvasTexture;
+  private contactShadowTex: THREE.CanvasTexture;
+  private envRT: THREE.WebGLRenderTarget | null = null;
 
   // Per-level dynamic world references
   private keepers: KeeperAgent[] = [];
@@ -217,6 +222,8 @@ export class ZooBreakGame {
   private smokeClouds: SmokeCloud[] = [];
   private particles: Particle3D[] = [];
   private enclosures: { spec: { x: number; z: number; species: string }; live: LiveEnclosure; cheerCd: number }[] = [];
+  private liveFountains: LiveFountain[] = [];
+  private atmospherePoints: THREE.Points | null = null;
   private lamps: ParkLamp[] = [];
   private occluders: OccluderEntry[] = [];
   private rippleRings: THREE.Mesh[] = [];
@@ -318,10 +325,28 @@ export class ZooBreakGame {
     rim.position.set(-10, 7, -8);
     this.scene.add(rim);
 
+    this.waterCausticTex = makeWaterCausticTexture();
+    this.contactShadowTex = makeContactShadowTexture();
+
     // Persistent player & helper visuals
     this.playerRig = createPlayableAnimalRig(this.animalDef.id);
     this.playerRig.root.scale.setScalar(this.animalDef.rigScale);
     this.scene.add(this.playerRig.root);
+
+    const shGeo = new THREE.PlaneGeometry(1.75, 1.75);
+    shGeo.rotateX(-Math.PI / 2);
+    this.playerShadowMesh = new THREE.Mesh(
+      shGeo,
+      new THREE.MeshBasicMaterial({
+        map: this.contactShadowTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      })
+    );
+    this.playerShadowMesh.position.y = 0.025;
+    this.playerShadowMesh.renderOrder = 2;
+    this.scene.add(this.playerShadowMesh);
 
     this.disguiseBoxMesh = buildCardboardBox3D(1.15);
     this.disguiseBoxMesh.visible = false;
@@ -403,12 +428,68 @@ export class ZooBreakGame {
     this.smokeClouds = [];
     this.particles = [];
     this.enclosures = [];
+    this.liveFountains = [];
+    this.atmospherePoints = null;
     this.lamps = [];
     this.occluders = [];
     this.rippleRings = [];
     this.grassMesh = null;
     this.plumeMesh = null;
     this.grassInstances = [];
+  }
+
+  private buildBiomeEnvMap(): void {
+    if (this.envRT) {
+      this.envRT.dispose();
+      this.envRT = null;
+    }
+    const L = this.activeBiome.lighting;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(L.hemiSky);
+    const skyLight = new THREE.HemisphereLight(L.hemiSky, L.hemiGround, 1.4);
+    const sunOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(2, 8, 8),
+      new THREE.MeshBasicMaterial({ color: L.sunColor })
+    );
+    sunOrb.position.set(12, 18, 10);
+    envScene.add(skyLight, sunOrb);
+    this.envRT = pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = this.envRT.texture;
+    pmrem.dispose();
+  }
+
+  private buildBiomeAtmosphere(): void {
+    const id = this.activeBiome.id;
+    const count = id === 'alpine' ? 200 : id === 'twilight' ? 110 : 95;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * (WORLD.width + 14);
+      positions[i * 3 + 1] = 0.6 + Math.random() * 8.5;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * (WORLD.depth + 14);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const colorMap: Record<BiomeId, number> = {
+      savanna: 0xffe6a8,
+      rainforest: 0xc8f5c4,
+      coastal: 0xe6f9ff,
+      desert: 0xf4d292,
+      alpine: 0xffffff,
+      twilight: 0xffe870,
+    };
+    const mat = new THREE.PointsMaterial({
+      color: colorMap[id] ?? 0xffffff,
+      size: id === 'twilight' ? 0.34 : id === 'alpine' ? 0.28 : 0.22,
+      transparent: true,
+      opacity: id === 'twilight' ? 0.88 : id === 'alpine' ? 0.82 : 0.48,
+      depthWrite: false,
+      blending: id === 'twilight' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.renderOrder = 22;
+    this.atmospherePoints = pts;
+    this.worldGroup.add(pts);
   }
 
   loadLevel(id: BiomeId): void {
@@ -428,6 +509,8 @@ export class ZooBreakGame {
     this.sun.color.setHex(L.sunColor);
     this.sun.intensity = L.sunIntensity;
     this.renderer.toneMappingExposure = L.exposure;
+    this.buildBiomeEnvMap();
+    this.buildBiomeAtmosphere();
 
     // 1. Seamless biome-themed meadow + transparent path overlay + outer scenery
     this.buildLevelGround();
@@ -518,6 +601,20 @@ export class ZooBreakGame {
         rig.visionArc.scale.set(0.533, 1, 1.09);
         rig.visionRim.scale.set(0.533, 1, 1.09);
       }
+      const kShGeo = new THREE.PlaneGeometry(1.18, 1.18);
+      kShGeo.rotateX(-Math.PI / 2);
+      const kSh = new THREE.Mesh(
+        kShGeo,
+        new THREE.MeshBasicMaterial({
+          map: this.contactShadowTex,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        })
+      );
+      kSh.position.y = 0.015;
+      kSh.renderOrder = 2;
+      rig.root.add(kSh);
       rig.root.position.set(route[0].x, 0, route[0].z);
       this.worldGroup.add(rig.root);
 
@@ -660,12 +757,15 @@ export class ZooBreakGame {
 
     const water = new THREE.Mesh(
       new THREE.CylinderGeometry(pond.rx, pond.rx * 0.96, 0.08, 28),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         color: this.activeBiome.palette.waterColor,
-        roughness: 0.16,
-        metalness: 0.1,
+        map: this.waterCausticTex,
+        roughness: 0.12,
+        metalness: 0.08,
+        clearcoat: 0.88,
+        clearcoatRoughness: 0.14,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.92,
       })
     );
     water.scale.set(1, 1, pond.rz / pond.rx);
@@ -745,11 +845,21 @@ export class ZooBreakGame {
       this.worldGroup.add(bench);
     });
 
-    const umbrellaColors = [0xd95b43, 0x3b8ea5, 0xe2a83b];
+    const biomeUmbrellas: Record<BiomeId, number[]> = {
+      savanna: [0xd95b43, 0xe2a83b, 0xc87432],
+      rainforest: [0x2e8f5b, 0xe2b43b, 0x3b8ea5],
+      coastal: [0x2b6cb0, 0xeb6a58, 0xf2f0e6],
+      desert: [0xd47d3b, 0x3ca3a0, 0xe4b85b],
+      alpine: [0xb83b44, 0x3f6f96, 0xe8ecee],
+      twilight: [0xe6a13c, 0x5c6bc0, 0xd46a4e],
+    };
+    const umbrellaColors = biomeUmbrellas[this.activeBiome.id] ?? [0xd95b43, 0x3b8ea5, 0xe2a83b];
     this.currentLevel.zooProps.forEach((zp, idx) => {
       let mesh: THREE.Group;
       if (zp.kind === 'fountain') {
-        mesh = buildZooFountain3D(pal.waterColor);
+        const live = buildZooFountain3D(pal.waterColor, this.waterCausticTex);
+        this.liveFountains.push(live);
+        mesh = live.group;
         mesh.scale.setScalar(1.22);
       } else if (zp.kind === 'picnic') {
         mesh = buildPicnicArea3D(umbrellaColors[idx % umbrellaColors.length]);
@@ -1641,6 +1751,12 @@ export class ZooBreakGame {
 
     this.playerRig.root.position.set(this.playerX + wriggleX, floatY, this.playerZ);
     this.playerRig.root.rotation.y = this.playerYaw;
+    const shadowScale = Math.max(0.45, 1.0 - this.balloonLift * 0.18) * (this.animalDef.rigScale / 1.65);
+    this.playerShadowMesh.position.set(this.playerX, 0.025, this.playerZ);
+    this.playerShadowMesh.scale.setScalar(shadowScale);
+    this.playerShadowMesh.visible = !disguised;
+    (this.playerShadowMesh.material as THREE.MeshBasicMaterial).opacity =
+      Math.max(0.2, 0.72 - this.balloonLift * 0.2) * (this.camoTimer > 0 ? 0.35 : 1);
     this.playerRig.updateAnimation({
       elapsed: this.elapsed,
       moving,
@@ -2477,6 +2593,63 @@ export class ZooBreakGame {
       r.scale.setScalar(s);
       (r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.48 * (1 - (s - 0.5) / 1.25));
     });
+
+    // Scroll sunlit water caustics gently across ponds & fountains
+    this.waterCausticTex.offset.x = (this.elapsed * 0.055) % 1;
+    this.waterCausticTex.offset.y = (this.elapsed * 0.038) % 1;
+
+    // Animate parabolic fountain splash droplets & expanding basin ripples
+    this.liveFountains.forEach((f, fIdx) => {
+      f.ripples.forEach((rp, rIdx) => {
+        const t = (this.elapsed * 0.65 + fIdx * 0.3 + rIdx * 0.5) % 1.0;
+        rp.scale.setScalar(0.55 + t * 2.05);
+        (rp.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.52;
+      });
+      f.droplets.forEach((d) => {
+        const u = ((this.elapsed * d.speed * 0.55 + d.phase) % 1 + 1) % 1;
+        const rad = 0.14 + u * d.radius;
+        const y = 1.62 + Math.sin(u * Math.PI) * 0.42 - u * u * 1.26;
+        d.mesh.position.set(Math.cos(d.angle) * rad, Math.max(0.36, y), Math.sin(d.angle) * rad);
+        const sc = 0.65 + Math.sin(u * Math.PI) * 0.55;
+        d.mesh.scale.setScalar(sc);
+      });
+    });
+
+    // Drift ambient biome particles (snow flurries, Twilight fireflies, sunlit dust/spores)
+    if (this.atmospherePoints) {
+      const posAttr = this.atmospherePoints.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const isAlpine = this.activeBiome.id === 'alpine';
+      const isTwilight = this.activeBiome.id === 'twilight';
+      const halfW = WORLD.halfW + 7;
+      const halfD = WORLD.halfD + 7;
+      for (let i = 0; i < posAttr.count; i++) {
+        const i3 = i * 3;
+        if (isAlpine) {
+          arr[i3] += Math.sin(this.elapsed * 0.9 + i) * dt * 0.45;
+          arr[i3 + 1] -= dt * 1.35;
+          arr[i3 + 2] += dt * 0.35;
+          if (arr[i3 + 1] < 0.2) arr[i3 + 1] = 8.8;
+        } else if (isTwilight) {
+          arr[i3] += Math.sin(this.elapsed * 1.2 + i * 1.7) * dt * 0.65;
+          arr[i3 + 1] += Math.cos(this.elapsed * 1.5 + i * 2.1) * dt * 0.32;
+          arr[i3 + 2] += Math.cos(this.elapsed * 1.1 + i * 1.3) * dt * 0.65;
+        } else {
+          arr[i3] += dt * 0.42;
+          arr[i3 + 1] += Math.sin(this.elapsed * 0.8 + i) * dt * 0.14;
+          arr[i3 + 2] += Math.cos(this.elapsed * 0.7 + i) * dt * 0.18;
+        }
+        if (arr[i3] > halfW) arr[i3] = -halfW;
+        if (arr[i3] < -halfW) arr[i3] = halfW;
+        if (arr[i3 + 2] > halfD) arr[i3 + 2] = -halfD;
+        if (arr[i3 + 2] < -halfD) arr[i3 + 2] = halfD;
+      }
+      posAttr.needsUpdate = true;
+      if (isTwilight) {
+        (this.atmospherePoints.material as THREE.PointsMaterial).opacity =
+          0.62 + Math.sin(this.elapsed * 3.6) * 0.26;
+      }
+    }
 
     if (this.grassMesh && this.plumeMesh) {
       let pIdx = 0;
