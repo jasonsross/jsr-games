@@ -54,6 +54,12 @@ export class CourtyardNavGrid {
     return { c, r };
   }
 
+  nearestWalkable(x: number, z: number): Vec2 {
+    const raw = this.worldToCell(x, z);
+    const open = this.findNearestOpen(raw.c, raw.r);
+    return this.cellToWorld(open.c, open.r);
+  }
+
   /**
    * Returns the next smooth world waypoint from `from` toward `to`.
    */

@@ -136,6 +136,9 @@ interface KeeperAgent {
   netHeadScale: number;
   pathRecalcTimer: number;
   chaseTarget: Vec2;
+  stuckTimer: number;
+  lastCheckX: number;
+  lastCheckZ: number;
 }
 
 const SLAB_W = WORLD.width + 2.4;
@@ -511,6 +514,9 @@ export class ZooBreakGame {
         netHeadScale: 1,
         pathRecalcTimer: 0,
         chaseTarget: { ...this.currentLevel.spawn },
+        stuckTimer: 0,
+        lastCheckX: route[0].x,
+        lastCheckZ: route[0].z,
       });
     });
 
@@ -1269,6 +1275,9 @@ export class ZooBreakGame {
       k.actionTimer = 0;
       k.swipeHitChecked = false;
       k.netHeadScale = 1;
+      k.stuckTimer = 0;
+      k.lastCheckX = k.x;
+      k.lastCheckZ = k.z;
       k.rig.root.rotation.set(0, k.yaw, 0);
       k.rig.netHead.scale.setScalar(1);
       k.rig.alertBadge.visible = false;
@@ -1475,10 +1484,16 @@ export class ZooBreakGame {
     this.playerVz += (targetVz - this.playerVz) * Math.min(1, dt * accel);
 
     if (Math.hypot(this.playerVx, this.playerVz) > 0.04) {
-      const nx = this.playerX + this.playerVx * dt;
-      const nz = this.playerZ + this.playerVz * dt;
-      if (isWalkable(nx, this.playerZ, this.gateOpen, floating)) this.playerX = nx;
-      if (isWalkable(this.playerX, nz, this.gateOpen, floating)) this.playerZ = nz;
+      const moved = this.moveWithSmoothSlide(
+        this.playerX,
+        this.playerZ,
+        this.playerVx * dt,
+        this.playerVz * dt,
+        this.gateOpen,
+        floating
+      );
+      this.playerX = moved.x;
+      this.playerZ = moved.z;
       if (moving) {
         const targetYaw = Math.atan2(dirX, dirZ);
         this.playerYaw += normalizeAngleDiff(targetYaw, this.playerYaw) * Math.min(1, dt * 12);
@@ -1708,6 +1723,39 @@ export class ZooBreakGame {
     }
   }
 
+  /**
+   * Low-friction movement along curved walkways & plazas: tries full step, then axis slides,
+   * then angled wall-glide probes (±25°, ±50°, ±75°) so neither player nor keepers snag on curbs!
+   */
+  private moveWithSmoothSlide(
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    gateOpen: boolean,
+    floating: boolean
+  ): Vec2 {
+    if (isWalkable(x + dx, z + dz, gateOpen, floating)) return { x: x + dx, z: z + dz };
+    const sx = isWalkable(x + dx, z, gateOpen, floating);
+    const sz = isWalkable(x, z + dz, gateOpen, floating);
+    if (sx && !sz) return { x: x + dx, z };
+    if (sz && !sx) return { x, z: z + dz };
+
+    const step = Math.hypot(dx, dz);
+    if (step > 1e-4) {
+      const baseAng = Math.atan2(dz, dx);
+      const probes = [0.42, -0.42, 0.85, -0.85, 1.28, -1.28];
+      for (const off of probes) {
+        const a = baseAng + off;
+        const scale = Math.abs(off) > 1.0 ? 0.65 : 0.85;
+        const px = x + Math.cos(a) * step * scale;
+        const pz = z + Math.sin(a) * step * scale;
+        if (isWalkable(px, pz, gateOpen, floating)) return { x: px, z: pz };
+      }
+    }
+    return { x, z };
+  }
+
   private steerKeeperToward(k: KeeperAgent, tx: number, tz: number, speed: number, dt: number, useAStar: boolean): boolean {
     let targetX = tx;
     let targetZ = tz;
@@ -1724,10 +1772,32 @@ export class ZooBreakGame {
     const dz = targetZ - k.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.08) return false;
-    const nx = k.x + (dx / d) * speed * dt;
-    const nz = k.z + (dz / d) * speed * dt;
-    if (isWalkable(nx, k.z, false)) k.x = nx;
-    if (isWalkable(k.x, nz, false)) k.z = nz;
+
+    const moved = this.moveWithSmoothSlide(k.x, k.z, (dx / d) * speed * dt, (dz / d) * speed * dt, false, false);
+    k.x = moved.x;
+    k.z = moved.z;
+
+    // Stuck detection: if keeper makes < 0.14m progress over 0.45s, recenter & pick a different path!
+    k.stuckTimer += dt;
+    if (k.stuckTimer >= 0.45) {
+      const progress = Math.hypot(k.x - k.lastCheckX, k.z - k.lastCheckZ);
+      k.stuckTimer = 0;
+      k.lastCheckX = k.x;
+      k.lastCheckZ = k.z;
+      if (progress < 0.14) {
+        const safe = this.navGrid.nearestWalkable(k.x, k.z);
+        k.x += (safe.x - k.x) * 0.65;
+        k.z += (safe.z - k.z) * 0.65;
+        k.pathRecalcTimer = 0;
+        if (k.mode === 'patrol') {
+          k.routeIdx = (k.routeIdx + 1) % k.route.length;
+        } else if (k.mode === 'search' || k.mode === 'panic') {
+          k.mode = 'patrol';
+          k.routeIdx = (k.routeIdx + 1) % k.route.length;
+        }
+      }
+    }
+
     const yaw = Math.atan2(dx, dz);
     k.yaw += normalizeAngleDiff(yaw, k.yaw) * Math.min(1, dt * 8.5);
     return true;
