@@ -1055,8 +1055,8 @@ export class ZooBreakGame {
     const tx = this.playerX + Math.sin(this.playerYaw) * offset;
     const tz = this.playerZ + Math.cos(this.playerYaw) * offset;
     const mesh = kind === 'banana' ? buildBananaPeel3D() : buildItemPickup3D(kind);
-    mesh.scale.setScalar(kind === 'banana' ? 2.45 : 1.95);
-    mesh.position.set(tx, 0.06, tz);
+    mesh.scale.setScalar(kind === 'banana' ? 4.8 : 2.25);
+    mesh.position.set(tx, 0.08, tz);
     this.worldGroup.add(mesh);
     const throwSpd = kind === 'duck' ? 4.4 : 0;
     this.traps.push({

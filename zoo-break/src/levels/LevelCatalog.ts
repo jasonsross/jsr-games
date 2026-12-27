@@ -213,8 +213,8 @@ function buildZooPark(bp: RawParkBlueprint): LevelDef {
     // Quadratic midpoint (t = 0.5)
     const mx = +(0.25 * seg.a.x + 0.5 * seg.ctrl.x + 0.25 * seg.b.x).toFixed(2);
     const mz = +(0.25 * seg.a.z + 0.5 * seg.ctrl.z + 0.25 * seg.b.z).toFixed(2);
-    const tooClose = avoidPts.some((pt) => Math.hypot(mx - pt.x, mz - pt.z) < 3.6);
-    const nearOtherGrass = grassPatches.some((g) => Math.hypot(mx - g.center.x, mz - g.center.z) < 5.5);
+    const tooClose = avoidPts.some((pt) => Math.hypot(mx - pt.x, mz - pt.z) < 5.2);
+    const nearOtherGrass = grassPatches.some((g) => Math.hypot(mx - g.center.x, mz - g.center.z) < 6.0);
     if (!tooClose && !nearOtherGrass) {
       grassPatches.push({
         id: `${bp.id}-g${grassPatches.length}`,
