@@ -78,26 +78,20 @@
   </div>
 
   <div class="splash-overlay" id="splash-screen">
-    <div class="splash-card">
-      <div class="splash-hero">
-        <img src="./assets/cover.jpg" alt="Zoo Break cover art" class="splash-cover" />
-        <div class="splash-hero-scrim"></div>
-        <div class="splash-hero-text">
-          <div class="overlay-badge">6 Biomes · 5 Playable Animals · 3D Stealth Escape</div>
-          <h1 class="splash-title">ZOO BREAK</h1>
-          <p class="splash-sub">Outsmart patrolling zookeepers, collect every gate key, and break out across six sprawling zoo parks.</p>
-        </div>
+    <header class="splash-header">
+      <div class="splash-plaque">
+        <h1 class="splash-title">ZOO BREAK</h1>
+        <p class="splash-sub">Collect the keys &bull; Evade keepers &bull; Reach the gate</p>
       </div>
-      <div class="splash-body">
-        <div class="splash-section-label">Choose Your Animal</div>
-        <div class="splash-animals" id="splash-animals"></div>
-        <div class="splash-selected-desc" id="splash-animal-desc"></div>
-        <div class="splash-actions">
-          <button class="primary-btn splash-start-btn" id="splash-start-btn" type="button">Start Escape — Park 1: Savanna</button>
-          <button class="pill pill-btn splash-levels-btn" id="splash-levels-btn" type="button">🗺️ Select Park</button>
-        </div>
+    </header>
+    <footer class="splash-dock">
+      <div class="splash-animals" id="splash-animals"></div>
+      <div class="splash-selected-desc" id="splash-animal-desc"></div>
+      <div class="splash-actions">
+        <button class="primary-btn splash-start-btn" id="splash-start-btn" type="button">▶ Start Escape</button>
+        <button class="pill pill-btn splash-levels-btn" id="splash-levels-btn" type="button">🗺️ Parks (1–6)</button>
       </div>
-    </div>
+    </footer>
   </div>
 
   <div class="overlay hidden" id="pause-modal">

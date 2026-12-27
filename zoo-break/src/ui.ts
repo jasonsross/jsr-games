@@ -279,6 +279,7 @@ export class GameUI {
     });
 
     this.bindJoystick();
+    document.body.classList.add('menu-open');
     this.renderSplashAnimals();
     this.renderAnimalGrid();
     this.renderLevelGrid();
@@ -314,11 +315,13 @@ export class GameUI {
 
   showSplash(): void {
     this.renderSplashAnimals();
+    document.body.classList.add('menu-open');
     this.splashScreen.classList.remove('hidden');
     this.setCompass(false, 0, 0, 0, '🔑', false);
   }
 
   hideSplash(): void {
+    document.body.classList.remove('menu-open');
     this.splashScreen.classList.add('hidden');
   }
 

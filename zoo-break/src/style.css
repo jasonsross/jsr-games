@@ -608,113 +608,112 @@ body.is-touch .hint-bar {
   color: #102412;
 }
 
-/* Cover Art Splash Screen */
+/* Live-Park Main Menu (original Zoo Break inspired: title plaque top, controls docked bottom) */
+body.menu-open .hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .splash-overlay {
   position: fixed;
   inset: 0;
   z-index: 40;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: radial-gradient(circle at center, rgba(16, 26, 16, 0.56), rgba(10, 16, 10, 0.84));
-  backdrop-filter: blur(5px);
+  justify-content: space-between;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  background: linear-gradient(
+    180deg,
+    rgba(16, 26, 15, 0.52) 0%,
+    rgba(16, 26, 15, 0.04) 30%,
+    rgba(16, 26, 15, 0.06) 62%,
+    rgba(14, 22, 13, 0.72) 100%
+  );
+  pointer-events: none;
 }
 
 .splash-overlay.hidden {
   display: none;
 }
 
-.splash-card {
-  width: min(95vw, 660px);
-  max-height: 92vh;
-  overflow-y: auto;
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(26, 40, 24, 0.96), rgba(16, 26, 16, 0.98));
-  border: 1.5px solid rgba(255, 224, 150, 0.42);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
-  color: #fff6df;
+.splash-header {
+  pointer-events: auto;
+  text-align: center;
 }
 
-.splash-hero {
-  position: relative;
-  height: 215px;
-  overflow: hidden;
-  border-bottom: 1px solid rgba(255, 224, 150, 0.22);
-}
-
-.splash-cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 35%;
-  display: block;
-}
-
-.splash-hero-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(16, 26, 16, 0.18) 0%, rgba(18, 28, 17, 0.88) 100%);
-}
-
-.splash-hero-text {
-  position: absolute;
-  inset: auto 20px 16px 20px;
-  text-align: left;
+.splash-plaque {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 30px 14px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(32, 52, 28, 0.86), rgba(20, 34, 18, 0.9));
+  border: 2px solid rgba(246, 198, 92, 0.58);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(6px);
 }
 
 .splash-title {
   font-family: 'Bricolage Grotesque', sans-serif;
-  font-size: clamp(32px, 6vw, 44px);
+  font-size: clamp(32px, 6vw, 48px);
   font-weight: 800;
-  letter-spacing: 0.04em;
-  margin: 4px 0 4px;
-  color: #fff7e2;
-  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  margin: 0;
+  color: #fff6dc;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
 }
 
 .splash-sub {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.38;
-  color: rgba(255, 246, 223, 0.92);
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #ffd982;
 }
 
-.splash-body {
-  padding: 16px 20px 20px;
-}
-
-.splash-section-label {
-  font-family: 'Bricolage Grotesque', sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #ffd978;
-  margin-bottom: 8px;
+.splash-dock {
+  pointer-events: auto;
+  width: min(94vw, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(24, 38, 22, 0.86), rgba(16, 26, 15, 0.92));
+  border: 1.5px solid rgba(255, 224, 150, 0.36);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
 }
 
 .splash-animals {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 7px;
 }
 
-@media (max-width: 560px) {
-  .splash-animals {
-    grid-template-columns: repeat(3, 1fr);
+@media (max-width: 520px) {
+  .splash-plaque {
+    padding: 10px 20px 11px;
   }
-  .splash-hero {
-    height: 175px;
+  .splash-animals {
+    gap: 5px;
+  }
+  .splash-animal-pill {
+    padding: 6px 3px;
+    font-size: 11px;
+  }
+  .splash-animal-emoji {
+    font-size: 19px;
   }
 }
 
 .splash-animal-pill {
-  background: rgba(255, 248, 226, 0.09);
-  border: 1.5px solid rgba(255, 236, 184, 0.24);
-  border-radius: 12px;
-  padding: 8px 6px;
+  background: rgba(255, 248, 226, 0.08);
+  border: 1.5px solid rgba(255, 236, 184, 0.22);
+  border-radius: 13px;
+  padding: 7px 5px;
   color: #fff6df;
   cursor: pointer;
   display: flex;
@@ -722,7 +721,7 @@ body.is-touch .hint-bar {
   align-items: center;
   gap: 2px;
   font-family: 'Bricolage Grotesque', sans-serif;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
 }
@@ -734,23 +733,21 @@ body.is-touch .hint-bar {
 
 .splash-animal-pill.selected {
   border-color: #f6c24a;
-  background: rgba(246, 194, 74, 0.24);
+  background: rgba(246, 194, 74, 0.25);
   box-shadow: 0 0 0 2px rgba(246, 194, 74, 0.28);
 }
 
 .splash-animal-emoji {
-  font-size: 22px;
+  font-size: 21px;
   line-height: 1.1;
 }
 
 .splash-selected-desc {
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
   color: rgba(255, 246, 223, 0.88);
-  background: rgba(0, 0, 0, 0.24);
-  border-radius: 10px;
-  padding: 8px 12px;
-  margin-bottom: 14px;
+  padding: 2px 6px;
 }
 
 .splash-actions {
@@ -758,17 +755,16 @@ body.is-touch .hint-bar {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  flex-wrap: wrap;
 }
 
 .splash-start-btn {
-  flex: 1 1 240px;
-  padding: 13px 20px;
+  flex: 1 1 200px;
+  padding: 11px 18px;
   font-size: 16px;
 }
 
 .splash-levels-btn {
-  padding: 12px 16px;
+  padding: 11px 16px;
   font-size: 13.5px;
 }
 
