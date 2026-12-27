@@ -30,6 +30,7 @@ import {
   buildGoldenKey3D,
   buildKeeper3D,
   buildLamppost3D,
+  buildParkBench3D,
   buildSmoothPropCard,
   makeBrickTexture,
   makePathOverlayTexture,
@@ -145,10 +146,10 @@ const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
 const NET_REACH = 1.38;
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
-  close: 0.72,
-  med: 1.05,
-  wide: 1.65,
-  overview: 2.35,
+  close: 0.78,
+  med: 1.18,
+  wide: 1.95,
+  overview: 3.15,
 };
 
 const ENCLOSURE_CHEERS: Record<string, string[]> = {
@@ -269,7 +270,7 @@ export class ZooBreakGame {
 
     this.scene = new THREE.Scene();
     this.scene.add(this.worldGroup);
-    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 220);
+    this.camera = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 320);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
@@ -397,10 +398,10 @@ export class ZooBreakGame {
     setActiveLevel(this.currentLevel);
     this.navGrid.rebuild();
 
-    // Lighting & extended fog (crisp even in Overview 2.35× zoom!)
+    // Lighting & extended fog (crisp even in Overview 3.15× zoom on 76x56m parks!)
     const L = this.activeBiome.lighting;
     this.scene.background = new THREE.Color(L.bgColor);
-    this.scene.fog = new THREE.Fog(L.fogColor, 55, 125);
+    this.scene.fog = new THREE.Fog(L.fogColor, 75, 190);
     this.hemi.color.setHex(L.hemiSky);
     this.hemi.groundColor.setHex(L.hemiGround);
     this.hemi.intensity = L.hemiIntensity;
@@ -421,12 +422,20 @@ export class ZooBreakGame {
         createSpectatorAnimalRig(enc.species, 0.94),
         createSpectatorAnimalRig(enc.species, 0.78),
       ];
-      const live = buildGiraffeEnclosure3D(enc.x, enc.z, enc.rx, enc.rz, animals, enc.label, pal.enclosureFloor);
+      const live = buildGiraffeEnclosure3D(
+        enc.x,
+        enc.z,
+        enc.rx,
+        enc.rz,
+        animals,
+        enc.label,
+        enc.floorColor ?? pal.enclosureFloor
+      );
       this.worldGroup.add(live.group);
       this.enclosures.push({ spec: { x: enc.x, z: enc.z, species: enc.species }, live, cheerCd: 0 });
     });
 
-    // 4. Fences, kiosk, trees, shrubs, tall grass, lampposts, exit gate
+    // 4. Fences, benches, kiosk, trees, shrubs, tall grass, lampposts, exit gate
     this.buildFencesAndProps();
     this.buildTallGrassInstanced();
 
@@ -462,7 +471,7 @@ export class ZooBreakGame {
       this.pickups.push({ id: it.id, mesh, x: it.x, z: it.z, collected: false });
     });
 
-    // 7. Spawn 1–4 independent keepers!
+    // 7. Spawn 3–6 independent keepers!
     const swGeo = new THREE.RingGeometry(0.42, 0.56, 24);
     swGeo.rotateX(-Math.PI / 2);
     this.currentLevel.keeperRoutes.forEach((route) => {
@@ -514,9 +523,9 @@ export class ZooBreakGame {
 
   private buildLevelGround(): void {
     const pal = this.activeBiome.palette;
-    const meadowTex = makeSeamlessMeadowTexture(48, 48, pal);
+    const meadowTex = makeSeamlessMeadowTexture(64, 64, pal);
     const meadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(300, 300),
+      new THREE.PlaneGeometry(420, 420),
       new THREE.MeshStandardMaterial({ map: meadowTex, roughness: 0.94 })
     );
     meadowPlane.rotation.x = -Math.PI / 2;
@@ -526,6 +535,7 @@ export class ZooBreakGame {
 
     const pathTex = makePathOverlayTexture(SLAB_W, SLAB_D, {
       paths: this.currentLevel.paths,
+      plazas: this.currentLevel.plazas,
       grassPatches: this.currentLevel.grassPatches,
       kioskPos: this.currentLevel.kioskPos,
       iceZones: this.currentLevel.iceZones,
@@ -549,19 +559,19 @@ export class ZooBreakGame {
     pathOverlay.receiveShadow = true;
     this.worldGroup.add(pathOverlay);
 
-    // Outer background park scenery ring well beyond the 48x34m park (zero awkward edge!)
+    // Outer background park scenery ring well beyond the 76x56m park (zero awkward edge!)
     const outerTrees: [number, number, number][] = [
-      [-29, -19, 1.6],
-      [-16, -21.5, 1.55],
-      [0, -22, 1.65],
-      [16, -21.2, 1.55],
-      [29, -18.5, 1.6],
-      [31, -2.5, 1.5],
-      [30, 17.5, 1.5],
-      [-31, 0, 1.55],
-      [-29, 18.5, 1.45],
-      [-12, 21, 1.45],
-      [11, 21.2, 1.48],
+      [-44, -30, 1.75],
+      [-24, -33, 1.65],
+      [0, -34, 1.75],
+      [24, -33, 1.65],
+      [44, -29, 1.75],
+      [46, -4, 1.6],
+      [45, 28, 1.6],
+      [-46, 0, 1.65],
+      [-44, 29, 1.55],
+      [-18, 33, 1.55],
+      [17, 33, 1.58],
     ];
     outerTrees.forEach(([tx, tz, sc], idx) => {
       const tree = buildSmoothPropCard('./assets/tree.png', 3.55 * sc, 3.35 * sc, -0.08);
@@ -574,14 +584,14 @@ export class ZooBreakGame {
     const rockMat = toonMat(0x9a8f7b);
     const bushMat = toonMat(pal.grassBladeColor);
     const outerProps: [number, number, number, boolean][] = [
-      [-26.5, -8, 0.8, false],
-      [-27.0, 9.0, 0.88, true],
-      [26.8, -9.0, 0.82, false],
-      [26.5, 9.8, 0.78, true],
-      [-8.8, -18.8, 0.9, true],
-      [8.8, -19.2, 0.82, false],
-      [-5.8, 18.6, 0.78, true],
-      [12.4, 18.4, 0.82, false],
+      [-41, -12, 0.9, false],
+      [-41.5, 13.5, 0.98, true],
+      [41.5, -13.5, 0.92, false],
+      [41, 14.5, 0.88, true],
+      [-13, -30, 1.0, true],
+      [13, -30.5, 0.92, false],
+      [-9, 30, 0.88, true],
+      [19, 29.8, 0.92, false],
     ];
     outerProps.forEach(([px, pz, r, isBush]) => {
       const m = new THREE.Mesh(
@@ -683,6 +693,13 @@ export class ZooBreakGame {
           });
         }
       });
+    });
+
+    this.currentLevel.benches.forEach((b) => {
+      const bench = buildParkBench3D();
+      bench.position.set(b.x, 0, b.z);
+      bench.rotation.y = b.yaw;
+      this.worldGroup.add(bench);
     });
 
     const kiosk = buildSmoothPropCard('./assets/kiosk.png', 3.1, 3.06, -0.08);
@@ -1716,6 +1733,31 @@ export class ZooBreakGame {
     return true;
   }
 
+  /**
+   * Pac-Man-style whistle convergence: when a keeper spots the player, nearby keepers
+   * within 24m converge via A* along adjacent walkways to flank and cut off escape routes!
+   */
+  private alertNearbyKeepers(spotter: KeeperAgent): void {
+    const fwdX = Math.sin(this.playerYaw);
+    const fwdZ = Math.cos(this.playerYaw);
+    let flankIdx = 0;
+    this.keepers.forEach((other) => {
+      if (other === spotter) return;
+      if (other.mode !== 'patrol' && other.mode !== 'suspicious' && other.mode !== 'search') return;
+      if (Math.hypot(other.x - this.playerX, other.z - this.playerZ) < 24.0) {
+        flankIdx += 1;
+        // Alternate flanking ahead of vs. directly toward the player (Blinky / Pinky style!)
+        const leadDist = flankIdx % 2 === 1 ? 4.2 : 0;
+        const fx = this.playerX + fwdX * leadDist;
+        const fz = this.playerZ + fwdZ * leadDist;
+        other.mode = 'search';
+        other.lastKnownPos = isWalkable(fx, fz, false) ? { x: fx, z: fz } : { x: this.playerX, z: this.playerZ };
+        other.searchTimer = 6.2;
+        other.pathRecalcTimer = 0;
+      }
+    });
+  }
+
   private updateKeeper(k: KeeperAgent, dt: number): void {
     const toPDx = this.playerX - k.x;
     const toPDz = this.playerZ - k.z;
@@ -1730,10 +1772,11 @@ export class ZooBreakGame {
     const dashing = this.dashTimer > 0;
     const clearLOS = hasLineOfSight(k.x, k.z, this.playerX, this.playerZ, this.smokeClouds);
     const stealthFactor = camo ? 0.24 : this.animalDef.stealthMult;
-    const motionBonus = !inGrass && !camo && (this.playerMoving || dashing) ? (dashing ? 1.6 : 0.9) : 0;
+    const motionBonus = !inGrass && !camo && (this.playerMoving || dashing) ? (dashing ? 2.4 : 1.3) : 0;
     const sightRange = disguised
       ? 0
-      : (this.activeBiome.getSightRange(this.playerX, this.playerZ, inGrass, this.currentLevel.lamps) + motionBonus) *
+      : (this.activeBiome.getSightRange(this.playerX, this.playerZ, inGrass, this.currentLevel.lamps) * 1.32 +
+          motionBonus) *
         stealthFactor;
 
     const hearingRadius = disguised
@@ -1741,17 +1784,19 @@ export class ZooBreakGame {
       : camo
         ? 0.72
         : dashing
-          ? 3.6
+          ? 4.6
           : inGrass
             ? this.playerMoving
-              ? 1.45
-              : 0.85
-            : (this.playerMoving ? 2.35 : 1.9) * this.animalDef.stealthMult;
+              ? 1.7
+              : 0.95
+            : (this.playerMoving ? 3.0 : 2.3) * this.animalDef.stealthMult;
     const inVisionCone =
-      !this.netted && !disguised && this.invulnTimer <= 0 && clearLOS && toPDist < sightRange && angDiff < 1.06;
+      !this.netted && !disguised && this.invulnTimer <= 0 && clearLOS && toPDist < sightRange && angDiff < 1.15;
     const heardClose =
       !this.netted && !disguised && this.invulnTimer <= 0 && toPDist < hearingRadius && (clearLOS || dashing);
-    const instantSpot = inVisionCone && toPDist < (dashing ? 4.8 : 3.6);
+    const instantSpot = inVisionCone && toPDist < (dashing ? 6.5 : 5.0);
+
+    const baseSpd = this.currentLevel.keeperSpeed;
 
     // Elephant Charge knocks keeper dizzy with BONK!
     if (
@@ -1812,9 +1857,9 @@ export class ZooBreakGame {
       k.swipeRing.visible = false;
       const awayX = toPDist > 0.01 ? -toPDx / toPDist : 1;
       const awayZ = toPDist > 0.01 ? -toPDz / toPDist : 0;
-      const fleeTargetX = Math.max(-WORLD.halfW + 1.5, Math.min(WORLD.halfW - 1.5, k.x + awayX * 5.0));
-      const fleeTargetZ = Math.max(-WORLD.halfD + 1.5, Math.min(WORLD.halfD - 1.5, k.z + awayZ * 5.0));
-      keeperWalking = this.steerKeeperToward(k, fleeTargetX, fleeTargetZ, 2.42 * 1.25, dt, true);
+      const fleeTargetX = Math.max(-WORLD.halfW + 1.5, Math.min(WORLD.halfW - 1.5, k.x + awayX * 7.0));
+      const fleeTargetZ = Math.max(-WORLD.halfD + 1.5, Math.min(WORLD.halfD - 1.5, k.z + awayZ * 7.0));
+      keeperWalking = this.steerKeeperToward(k, fleeTargetX, fleeTargetZ, baseSpd * 1.28, dt, true);
       if (k.actionTimer <= 0) {
         k.mode = 'patrol';
       }
@@ -1850,8 +1895,8 @@ export class ZooBreakGame {
       const ldz = k.swipeTarget.z - k.z;
       const ld = Math.hypot(ldx, ldz);
       if (ld > 0.92) {
-        const nx = k.x + (ldx / ld) * 1.55 * dt;
-        const nz = k.z + (ldz / ld) * 1.55 * dt;
+        const nx = k.x + (ldx / ld) * 2.1 * dt;
+        const nz = k.z + (ldz / ld) * 2.1 * dt;
         if (isWalkable(nx, k.z, false)) k.x = nx;
         if (isWalkable(k.x, nz, false)) k.z = nz;
       }
@@ -1866,14 +1911,14 @@ export class ZooBreakGame {
           !slideImmune &&
           this.invulnTimer <= 0 &&
           clearLOS &&
-          distFromImpact < 0.88;
+          distFromImpact < 0.92;
         if (hit) {
           this.applyNetCapture(k);
           return;
         } else {
           this.sfx.playNetMiss();
           this.dodgeNoticeTimer = 0.75;
-          if (slideImmune && distFromImpact < 1.1) {
+          if (slideImmune && distFromImpact < 1.15) {
             this.spawnPopup(this.playerX, 1.3, this.playerZ, 'SLIDE DODGE!', '#8ce8ff');
           }
         }
@@ -1881,7 +1926,7 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.swipeRing.visible = false;
         k.mode = 'recover';
-        k.actionTimer = 0.52;
+        k.actionTimer = 0.48;
       }
     } else if (k.mode === 'patrol') {
       k.swipeRing.visible = false;
@@ -1891,9 +1936,10 @@ export class ZooBreakGame {
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
         k.pathRecalcTimer = 0;
         this.sfx.playAlert();
+        this.alertNearbyKeepers(k);
       } else if (inVisionCone || heardClose) {
         k.mode = 'suspicious';
-        k.suspicion = 0.35;
+        k.suspicion = 0.4;
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
         this.sfx.playSuspicious();
       } else if (k.patrolPauseTimer > 0) {
@@ -1901,31 +1947,33 @@ export class ZooBreakGame {
         k.yaw += Math.sin(this.elapsed * 3.4) * 1.75 * dt;
       } else {
         const wp = k.route[k.routeIdx];
-        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.35) {
+        if (Math.hypot(wp.x - k.x, wp.z - k.z) < 0.85) {
           k.routeIdx = (k.routeIdx + 1) % k.route.length;
-          k.patrolPauseTimer = 0.85;
+          k.patrolPauseTimer = 0.35;
         } else {
-          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, 1.78, dt, false);
+          // A* roaming across curved zoo walkways so keepers cover huge Pac-Man distances smoothly!
+          keeperWalking = this.steerKeeperToward(k, wp.x, wp.z, baseSpd * 0.82, dt, true);
         }
       }
     } else if (k.mode === 'suspicious') {
       if (instantSpot) {
         k.suspicion = 1;
       } else if (inVisionCone || heardClose) {
-        k.suspicion = Math.min(1, k.suspicion + dt * (inVisionCone ? (this.playerMoving ? 2.6 : 2.1) : 1.85));
+        k.suspicion = Math.min(1, k.suspicion + dt * (inVisionCone ? (this.playerMoving ? 2.8 : 2.2) : 1.95));
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
       } else {
-        k.suspicion = Math.max(0, k.suspicion - dt * 0.45);
+        k.suspicion = Math.max(0, k.suspicion - dt * 0.42);
       }
       const toLastYaw = Math.atan2(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
       k.yaw += normalizeAngleDiff(toLastYaw, k.yaw) * Math.min(1, dt * 9);
-      if (Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z) > 0.65) {
-        keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.65, dt, true);
+      if (Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z) > 0.75) {
+        keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 0.9, dt, true);
       }
       if (k.suspicion >= 1) {
         k.mode = 'chase';
         k.pathRecalcTimer = 0;
         this.sfx.playAlert();
+        this.alertNearbyKeepers(k);
       } else if (k.suspicion <= 0) {
         k.mode = 'patrol';
       }
@@ -1941,17 +1989,17 @@ export class ZooBreakGame {
           x: k.x + (toPDx / (toPDist || 1)) * aimDist,
           z: k.z + (toPDz / (toPDist || 1)) * aimDist,
         };
-      } else if (!inVisionCone && !heardClose) {
+      } else if ((!inVisionCone && !heardClose) || (toPDist > 18.0 && !clearLOS)) {
         k.mode = 'search';
-        k.searchTimer = 3.0;
+        k.searchTimer = 5.5;
         k.pathRecalcTimer = 0;
       } else {
-        const lead = this.playerMoving && toPDist > 1.8 ? 0.55 : 0;
+        const lead = this.playerMoving && toPDist > 2.2 ? 0.85 : 0;
         const predX = this.playerX + Math.sin(this.playerYaw) * lead;
         const predZ = this.playerZ + Math.cos(this.playerYaw) * lead;
         const tx = isWalkable(predX, predZ, false) ? predX : this.playerX;
         const tz = isWalkable(predX, predZ, false) ? predZ : this.playerZ;
-        keeperWalking = this.steerKeeperToward(k, tx, tz, 2.42, dt, true);
+        keeperWalking = this.steerKeeperToward(k, tx, tz, baseSpd * 1.12, dt, true);
       }
     } else if (k.mode === 'search') {
       if (inVisionCone || heardClose) {
@@ -1959,12 +2007,13 @@ export class ZooBreakGame {
         k.lastKnownPos = { x: this.playerX, z: this.playerZ };
         k.pathRecalcTimer = 0;
         this.sfx.playAlert();
+        this.alertNearbyKeepers(k);
       } else {
         const distLast = Math.hypot(k.lastKnownPos.x - k.x, k.lastKnownPos.z - k.z);
-        if (distLast > 0.55) {
-          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, 1.92, dt, true);
+        k.searchTimer -= dt;
+        if (distLast > 0.75 && k.searchTimer > 0) {
+          keeperWalking = this.steerKeeperToward(k, k.lastKnownPos.x, k.lastKnownPos.z, baseSpd * 0.96, dt, true);
         } else {
-          k.searchTimer -= dt;
           k.yaw += Math.sin(this.elapsed * 5.2) * 1.9 * dt;
           if (k.searchTimer <= 0) k.mode = 'patrol';
         }
@@ -2301,7 +2350,7 @@ export class ZooBreakGame {
     const mz = (z: number) => ((z + WORLD.halfD) / WORLD.depth) * (H - 12) + 6;
 
     ctx.strokeStyle = 'rgba(232, 214, 174, 0.72)';
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 3.6;
     ctx.lineCap = 'round';
     this.currentLevel.paths.forEach((seg) => {
       ctx.beginPath();
@@ -2312,6 +2361,13 @@ export class ZooBreakGame {
         ctx.lineTo(mx(p.x), mz(p.z));
       }
       ctx.stroke();
+    });
+
+    ctx.fillStyle = 'rgba(232, 214, 174, 0.85)';
+    this.currentLevel.plazas.forEach((pl) => {
+      ctx.beginPath();
+      ctx.arc(mx(pl.x), mz(pl.z), Math.max(2.6, (pl.r / WORLD.width) * W), 0, Math.PI * 2);
+      ctx.fill();
     });
 
     ctx.fillStyle = 'rgba(69, 179, 182, 0.72)';

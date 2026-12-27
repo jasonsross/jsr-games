@@ -19,6 +19,19 @@ export interface EnclosureSpec {
   z: number;
   rx: number;
   rz: number;
+  floorColor?: number;
+}
+
+export interface PlazaSpec {
+  x: number;
+  z: number;
+  r: number;
+}
+
+export interface BenchSpec {
+  x: number;
+  z: number;
+  yaw: number;
 }
 
 export interface IceZoneSpec {
@@ -40,12 +53,16 @@ export interface LevelDef {
   name: string;
   subtitle: string;
   difficulty: string;
+  /** Base keeper speed (m/s) — escalates across the 6 parks just like the original! */
+  keeperSpeed: number;
   spawn: Vec2;
   gatePos: Vec2;
   freedomX: number;
   kioskPos: Vec2;
   paths: PathSegment[];
+  plazas: PlazaSpec[];
   fences: FenceRun[];
+  benches: BenchSpec[];
   grassPatches: GrassPatch[];
   /** Strictly OFF-PATH scenic ponds (never puddles on cobblestones!) */
   ponds: PondSpec[];
@@ -60,799 +77,735 @@ export interface LevelDef {
   shrubs: ShrubSpot[];
 }
 
-/**
- * All 6 full-scale 48m x 34m zoo parks (matching the spacious feel of the original game!),
- * each with 5 fenced spectator enclosures, off-path scenic ponds, distinct maze topology,
- * and escalating difficulty: 1->2->3->4->4->5 keys & 1->2->2->3->3->4 keepers.
- */
-const RAW_LEVELS: LevelDef[] = [
-  // =========================================================================
-  // PARK 1: SAVANNA (1 Key, 1 Keeper — Grand Golden-Hour Courtyard)
-  // =========================================================================
-  {
-    id: 'savanna',
-    index: 0,
-    name: 'Savanna',
-    subtitle: 'Golden Acacia Courtyard',
-    difficulty: 'Easy · 1 Key · 1 Keeper',
-    spawn: { x: -14.2, z: 2.2 },
-    gatePos: { x: 15.6, z: -0.4 },
-    freedomX: 16.8,
-    kioskPos: { x: -9.8, z: -7.6 },
-    paths: [
-      // Grand central east-west promenade
-      { a: { x: -15.2, z: 2.2 }, ctrl: { x: -4.0, z: 1.4 }, b: { x: 6.5, z: 0.2 }, halfWidth: 1.35 },
-      { a: { x: 6.5, z: 0.2 }, ctrl: { x: 11.5, z: -0.2 }, b: { x: 17.5, z: -0.4 }, halfWidth: 1.3 },
-      // Wide northern scenic loop
-      { a: { x: -11.5, z: 1.8 }, ctrl: { x: -9.5, z: -5.4 }, b: { x: -2.0, z: -5.6 }, halfWidth: 1.1 },
-      { a: { x: -2.0, z: -5.6 }, ctrl: { x: 5.5, z: -5.8 }, b: { x: 11.0, z: -0.3 }, halfWidth: 1.1 },
-      // Southern meadow loop
-      { a: { x: -8.5, z: 1.8 }, ctrl: { x: -6.5, z: 6.8 }, b: { x: 1.5, z: 6.5 }, halfWidth: 1.05 },
-      { a: { x: 1.5, z: 6.5 }, ctrl: { x: 7.5, z: 6.2 }, b: { x: 10.5, z: 0.0 }, halfWidth: 1.05 },
-      // Central north-south connector
-      { a: { x: 0.2, z: -5.5 }, ctrl: { x: 0.4, z: 0.5 }, b: { x: 0.8, z: 6.4 }, halfWidth: 1.0 },
-    ],
-    fences: [
-      { points: [{ x: -6.2, z: -2.2 }, { x: -3.2, z: -2.6 }, { x: -1.6, z: -1.8 }] },
-      { points: [{ x: 2.4, z: -2.4 }, { x: 5.8, z: -2.6 }, { x: 7.4, z: -1.8 }] },
-      { points: [{ x: -5.2, z: 3.4 }, { x: -2.2, z: 3.8 }] },
-      { points: [{ x: 3.2, z: 3.4 }, { x: 6.8, z: 3.2 }] },
-    ],
-    grassPatches: [
-      {
-        id: 'sav-w',
-        center: { x: -7.8, z: -2.8 },
-        lobes: [
-          { x: -8.1, z: -2.6, rx: 1.05, rz: 0.78 },
-          { x: -7.3, z: -3.1, rx: 0.9, rz: 0.7 },
-        ],
-      },
-      {
-        id: 'sav-c',
-        center: { x: 0.4, z: -1.5 },
-        lobes: [
-          { x: 0.2, z: -1.4, rx: 1.0, rz: 0.78 },
-          { x: 0.6, z: -1.7, rx: 0.92, rz: 0.74 },
-        ],
-      },
-      {
-        id: 'sav-s',
-        center: { x: -1.6, z: 6.2 },
-        lobes: [
-          { x: -1.9, z: 6.1, rx: 1.05, rz: 0.76 },
-          { x: -1.1, z: 6.3, rx: 0.9, rz: 0.7 },
-        ],
-      },
-      {
-        id: 'sav-e',
-        center: { x: 8.6, z: 3.2 },
-        lobes: [
-          { x: 8.3, z: 3.1, rx: 1.0, rz: 0.76 },
-          { x: 9.0, z: 3.3, rx: 0.88, rz: 0.7 },
-        ],
-      },
-      {
-        id: 'sav-ne',
-        center: { x: 6.8, z: -4.1 },
-        lobes: [{ x: 6.8, z: -4.1, rx: 1.02, rz: 0.76 }],
-      },
-    ],
-    ponds: [
-      {
-        x: 4.5,
-        z: 9.4,
-        rx: 2.6,
-        rz: 1.45,
-        rocks: [
-          { x: 2.1, z: 9.1, r: 0.52 },
-          { x: 6.9, z: 9.5, r: 0.48 },
-        ],
-        lilies: [
-          { x: 4.1, z: 9.2, r: 0.38, bloom: true },
-          { x: 5.2, z: 9.6, r: 0.3 },
-        ],
-      },
-      {
-        x: -13.6,
-        z: -5.8,
-        rx: 2.0,
-        rz: 1.25,
-        rocks: [{ x: -15.2, z: -5.6, r: 0.44 }],
-        lilies: [{ x: -13.5, z: -5.8, r: 0.32, bloom: true }],
-      },
-    ],
-    enclosures: [
-      { species: 'giraffe', label: 'GIRAFFE MEADOW', x: -11.4, z: 7.4, rx: 2.2, rz: 1.35 },
-      { species: 'lion', label: 'LION KOPJE', x: 3.8, z: -9.0, rx: 2.1, rz: 1.3 },
-      { species: 'panda', label: 'BAMBOO GROVE', x: 11.4, z: -6.8, rx: 2.05, rz: 1.28 },
-      { species: 'flamingo', label: 'FLAMINGO POOL', x: -3.2, z: 9.5, rx: 2.05, rz: 1.22 },
-      { species: 'otter', label: 'OTTER COVE', x: -4.4, z: -9.0, rx: 2.0, rz: 1.22 },
-    ],
-    lamps: [
-      { x: -10.2, z: 0.2 },
-      { x: -2.2, z: -4.2 },
-      { x: 5.2, z: -4.4 },
-      { x: -2.0, z: 4.8 },
-      { x: 6.4, z: 4.6 },
-      { x: 12.6, z: -1.8 },
-    ],
-    keys: [{ x: 4.8, z: -5.5 }],
-    items: [
-      { id: 'box', x: -6.2, z: 1.4 },
-      { id: 'espresso', x: 0.5, z: 6.2 },
-      { id: 'smoke', x: -2.0, z: -5.5 },
-      { id: 'berry', x: 7.8, z: 0.2 },
-    ],
-    keeperRoutes: [
-      [
-        { x: 10.6, z: -0.2 },
-        { x: 5.4, z: -5.4 },
-        { x: -2.0, z: -5.5 },
-        { x: 0.4, z: 0.6 },
-        { x: 0.8, z: 6.3 },
-        { x: 8.6, z: 4.2 },
-      ],
-    ],
-    trees: [
-      { x: -15.8, z: -9.2, scale: 1.35, tint: 0x4b7f36 },
-      { x: -8.2, z: -10.5, scale: 1.25, tint: 0x5c8f3b },
-      { x: -0.2, z: -10.4, scale: 1.3, tint: 0x4e8234 },
-      { x: 8.2, z: -10.2, scale: 1.25, tint: 0x5e913e },
-      { x: 15.2, z: -8.6, scale: 1.3, tint: 0x4a7b32 },
-      { x: 15.0, z: 7.8, scale: 1.2, tint: 0x629642 },
-      { x: 10.4, z: 9.6, scale: 1.15, tint: 0x588a3a },
-      { x: -15.6, z: 8.8, scale: 1.2, tint: 0x4c7e35 },
-    ],
-    shrubs: [
-      { x: -4.2, z: -2.0, scale: 1.0, kind: 'fern' },
-      { x: 4.0, z: -2.2, scale: 0.95, kind: 'bush' },
-      { x: 4.8, z: 3.4, scale: 0.9, kind: 'flowers' },
-      { x: -3.6, z: 3.5, scale: 0.95, kind: 'fern' },
-    ],
-  },
+interface RawNode {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+}
 
-  // =========================================================================
-  // PARK 2: RAINFOREST (2 Keys, 2 Keepers — Winding Canopy Maze)
-  // =========================================================================
-  {
-    id: 'rainforest',
-    index: 1,
-    name: 'Rainforest',
-    subtitle: 'Emerald Fern Canopy',
-    difficulty: 'Normal · 2 Keys · 2 Keepers',
-    spawn: { x: -14.4, z: -5.2 },
-    gatePos: { x: 15.6, z: 4.2 },
-    freedomX: 16.8,
-    kioskPos: { x: 0.0, z: -8.8 },
-    paths: [
-      { a: { x: -15.0, z: -5.2 }, ctrl: { x: -6.0, z: -5.8 }, b: { x: 3.0, z: -5.2 }, halfWidth: 1.2 },
-      { a: { x: 3.0, z: -5.2 }, ctrl: { x: 10.5, z: -5.0 }, b: { x: 11.8, z: 4.2 }, halfWidth: 1.15 },
-      { a: { x: -11.0, z: -5.2 }, ctrl: { x: -11.4, z: 1.2 }, b: { x: -9.5, z: 5.8 }, halfWidth: 1.15 },
-      { a: { x: -9.5, z: 5.8 }, ctrl: { x: -1.0, z: 6.2 }, b: { x: 11.8, z: 4.2 }, halfWidth: 1.2 },
-      { a: { x: -3.2, z: -5.4 }, ctrl: { x: -3.0, z: 0.4 }, b: { x: -2.8, z: 5.9 }, halfWidth: 1.05 },
-      { a: { x: 4.2, z: -5.2 }, ctrl: { x: 4.4, z: 0.0 }, b: { x: 4.8, z: 5.2 }, halfWidth: 1.05 },
-      { a: { x: -11.0, z: 0.4 }, ctrl: { x: 0.5, z: 0.2 }, b: { x: 11.2, z: 0.2 }, halfWidth: 1.02 },
-      { a: { x: 11.8, z: 4.2 }, ctrl: { x: 14.8, z: 4.2 }, b: { x: 17.5, z: 4.2 }, halfWidth: 1.3 },
-    ],
-    fences: [
-      { points: [{ x: -8.2, z: -2.4 }, { x: -5.2, z: -2.4 }, { x: -5.2, z: -1.2 }] },
-      { points: [{ x: -0.8, z: -2.4 }, { x: 2.2, z: -2.4 }, { x: 2.2, z: -1.2 }] },
-      { points: [{ x: 6.8, z: -2.2 }, { x: 9.2, z: -2.2 }] },
-      { points: [{ x: -7.5, z: 2.8 }, { x: -5.0, z: 2.8 }] },
-      { points: [{ x: 0.4, z: 2.6 }, { x: 2.8, z: 2.6 }] },
-    ],
-    grassPatches: [
-      { id: 'rf-1', center: { x: -7.2, z: 0.4 }, lobes: [{ x: -7.2, z: 0.4, rx: 1.2, rz: 0.9 }] },
-      { id: 'rf-2', center: { x: -3.0, z: -2.6 }, lobes: [{ x: -3.0, z: -2.6, rx: 1.15, rz: 0.85 }] },
-      { id: 'rf-3', center: { x: 1.2, z: 0.3 }, lobes: [{ x: 1.2, z: 0.3, rx: 1.25, rz: 0.9 }] },
-      { id: 'rf-4', center: { x: 4.6, z: 2.8 }, lobes: [{ x: 4.6, z: 2.8, rx: 1.15, rz: 0.85 }] },
-      { id: 'rf-5', center: { x: 9.6, z: -3.2 }, lobes: [{ x: 9.6, z: -3.2, rx: 1.15, rz: 0.85 }] },
-    ],
-    ponds: [
-      {
-        x: -14.0,
-        z: 8.6,
-        rx: 2.4,
-        rz: 1.4,
-        rocks: [{ x: -16.0, z: 8.4, r: 0.46 }],
-        lilies: [{ x: -13.8, z: 8.5, r: 0.36, bloom: true }],
-      },
-      {
-        x: 13.8,
-        z: -8.6,
-        rx: 2.2,
-        rz: 1.35,
-        rocks: [{ x: 15.6, z: -8.4, r: 0.45 }],
-        lilies: [{ x: 13.6, z: -8.5, r: 0.34, bloom: true }],
-      },
-    ],
-    enclosures: [
-      { species: 'panda', label: 'PANDA FALLS', x: -9.0, z: -9.2, rx: 2.15, rz: 1.3 },
-      { species: 'otter', label: 'RIVER OTTERS', x: -5.8, z: 9.4, rx: 2.15, rz: 1.25 },
-      { species: 'lion', label: 'CANOPY CATS', x: 6.4, z: -9.2, rx: 2.1, rz: 1.28 },
-      { species: 'giraffe', label: 'TALL CANOPY', x: 8.2, z: 9.2, rx: 2.15, rz: 1.3 },
-      { species: 'flamingo', label: 'LAGOON FLOCKS', x: 1.4, z: 9.4, rx: 2.0, rz: 1.22 },
-    ],
-    lamps: [
-      { x: -8.0, z: -6.5 },
-      { x: 2.5, z: -6.5 },
-      { x: -6.2, z: 7.0 },
-      { x: 5.5, z: 6.6 },
-      { x: 12.6, z: 2.2 },
-    ],
-    keys: [
-      { x: -3.0, z: 5.8 },
-      { x: 10.6, z: -3.2 },
-    ],
-    items: [
-      { id: 'smoke', x: -7.5, z: -5.2 },
-      { id: 'duck', x: -3.0, z: 0.4 },
-      { id: 'berry', x: 4.5, z: 5.1 },
-      { id: 'box', x: 4.2, z: -5.2 },
-      { id: 'espresso', x: -9.8, z: 5.6 },
-    ],
-    keeperRoutes: [
-      [
-        { x: 4.2, z: -5.2 },
-        { x: -3.2, z: -5.4 },
-        { x: -3.0, z: 0.4 },
-        { x: -2.8, z: 5.8 },
-        { x: 4.6, z: 5.2 },
-      ],
-      [
-        { x: 11.6, z: 4.2 },
-        { x: 11.2, z: 0.2 },
-        { x: 10.2, z: -4.2 },
-        { x: 4.2, z: -5.2 },
-        { x: 4.4, z: 0.2 },
-        { x: 4.8, z: 5.2 },
-      ],
-    ],
-    trees: [
-      { x: -16.2, z: -9.5, scale: 1.38, tint: 0x3b7a34 },
-      { x: -3.5, z: -10.5, scale: 1.3, tint: 0x45883b },
-      { x: 10.2, z: -10.4, scale: 1.35, tint: 0x367530 },
-      { x: 16.0, z: -3.2, scale: 1.25, tint: 0x428438 },
-      { x: 14.8, z: 9.2, scale: 1.25, tint: 0x3f8035 },
-      { x: -16.0, z: 1.5, scale: 1.25, tint: 0x3b7a34 },
-    ],
-    shrubs: [
-      { x: -6.8, z: -2.0, scale: 1.0, kind: 'fern' },
-      { x: 0.8, z: -2.0, scale: 1.0, kind: 'fern' },
-      { x: 7.8, z: 2.4, scale: 0.95, kind: 'flowers' },
-    ],
-  },
+interface RawParkBlueprint {
+  id: BiomeId;
+  index: number;
+  name: string;
+  subtitle: string;
+  difficulty: string;
+  worldW: number;
+  worldH: number;
+  keeperSpeed: number;
+  treeTint: number;
+  kioskPx: [number, number];
+  gatePx: [number, number];
+  nodes: RawNode[];
+  /** [fromNodeId, toNodeId, ctrlX, ctrlY, widthPx] */
+  paths: [number, number, number, number, number][];
+  /** Strictly off-path scenic garden ponds in pixel coordinates */
+  ponds: { x: number; y: number; rx: number; ry: number }[];
+  enclosures: {
+    species: SpectatorAnimalId;
+    label: string;
+    x: number;
+    y: number;
+    rx: number;
+    ry: number;
+    floorColor: number;
+  }[];
+  keyNodes: number[];
+  /** Multi-node Pac-Man-style roaming circuits */
+  keeperRoutes: number[][];
+  itemSpots: { id: ItemId; x: number; y: number }[];
+  /** Tall-grass stealth alcoves placed directly on walkway nodes/midpoints */
+  grassNodes: number[];
+  iceNodes?: number[];
+  treesPx: [number, number, number][];
+}
 
-  // =========================================================================
-  // PARK 3: COASTAL (3 Keys, 2 Keepers — Grand Harbor Boardwalk & Cove)
-  // =========================================================================
-  {
-    id: 'coastal',
-    index: 2,
-    name: 'Coastal',
-    subtitle: 'Sunlit Cove Boardwalk',
-    difficulty: 'Normal · 3 Keys · 2 Keepers',
-    spawn: { x: -14.5, z: 0.0 },
-    gatePos: { x: 15.6, z: 0.0 },
-    freedomX: 16.8,
-    kioskPos: { x: -7.5, z: -8.8 },
-    paths: [
-      // North harbor boardwalk
-      { a: { x: -15.2, z: 0.0 }, ctrl: { x: -10.5, z: -5.8 }, b: { x: 0.0, z: -5.8 }, halfWidth: 1.22 },
-      { a: { x: 0.0, z: -5.8 }, ctrl: { x: 10.2, z: -5.8 }, b: { x: 12.2, z: 0.0 }, halfWidth: 1.2 },
-      // South harbor boardwalk
-      { a: { x: -15.2, z: 0.0 }, ctrl: { x: -10.5, z: 5.8 }, b: { x: 0.0, z: 5.8 }, halfWidth: 1.22 },
-      { a: { x: 0.0, z: 5.8 }, ctrl: { x: 10.2, z: 5.8 }, b: { x: 12.2, z: 0.0 }, halfWidth: 1.2 },
-      // Three cross-piers
-      { a: { x: -7.2, z: -5.4 }, ctrl: { x: -7.2, z: 0.0 }, b: { x: -7.2, z: 5.4 }, halfWidth: 1.08 },
-      { a: { x: 0.0, z: -5.8 }, ctrl: { x: 0.0, z: 0.0 }, b: { x: 0.0, z: 5.8 }, halfWidth: 1.05 },
-      { a: { x: 7.2, z: -5.4 }, ctrl: { x: 7.2, z: 0.0 }, b: { x: 7.2, z: 5.4 }, halfWidth: 1.08 },
-      // Exit causeway
-      { a: { x: 12.2, z: 0.0 }, ctrl: { x: 14.8, z: 0.0 }, b: { x: 17.5, z: 0.0 }, halfWidth: 1.3 },
-    ],
-    fences: [
-      { points: [{ x: -5.2, z: -2.2 }, { x: -2.0, z: -2.2 }] },
-      { points: [{ x: -5.2, z: 2.2 }, { x: -2.0, z: 2.2 }] },
-      { points: [{ x: 2.0, z: -2.2 }, { x: 5.2, z: -2.2 }] },
-      { points: [{ x: 2.0, z: 2.2 }, { x: 5.2, z: 2.2 }] },
-    ],
-    grassPatches: [
-      { id: 'co-1', center: { x: -10.4, z: -3.2 }, lobes: [{ x: -10.4, z: -3.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'co-2', center: { x: -10.4, z: 3.2 }, lobes: [{ x: -10.4, z: 3.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'co-3', center: { x: 0.0, z: 0.0 }, lobes: [{ x: 0.0, z: 0.0, rx: 1.2, rz: 0.9 }] },
-      { id: 'co-4', center: { x: 9.8, z: -3.2 }, lobes: [{ x: 9.8, z: -3.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'co-5', center: { x: 9.8, z: 3.2 }, lobes: [{ x: 9.8, z: 3.2, rx: 1.15, rz: 0.85 }] },
-    ],
-    ponds: [
-      {
-        x: -3.6,
-        z: 0.0,
-        rx: 2.05,
-        rz: 1.45,
-        rocks: [
-          { x: -5.4, z: 0.0, r: 0.42 },
-          { x: -1.8, z: 0.1, r: 0.42 },
-        ],
-        lilies: [{ x: -3.5, z: 0.0, r: 0.34, bloom: true }],
-      },
-      {
-        x: 3.6,
-        z: 0.0,
-        rx: 2.05,
-        rz: 1.45,
-        rocks: [
-          { x: 1.8, z: 0.0, r: 0.42 },
-          { x: 5.4, z: -0.1, r: 0.42 },
-        ],
-        lilies: [{ x: 3.6, z: 0.0, r: 0.34, bloom: true }],
-      },
-    ],
-    enclosures: [
-      { species: 'otter', label: 'SEAL PIER', x: -1.8, z: -9.3, rx: 2.15, rz: 1.25 },
-      { species: 'flamingo', label: 'COVE BIRDS', x: 4.8, z: -9.3, rx: 2.15, rz: 1.25 },
-      { species: 'lion', label: 'ROCK PRIDE', x: -8.2, z: 9.3, rx: 2.1, rz: 1.25 },
-      { species: 'giraffe', label: 'CLIFF LOOKOUT', x: 0.0, z: 9.3, rx: 2.2, rz: 1.28 },
-      { species: 'panda', label: 'PINE RETREAT', x: 8.2, z: 9.3, rx: 2.1, rz: 1.25 },
-    ],
-    lamps: [
-      { x: -7.2, z: -7.0 },
-      { x: 0.0, z: -7.0 },
-      { x: 7.2, z: -7.0 },
-      { x: -7.2, z: 7.0 },
-      { x: 7.2, z: 7.0 },
-    ],
-    keys: [
-      { x: -7.2, z: 0.0 },
-      { x: 0.0, z: -5.8 },
-      { x: 0.0, z: 5.8 },
-    ],
-    items: [
-      { id: 'balloons', x: -7.2, z: -5.2 },
-      { id: 'airhorn', x: 7.2, z: 0.0 },
-      { id: 'espresso', x: -10.8, z: 3.4 },
-      { id: 'duck', x: 0.0, z: -2.4 },
-      { id: 'smoke', x: 7.2, z: 5.2 },
-    ],
-    keeperRoutes: [
-      [
-        { x: 7.2, z: -5.4 },
-        { x: 11.8, z: 0.0 },
-        { x: 7.2, z: -5.2 },
-        { x: 0.0, z: -5.8 },
-        { x: -7.2, z: -5.4 },
-        { x: -7.2, z: 0.0 },
-      ],
-      [
-        { x: 11.8, z: 0.0 },
-        { x: 7.2, z: 5.4 },
-        { x: 0.0, z: 5.8 },
-        { x: -7.2, z: 5.4 },
-        { x: 0.0, z: 0.0 },
-      ],
-    ],
-    trees: [
-      { x: -16.0, z: -8.6, scale: 1.25, tint: 0x5d9a54 },
-      { x: 12.6, z: -8.8, scale: 1.3, tint: 0x5d9a54 },
-      { x: 14.5, z: 8.6, scale: 1.25, tint: 0x5d9a54 },
-      { x: -15.6, z: 8.6, scale: 1.2, tint: 0x5d9a54 },
-    ],
-    shrubs: [
-      { x: -12.5, z: -5.5, scale: 0.9, kind: 'flowers' },
-      { x: 12.2, z: 5.5, scale: 0.9, kind: 'fern' },
-    ],
-  },
-
-  // =========================================================================
-  // PARK 4: DESERT (4 Keys, 3 Keepers — Sandstone Canyon Switchbacks)
-  // =========================================================================
-  {
-    id: 'desert',
-    index: 3,
-    name: 'Desert',
-    subtitle: 'Sandstone Oasis Canyon',
-    difficulty: 'Hard · 4 Keys · 3 Keepers',
-    spawn: { x: -14.4, z: 5.6 },
-    gatePos: { x: 15.6, z: -4.8 },
-    freedomX: 16.8,
-    kioskPos: { x: -11.5, z: -8.4 },
-    paths: [
-      { a: { x: -15.0, z: 5.6 }, ctrl: { x: -4.0, z: 5.8 }, b: { x: 11.2, z: 5.4 }, halfWidth: 1.2 },
-      { a: { x: -11.5, z: -5.4 }, ctrl: { x: 0.0, z: -5.6 }, b: { x: 17.5, z: -4.8 }, halfWidth: 1.2 },
-      { a: { x: -11.5, z: 5.6 }, ctrl: { x: -11.5, z: 0.0 }, b: { x: -11.5, z: -5.4 }, halfWidth: 1.1 },
-      { a: { x: -4.2, z: 5.6 }, ctrl: { x: -4.2, z: 0.0 }, b: { x: -4.2, z: -5.5 }, halfWidth: 1.05 },
-      { a: { x: 3.6, z: 5.5 }, ctrl: { x: 3.6, z: 0.0 }, b: { x: 3.6, z: -5.4 }, halfWidth: 1.05 },
-      { a: { x: 11.2, z: 5.4 }, ctrl: { x: 11.4, z: 0.2 }, b: { x: 11.4, z: -5.0 }, halfWidth: 1.1 },
-      { a: { x: -11.5, z: 0.1 }, ctrl: { x: 0.0, z: 0.1 }, b: { x: 11.4, z: 0.1 }, halfWidth: 1.02 },
-    ],
-    fences: [
-      { points: [{ x: -9.4, z: -2.4 }, { x: -6.4, z: -2.4 }, { x: -6.4, z: -1.4 }] },
-      { points: [{ x: -2.0, z: -2.5 }, { x: 1.4, z: -2.5 }] },
-      { points: [{ x: 6.0, z: -2.4 }, { x: 9.0, z: -2.4 }] },
-      { points: [{ x: -9.2, z: 2.6 }, { x: -6.2, z: 2.6 }] },
-      { points: [{ x: -2.0, z: 2.6 }, { x: 1.4, z: 2.6 }] },
-      { points: [{ x: 6.0, z: 2.6 }, { x: 9.0, z: 2.6 }] },
-    ],
-    grassPatches: [
-      { id: 'de-1', center: { x: -11.4, z: 0.1 }, lobes: [{ x: -11.4, z: 0.1, rx: 1.15, rz: 0.85 }] },
-      { id: 'de-2', center: { x: -4.2, z: 0.1 }, lobes: [{ x: -4.2, z: 0.1, rx: 1.15, rz: 0.85 }] },
-      { id: 'de-3', center: { x: 3.6, z: 0.1 }, lobes: [{ x: 3.6, z: 0.1, rx: 1.15, rz: 0.85 }] },
-      { id: 'de-4', center: { x: 11.2, z: 0.1 }, lobes: [{ x: 11.2, z: 0.1, rx: 1.15, rz: 0.85 }] },
-    ],
-    ponds: [
-      {
-        x: 0.0,
-        z: 9.4,
-        rx: 2.5,
-        rz: 1.35,
-        rocks: [
-          { x: -2.2, z: 9.2, r: 0.48 },
-          { x: 2.2, z: 9.3, r: 0.48 },
-        ],
-        lilies: [{ x: 0.0, z: 9.4, r: 0.34, bloom: true }],
-      },
-    ],
-    enclosures: [
-      { species: 'lion', label: 'DUNE PRIDE', x: -4.4, z: -9.2, rx: 2.15, rz: 1.28 },
-      { species: 'giraffe', label: 'OASIS PALMS', x: -8.6, z: 9.3, rx: 2.2, rz: 1.28 },
-      { species: 'flamingo', label: 'MIRAGE POOL', x: 3.2, z: -9.2, rx: 2.1, rz: 1.25 },
-      { species: 'panda', label: 'SHADE COURT', x: 10.6, z: -9.0, rx: 2.05, rz: 1.25 },
-      { species: 'otter', label: 'SPRING BASIN', x: 8.6, z: 9.3, rx: 2.15, rz: 1.25 },
-    ],
-    lamps: [
-      { x: -8.0, z: -6.8 },
-      { x: 0.0, z: -6.8 },
-      { x: 7.8, z: -6.6 },
-      { x: -4.2, z: 7.0 },
-      { x: 7.6, z: 6.8 },
-    ],
-    keys: [
-      { x: -11.4, z: -5.4 },
-      { x: -4.2, z: 0.1 },
-      { x: 3.6, z: 5.5 },
-      { x: 11.2, z: 0.1 },
-    ],
-    items: [
-      { id: 'whoopee', x: -4.2, z: 5.6 },
-      { id: 'smoke', x: -4.2, z: -5.4 },
-      { id: 'berry', x: 0.0, z: 0.1 },
-      { id: 'airhorn', x: 3.6, z: -5.4 },
-      { id: 'espresso', x: 11.2, z: 5.2 },
-    ],
-    keeperRoutes: [
-      [
-        { x: -4.2, z: -5.4 },
-        { x: -4.2, z: 5.6 },
-        { x: -11.5, z: 5.6 },
-        { x: -11.5, z: -5.4 },
-      ],
-      [
-        { x: 3.6, z: -5.4 },
-        { x: 3.6, z: 5.5 },
-        { x: -4.2, z: 5.5 },
-        { x: -4.2, z: 0.1 },
-        { x: 3.6, z: 0.1 },
-      ],
-      [
-        { x: 11.4, z: -5.0 },
-        { x: 11.2, z: 5.4 },
-        { x: 3.6, z: 5.4 },
-        { x: 3.6, z: -5.4 },
-      ],
-    ],
-    trees: [
-      { x: -16.0, z: -9.0, scale: 1.2, tint: 0x7b9e46 },
-      { x: 15.6, z: -8.8, scale: 1.25, tint: 0x7b9e46 },
-      { x: 15.4, z: 8.6, scale: 1.2, tint: 0x7b9e46 },
-      { x: -15.8, z: 9.0, scale: 1.15, tint: 0x7b9e46 },
-    ],
-    shrubs: [
-      { x: -7.8, z: 0.1, scale: 0.9, kind: 'bush' },
-      { x: 7.4, z: 0.1, scale: 0.9, kind: 'flowers' },
-    ],
-  },
-
-  // =========================================================================
-  // PARK 5: ALPINE (4 Keys, 3 Keepers — Snowy Pine Ridge + Natural Ice Trails)
-  // =========================================================================
-  {
-    id: 'alpine',
-    index: 4,
-    name: 'Alpine',
-    subtitle: 'Snowy Pine Ridge & Ice',
-    difficulty: 'Hard · 4 Keys · 3 Keepers',
-    spawn: { x: -14.5, z: 0.0 },
-    gatePos: { x: 15.6, z: 0.0 },
-    freedomX: 16.8,
-    kioskPos: { x: -9.6, z: -8.8 },
-    paths: [
-      // Central alpine highway (with 3 natural icy trail patches!)
-      { a: { x: -15.2, z: 0.0 }, ctrl: { x: 0.0, z: 0.0 }, b: { x: 17.5, z: 0.0 }, halfWidth: 1.25 },
-      // North snowy ridge loop
-      { a: { x: -10.8, z: 0.0 }, ctrl: { x: -9.5, z: -6.2 }, b: { x: 0.0, z: -6.2 }, halfWidth: 1.15 },
-      { a: { x: 0.0, z: -6.2 }, ctrl: { x: 9.5, z: -6.2 }, b: { x: 11.2, z: 0.0 }, halfWidth: 1.15 },
-      // South pine ridge loop
-      { a: { x: -10.8, z: 0.0 }, ctrl: { x: -9.5, z: 6.2 }, b: { x: 0.0, z: 6.2 }, halfWidth: 1.15 },
-      { a: { x: 0.0, z: 6.2 }, ctrl: { x: 9.5, z: 6.2 }, b: { x: 11.2, z: 0.0 }, halfWidth: 1.15 },
-      // Cross trails
-      { a: { x: -3.8, z: -6.0 }, ctrl: { x: -3.8, z: 0.0 }, b: { x: -3.8, z: 6.0 }, halfWidth: 1.05 },
-      { a: { x: 4.2, z: -6.0 }, ctrl: { x: 4.2, z: 0.0 }, b: { x: 4.2, z: 6.0 }, halfWidth: 1.05 },
-    ],
-    fences: [
-      { points: [{ x: -8.2, z: -2.6 }, { x: -5.8, z: -2.6 }] },
-      { points: [{ x: -1.8, z: -2.6 }, { x: 2.2, z: -2.6 }] },
-      { points: [{ x: 6.2, z: -2.6 }, { x: 8.6, z: -2.6 }] },
-      { points: [{ x: -8.2, z: 2.6 }, { x: -5.8, z: 2.6 }] },
-      { points: [{ x: -1.8, z: 2.6 }, { x: 2.2, z: 2.6 }] },
-      { points: [{ x: 6.2, z: 2.6 }, { x: 8.6, z: 2.6 }] },
-    ],
-    grassPatches: [
-      { id: 'al-1', center: { x: -7.5, z: -4.2 }, lobes: [{ x: -7.5, z: -4.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'al-2', center: { x: -7.5, z: 4.2 }, lobes: [{ x: -7.5, z: 4.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'al-3', center: { x: 0.2, z: 0.0 }, lobes: [{ x: 0.2, z: 0.0, rx: 1.2, rz: 0.85 }] },
-      { id: 'al-4', center: { x: 8.0, z: -4.2 }, lobes: [{ x: 8.0, z: -4.2, rx: 1.15, rz: 0.85 }] },
-      { id: 'al-5', center: { x: 8.0, z: 4.2 }, lobes: [{ x: 8.0, z: 4.2, rx: 1.15, rz: 0.85 }] },
-    ],
-    iceZones: [
-      { x: -6.8, z: 0.0, rx: 1.7, rz: 1.05 },
-      { x: 0.2, z: -6.2, rx: 1.9, rz: 1.0 },
-      { x: 7.4, z: 0.0, rx: 1.7, rz: 1.05 },
-    ],
-    ponds: [
-      {
-        x: 9.8,
-        z: -9.2,
-        rx: 2.3,
-        rz: 1.3,
-        rocks: [
-          { x: 7.8, z: -9.0, r: 0.45 },
-          { x: 11.8, z: -9.1, r: 0.45 },
-        ],
-        lilies: [],
-      },
-    ],
-    enclosures: [
-      { species: 'panda', label: 'PINE LODGE', x: -8.6, z: 9.3, rx: 2.15, rz: 1.28 },
-      { species: 'otter', label: 'GLACIER COVE', x: 0.0, z: 9.4, rx: 2.15, rz: 1.25 },
-      { species: 'giraffe', label: 'SNOW RIDGE', x: -2.2, z: -9.4, rx: 2.15, rz: 1.28 },
-      { species: 'lion', label: 'CLIFF DEN', x: 4.0, z: -9.4, rx: 2.1, rz: 1.25 },
-      { species: 'flamingo', label: 'HOT SPRING', x: 8.6, z: 9.3, rx: 2.15, rz: 1.25 },
-    ],
-    lamps: [
-      { x: -8.5, z: -1.8 },
-      { x: 0.0, z: -7.5 },
-      { x: 0.0, z: 7.5 },
-      { x: 8.5, z: 1.8 },
-      { x: 12.8, z: -1.8 },
-    ],
-    keys: [
-      { x: -3.8, z: 0.0 },
-      { x: 0.0, z: -6.2 },
-      { x: 0.0, z: 6.2 },
-      { x: 11.0, z: 0.0 },
-    ],
-    items: [
-      { id: 'balloons', x: -3.8, z: 5.8 },
-      { id: 'duck', x: 4.2, z: -5.8 },
-      { id: 'espresso', x: -3.8, z: -5.8 },
-      { id: 'whoopee', x: 4.2, z: 0.0 },
-      { id: 'smoke', x: 4.2, z: 5.8 },
-    ],
-    keeperRoutes: [
-      [
-        { x: 0.0, z: -6.2 },
-        { x: 10.6, z: -3.0 },
-        { x: 11.0, z: 0.0 },
-        { x: 4.2, z: 0.0 },
-        { x: -3.8, z: -5.8 },
-      ],
-      [
-        { x: 11.0, z: 0.0 },
-        { x: 10.2, z: 4.2 },
-        { x: 0.0, z: 6.2 },
-        { x: -3.8, z: 5.8 },
-        { x: -3.8, z: 0.0 },
-      ],
-      [
-        { x: 4.2, z: 5.8 },
-        { x: 4.2, z: -5.8 },
-        { x: -3.8, z: -5.8 },
-        { x: -3.8, z: 5.8 },
-      ],
-    ],
-    trees: [
-      { x: -16.0, z: -8.8, scale: 1.35, tint: 0x3b6e56 },
-      { x: 15.2, z: -8.6, scale: 1.3, tint: 0x3b6e56 },
-      { x: 15.4, z: 8.6, scale: 1.25, tint: 0x3b6e56 },
-      { x: -15.8, z: 8.8, scale: 1.25, tint: 0x3b6e56 },
-    ],
-    shrubs: [
-      { x: 0.2, z: -2.6, scale: 0.9, kind: 'bush' },
-      { x: 0.2, z: 2.6, scale: 0.9, kind: 'bush' },
-    ],
-  },
-
-  // =========================================================================
-  // PARK 6: TWILIGHT FINALE (5 Keys, 4 Flashlight Keepers — Shadow Stealth!)
-  // =========================================================================
-  {
-    id: 'twilight',
-    index: 5,
-    name: 'Twilight',
-    subtitle: 'Moonlit Flashlight Finale',
-    difficulty: 'Finale · 5 Keys · 4 Keepers',
-    spawn: { x: -14.5, z: 5.4 },
-    gatePos: { x: 15.6, z: 0.0 },
-    freedomX: 16.8,
-    kioskPos: { x: -11.4, z: -8.6 },
-    paths: [
-      { a: { x: -15.2, z: 5.4 }, ctrl: { x: -2.0, z: 5.6 }, b: { x: 11.4, z: 5.2 }, halfWidth: 1.2 },
-      { a: { x: -12.0, z: -5.4 }, ctrl: { x: 0.0, z: -5.6 }, b: { x: 11.4, z: -5.2 }, halfWidth: 1.2 },
-      { a: { x: -11.6, z: -5.4 }, ctrl: { x: -11.6, z: 0.0 }, b: { x: -11.6, z: 5.4 }, halfWidth: 1.12 },
-      { a: { x: -4.0, z: -5.5 }, ctrl: { x: -4.0, z: 0.0 }, b: { x: -4.0, z: 5.5 }, halfWidth: 1.08 },
-      { a: { x: 4.0, z: -5.4 }, ctrl: { x: 4.0, z: 0.0 }, b: { x: 4.0, z: 5.4 }, halfWidth: 1.08 },
-      { a: { x: 11.4, z: -5.2 }, ctrl: { x: 11.8, z: 0.0 }, b: { x: 11.4, z: 5.2 }, halfWidth: 1.15 },
-      { a: { x: -11.6, z: 0.0 }, ctrl: { x: 0.0, z: 0.0 }, b: { x: 17.5, z: 0.0 }, halfWidth: 1.12 },
-    ],
-    fences: [
-      { points: [{ x: -9.4, z: -2.5 }, { x: -6.2, z: -2.5 }] },
-      { points: [{ x: -1.8, z: -2.5 }, { x: 1.8, z: -2.5 }] },
-      { points: [{ x: 6.2, z: -2.5 }, { x: 9.2, z: -2.5 }] },
-      { points: [{ x: -9.4, z: 2.5 }, { x: -6.2, z: 2.5 }] },
-      { points: [{ x: -1.8, z: 2.5 }, { x: 1.8, z: 2.5 }] },
-      { points: [{ x: 6.2, z: 2.5 }, { x: 9.2, z: 2.5 }] },
-    ],
-    grassPatches: [
-      { id: 'tw-1', center: { x: -11.6, z: 0.0 }, lobes: [{ x: -11.6, z: 0.0, rx: 1.15, rz: 0.85 }] },
-      { id: 'tw-2', center: { x: -4.0, z: 0.0 }, lobes: [{ x: -4.0, z: 0.0, rx: 1.15, rz: 0.85 }] },
-      { id: 'tw-3', center: { x: 4.0, z: 0.0 }, lobes: [{ x: 4.0, z: 0.0, rx: 1.15, rz: 0.85 }] },
-      { id: 'tw-4', center: { x: 11.4, z: 0.0 }, lobes: [{ x: 11.4, z: 0.0, rx: 1.15, rz: 0.85 }] },
-    ],
-    ponds: [
-      {
-        x: -7.8,
-        z: 9.4,
-        rx: 2.3,
-        rz: 1.3,
-        rocks: [{ x: -9.8, z: 9.3, r: 0.44 }],
-        lilies: [{ x: -7.8, z: 9.4, r: 0.34, bloom: true }],
-      },
-    ],
-    enclosures: [
-      { species: 'panda', label: 'LANTERN GROVE', x: -4.4, z: -9.3, rx: 2.15, rz: 1.28 },
-      { species: 'otter', label: 'MOON KOI POOL', x: 3.2, z: -9.3, rx: 2.15, rz: 1.25 },
-      { species: 'flamingo', label: 'DUSK LAGOON', x: 10.6, z: -9.0, rx: 2.1, rz: 1.25 },
-      { species: 'lion', label: 'NIGHT PRIDE', x: 0.4, z: 9.4, rx: 2.2, rz: 1.28 },
-      { species: 'giraffe', label: 'STAR MEADOW', x: 8.8, z: 9.3, rx: 2.15, rz: 1.28 },
-    ],
-    lamps: [
-      { x: -7.8, z: -6.5 },
-      { x: 0.0, z: -6.5 },
-      { x: 7.8, z: -6.5 },
-      { x: -7.8, z: 6.5 },
-      { x: 0.0, z: 6.5 },
-      { x: 7.8, z: 6.5 },
-      { x: 13.0, z: -1.8 },
-    ],
-    keys: [
-      { x: -11.6, z: -5.4 },
-      { x: -4.0, z: 5.5 },
-      { x: 0.0, z: -5.5 },
-      { x: 4.0, z: 5.4 },
-      { x: 11.4, z: -5.2 },
-    ],
-    items: [
-      { id: 'box', x: -7.8, z: 5.4 },
-      { id: 'airhorn', x: -4.0, z: -5.4 },
-      { id: 'balloons', x: 11.4, z: 5.2 },
-      { id: 'whoopee', x: 0.0, z: 0.0 },
-      { id: 'duck', x: 4.0, z: -5.4 },
-      { id: 'smoke', x: -4.0, z: 0.0 },
-    ],
-    keeperRoutes: [
-      [
-        { x: -4.0, z: -5.5 },
-        { x: -11.6, z: -5.4 },
-        { x: -11.6, z: 0.0 },
-        { x: -4.0, z: 0.0 },
-      ],
-      [
-        { x: 4.0, z: -5.4 },
-        { x: -4.0, z: -5.5 },
-        { x: -4.0, z: 5.5 },
-        { x: 4.0, z: 5.4 },
-      ],
-      [
-        { x: 11.4, z: -5.2 },
-        { x: 4.0, z: -5.4 },
-        { x: 4.0, z: 0.0 },
-        { x: 11.4, z: 0.0 },
-      ],
-      [
-        { x: 11.4, z: 5.2 },
-        { x: 4.0, z: 5.4 },
-        { x: 4.0, z: 0.0 },
-        { x: 11.4, z: 0.0 },
-      ],
-    ],
-    trees: [
-      { x: -16.0, z: -9.0, scale: 1.32, tint: 0x2c4e42 },
-      { x: 15.6, z: -8.6, scale: 1.28, tint: 0x2c4e42 },
-      { x: 15.6, z: 8.6, scale: 1.25, tint: 0x2c4e42 },
-      { x: -15.8, z: 9.0, scale: 1.22, tint: 0x2c4e42 },
-    ],
-    shrubs: [
-      { x: -7.8, z: 0.0, scale: 0.95, kind: 'fern' },
-      { x: 7.8, z: 0.0, scale: 0.95, kind: 'fern' },
-    ],
-  },
-];
+const PX_PER_M = 30;
 
 /**
- * Scales every park cleanly from the base 36m×24m design coordinates to the full
- * 48m×34m spacious park world so walkways, enclosures, stealth loops, and sightlines
- * match the expansive scale of the original Zoo Break!
+ * Converts an original full-scale Zoo Break node-graph park (1820x1360 up to 2220x1620 px)
+ * into our 3D 76m x 56m world at 1m = 30px, filling interior blocks with real zoo exhibits,
+ * plazas, benches, lampposts, off-path scenic ponds, and zero pointless floating fences!
  */
-function scaleLevel(lvl: LevelDef, sx = 1.33, sz = 1.38): LevelDef {
-  const sVec = (v: Vec2): Vec2 => ({ x: +(v.x * sx).toFixed(2), z: +(v.z * sz).toFixed(2) });
+function buildZooPark(bp: RawParkBlueprint): LevelDef {
+  const cx = bp.worldW / 2;
+  const cy = bp.worldH / 2;
+  const toWorld = (px: number, py: number): Vec2 => ({
+    x: +((px - cx) / PX_PER_M).toFixed(2),
+    z: +((py - cy) / PX_PER_M).toFixed(2),
+  });
+  const nodeMap = new Map<number, RawNode>();
+  bp.nodes.forEach((n) => nodeMap.set(n.id, n));
+
+  const spawnNode = bp.nodes[0];
+  const spawn = toWorld(spawnNode.x, spawnNode.y);
+  const gatePos = toWorld(bp.gatePx[0], bp.gatePx[1]);
+  const freedomX = +(gatePos.x + 2.8).toFixed(2);
+  const kioskPos = toWorld(bp.kioskPx[0], bp.kioskPx[1]);
+
+  const paths: PathSegment[] = bp.paths.map(([aId, bId, ctrlX, ctrlY, wPx]) => {
+    const na = nodeMap.get(aId)!;
+    const nb = nodeMap.get(bId)!;
+    return {
+      a: toWorld(na.x, na.y),
+      ctrl: toWorld(ctrlX, ctrlY),
+      b: toWorld(nb.x, nb.y),
+      halfWidth: +((wPx / PX_PER_M) * 0.56).toFixed(2),
+    };
+  });
+
+  const plazas: PlazaSpec[] = bp.nodes.map((n) => {
+    const p = toWorld(n.x, n.y);
+    return { x: p.x, z: p.z, r: +((n.r / PX_PER_M) * 0.85).toFixed(2) };
+  });
+
+  const enclosures: EnclosureSpec[] = bp.enclosures.map((e) => {
+    const p = toWorld(e.x, e.y);
+    return {
+      species: e.species,
+      label: e.label,
+      x: p.x,
+      z: p.z,
+      rx: +((e.rx / PX_PER_M) * 0.88).toFixed(2),
+      rz: +((e.ry / PX_PER_M) * 0.88).toFixed(2),
+      floorColor: e.floorColor,
+    };
+  });
+
+  const ponds: PondSpec[] = bp.ponds.map((pd) => {
+    const p = toWorld(pd.x, pd.y);
+    const rx = +(pd.rx / PX_PER_M).toFixed(2);
+    const rz = +(pd.ry / PX_PER_M).toFixed(2);
+    return {
+      x: p.x,
+      z: p.z,
+      rx,
+      rz,
+      rocks: [
+        { x: +(p.x - rx * 0.88).toFixed(2), z: +(p.z - rz * 0.15).toFixed(2), r: 0.52 },
+        { x: +(p.x + rx * 0.85).toFixed(2), z: +(p.z + rz * 0.22).toFixed(2), r: 0.46 },
+      ],
+      lilies:
+        bp.id === 'alpine'
+          ? []
+          : [
+              { x: +(p.x - rx * 0.22).toFixed(2), z: +(p.z - rz * 0.1).toFixed(2), r: 0.36, bloom: true },
+              { x: +(p.x + rx * 0.28).toFixed(2), z: +(p.z + rz * 0.18).toFixed(2), r: 0.28 },
+            ],
+    };
+  });
+
+  // Tall-grass stealth alcoves placed cleanly along walkway nodes (never off-path!)
+  const grassPatches: GrassPatch[] = bp.grassNodes.map((nid, idx) => {
+    const n = nodeMap.get(nid)!;
+    const p = toWorld(n.x, n.y);
+    return {
+      id: `${bp.id}-g${idx}`,
+      center: p,
+      lobes: [
+        { x: +(p.x - 0.55).toFixed(2), z: +(p.z - 0.35).toFixed(2), rx: 1.25, rz: 0.95 },
+        { x: +(p.x + 0.55).toFixed(2), z: +(p.z + 0.35).toFixed(2), rx: 1.15, rz: 0.9 },
+      ],
+    };
+  });
+
+  const iceZones: IceZoneSpec[] | undefined = bp.iceNodes
+    ? bp.iceNodes.map((nid) => {
+        const n = nodeMap.get(nid)!;
+        const p = toWorld(n.x, n.y);
+        return { x: p.x, z: p.z, rx: 3.1, rz: 2.2 };
+      })
+    : undefined;
+
+  const keys: Vec2[] = bp.keyNodes.map((nid) => {
+    const n = nodeMap.get(nid)!;
+    return toWorld(n.x, n.y);
+  });
+
+  const items: ItemSpawnSpec[] = bp.itemSpots.map((it) => ({
+    id: it.id,
+    ...toWorld(it.x, it.y),
+  }));
+
+  const keeperRoutes: Vec2[][] = bp.keeperRoutes.map((route) =>
+    route.map((nid) => {
+      const n = nodeMap.get(nid)!;
+      return toWorld(n.x, n.y);
+    })
+  );
+
+  // Place lampposts & park benches neatly around plazas so the zoo feels lived-in & realistic
+  const lamps: Vec2[] = [];
+  const benches: BenchSpec[] = [];
+  const shrubs: ShrubSpot[] = [];
+  bp.nodes.forEach((n, idx) => {
+    if (idx === 0 || idx >= bp.nodes.length - 1) return;
+    const p = toWorld(n.x, n.y);
+    const r = (n.r / PX_PER_M) * 0.85;
+    if (idx % 2 === 1) {
+      lamps.push({ x: +(p.x - r * 0.72).toFixed(2), z: +(p.z - r * 0.78).toFixed(2) });
+    }
+    if (idx % 2 === 0) {
+      benches.push({ x: +(p.x + r * 0.75).toFixed(2), z: +(p.z - r * 0.72).toFixed(2), yaw: -0.65 });
+      shrubs.push({
+        x: +(p.x - r * 0.92).toFixed(2),
+        z: +(p.z + r * 0.82).toFixed(2),
+        scale: 0.95,
+        kind: idx % 4 === 0 ? 'flowers' : 'fern',
+      });
+    }
+  });
+
+  const trees: TreeSpot[] = bp.treesPx.map(([tx, ty, sc]) => ({
+    ...toWorld(tx, ty),
+    scale: sc,
+    tint: bp.treeTint,
+  }));
+
   return {
-    ...lvl,
-    spawn: sVec(lvl.spawn),
-    gatePos: sVec(lvl.gatePos),
-    freedomX: +(lvl.freedomX * sx).toFixed(2),
-    kioskPos: sVec(lvl.kioskPos),
-    paths: lvl.paths.map((p) => ({
-      a: sVec(p.a),
-      ctrl: sVec(p.ctrl),
-      b: sVec(p.b),
-      halfWidth: +(p.halfWidth * 1.12).toFixed(2),
-    })),
-    fences: lvl.fences.map((f) => ({ points: f.points.map(sVec) })),
-    grassPatches: lvl.grassPatches.map((gp) => ({
-      id: gp.id,
-      center: sVec(gp.center),
-      lobes: gp.lobes.map((l) => ({
-        x: +(l.x * sx).toFixed(2),
-        z: +(l.z * sz).toFixed(2),
-        rx: +(l.rx * 1.15).toFixed(2),
-        rz: +(l.rz * 1.15).toFixed(2),
-      })),
-    })),
-    ponds: lvl.ponds.map((p) => ({
-      x: +(p.x * sx).toFixed(2),
-      z: +(p.z * sz).toFixed(2),
-      rx: +(p.rx * 1.24).toFixed(2),
-      rz: +(p.rz * 1.24).toFixed(2),
-      rocks: p.rocks.map((r) => ({ x: +(r.x * sx).toFixed(2), z: +(r.z * sz).toFixed(2), r: +(r.r * 1.12).toFixed(2) })),
-      lilies: p.lilies.map((l) => ({
-        x: +(l.x * sx).toFixed(2),
-        z: +(l.z * sz).toFixed(2),
-        r: +(l.r * 1.12).toFixed(2),
-        bloom: l.bloom,
-      })),
-    })),
-    iceZones: lvl.iceZones?.map((iz) => ({
-      x: +(iz.x * sx).toFixed(2),
-      z: +(iz.z * sz).toFixed(2),
-      rx: +(iz.rx * 1.22).toFixed(2),
-      rz: +(iz.rz * 1.18).toFixed(2),
-    })),
-    enclosures: lvl.enclosures.map((e) => ({
-      ...e,
-      x: +(e.x * sx).toFixed(2),
-      z: +(e.z * sz).toFixed(2),
-      rx: +(e.rx * 1.22).toFixed(2),
-      rz: +(e.rz * 1.22).toFixed(2),
-    })),
-    lamps: lvl.lamps.map(sVec),
-    keys: lvl.keys.map(sVec),
-    items: lvl.items.map((it) => ({ id: it.id, ...sVec(it) })),
-    keeperRoutes: lvl.keeperRoutes.map((route) => route.map(sVec)),
-    trees: lvl.trees.map((t) => ({ ...t, ...sVec(t), scale: +(t.scale * 1.08).toFixed(2) })),
-    shrubs: lvl.shrubs.map((s) => ({ ...s, ...sVec(s) })),
+    id: bp.id,
+    index: bp.index,
+    name: bp.name,
+    subtitle: bp.subtitle,
+    difficulty: bp.difficulty,
+    keeperSpeed: bp.keeperSpeed,
+    spawn,
+    gatePos,
+    freedomX,
+    kioskPos,
+    paths,
+    plazas,
+    fences: [], // Zero random floating fences — real zoo enclosures provide authentic fenced boundaries!
+    benches,
+    grassPatches,
+    ponds,
+    iceZones,
+    enclosures,
+    lamps,
+    keys,
+    items,
+    keeperRoutes,
+    trees,
+    shrubs,
   };
 }
 
-export const LEVELS: LevelDef[] = RAW_LEVELS.map((l) => scaleLevel(l));
+/**
+ * All 6 full-scale original Zoo Break parks (up to 74m x 54m!), featuring:
+ * - Real zoo node-and-plaza walkway networks (Open Courtyard, Serpentine Canopy, Pier & Islands,
+ *   Sandstone Labyrinth, Terrace Switchbacks, Lantern Ring)
+ * - Interior fenced animal exhibits right between the walkways (zero pointless floating fences!)
+ * - Strictly off-path scenic garden ponds
+ * - Escalating Pac-Man-style patrolling & converging keeper rosters: 3 -> 4 -> 5 -> 5 -> 6 -> 6 keepers
+ * - Escalating key progression: 1 -> 2 -> 3 -> 4 -> 4 -> 5 keys
+ */
+export const LEVELS: LevelDef[] = [
+  // =========================================================================
+  // PARK 1: SAVANNA — Open Courtyard (61m x 45m · 1 Key · 3 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'savanna',
+    index: 0,
+    name: 'Savanna',
+    subtitle: 'Open Courtyard · Diamond Loops',
+    difficulty: 'Easy · 1 Key · 3 Keepers',
+    worldW: 1820,
+    worldH: 1360,
+    keeperSpeed: 2.55,
+    treeTint: 0x4e8234,
+    kioskPx: [230, 310],
+    gatePx: [1580, 660],
+    nodes: [
+      { id: 0, x: 180, y: 660, r: 92 },
+      { id: 1, x: 470, y: 410, r: 78 },
+      { id: 2, x: 520, y: 930, r: 78 },
+      { id: 3, x: 880, y: 260, r: 82 },
+      { id: 4, x: 870, y: 670, r: 104 },
+      { id: 5, x: 930, y: 1090, r: 80 },
+      { id: 6, x: 1260, y: 400, r: 80 },
+      { id: 7, x: 1260, y: 920, r: 80 },
+      { id: 8, x: 1580, y: 660, r: 96 },
+      { id: 9, x: 1740, y: 660, r: 76 },
+    ],
+    paths: [
+      [0, 1, 250, 470, 96],
+      [0, 2, 240, 880, 96],
+      [1, 3, 620, 260, 90],
+      [1, 4, 650, 560, 94],
+      [2, 4, 690, 770, 92],
+      [2, 5, 670, 1080, 90],
+      [3, 6, 1110, 250, 90],
+      [4, 6, 1080, 540, 92],
+      [4, 7, 1080, 810, 92],
+      [5, 7, 1130, 1080, 90],
+      [6, 8, 1490, 460, 94],
+      [7, 8, 1490, 880, 94],
+      [3, 4, 830, 460, 86],
+      [8, 9, 1660, 660, 108],
+    ],
+    ponds: [
+      { x: 250, y: 1120, rx: 95, ry: 60 },
+      { x: 1540, y: 1120, rx: 90, ry: 58 },
+    ],
+    enclosures: [
+      { species: 'giraffe', label: 'GIRAFFE MEADOW', x: 465, y: 660, rx: 132, ry: 82, floorColor: 0xbab067 },
+      { species: 'flamingo', label: 'FLAMINGO POOL', x: 640, y: 1230, rx: 115, ry: 60, floorColor: 0x43a4bf },
+      { species: 'lion', label: 'LION KOPJE', x: 1160, y: 130, rx: 118, ry: 62, floorColor: 0xc7aa6c },
+      { species: 'panda', label: 'BAMBOO GROVE', x: 1270, y: 660, rx: 128, ry: 82, floorColor: 0x6aa454 },
+      { species: 'otter', label: 'OTTER COVE', x: 560, y: 145, rx: 112, ry: 60, floorColor: 0x3e9fb8 },
+    ],
+    keyNodes: [3],
+    keeperRoutes: [
+      [1, 3, 6, 4],
+      [4, 7, 5, 2],
+      [6, 8, 7, 4, 3],
+    ],
+    itemSpots: [
+      { id: 'box', x: 470, y: 410 },
+      { id: 'espresso', x: 520, y: 930 },
+      { id: 'smoke', x: 870, y: 670 },
+      { id: 'duck', x: 1260, y: 400 },
+      { id: 'berry', x: 1260, y: 920 },
+      { id: 'whoopee', x: 930, y: 1090 },
+    ],
+    grassNodes: [1, 2, 4, 5, 6, 7],
+    treesPx: [
+      [150, 170, 1.35],
+      [880, 80, 1.25],
+      [1520, 190, 1.35],
+      [1680, 360, 1.2],
+      [1680, 960, 1.2],
+      [1240, 1230, 1.28],
+      [160, 960, 1.2],
+    ],
+  }),
+
+  // =========================================================================
+  // PARK 2: RAINFOREST — Serpentine Canopy (71m x 50m · 2 Keys · 4 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'rainforest',
+    index: 1,
+    name: 'Rainforest',
+    subtitle: 'Serpentine Canopy · Winding Trails',
+    difficulty: 'Normal · 2 Keys · 4 Keepers',
+    worldW: 2140,
+    worldH: 1500,
+    keeperSpeed: 2.75,
+    treeTint: 0x3b7a34,
+    kioskPx: [420, 175],
+    gatePx: [1860, 740],
+    nodes: [
+      { id: 0, x: 180, y: 320, r: 92 },
+      { id: 1, x: 250, y: 760, r: 82 },
+      { id: 2, x: 440, y: 1160, r: 82 },
+      { id: 3, x: 740, y: 820, r: 86 },
+      { id: 4, x: 780, y: 300, r: 84 },
+      { id: 5, x: 1120, y: 560, r: 96 },
+      { id: 6, x: 1160, y: 1160, r: 84 },
+      { id: 7, x: 1500, y: 860, r: 88 },
+      { id: 8, x: 1520, y: 320, r: 84 },
+      { id: 9, x: 1860, y: 740, r: 96 },
+      { id: 10, x: 2040, y: 740, r: 76 },
+    ],
+    paths: [
+      [0, 1, 150, 540, 94],
+      [1, 2, 260, 1040, 92],
+      [2, 3, 620, 1060, 90],
+      [3, 4, 660, 540, 90],
+      [4, 5, 1040, 280, 90],
+      [5, 6, 1040, 920, 90],
+      [6, 7, 1380, 1090, 90],
+      [7, 8, 1620, 560, 90],
+      [8, 9, 1810, 440, 94],
+      [9, 10, 1950, 740, 108],
+      [1, 3, 500, 790, 82],
+      [3, 5, 940, 660, 80],
+      [5, 7, 1320, 690, 80],
+    ],
+    ponds: [
+      { x: 180, y: 1320, rx: 95, ry: 60 },
+      { x: 1920, y: 210, rx: 95, ry: 60 },
+    ],
+    enclosures: [
+      { species: 'panda', label: 'PANDA FALLS', x: 470, y: 455, rx: 112, ry: 72, floorColor: 0x539150 },
+      { species: 'otter', label: 'RIVER OTTERS', x: 780, y: 1300, rx: 118, ry: 62, floorColor: 0x308a9e },
+      { species: 'lion', label: 'CANOPY CATS', x: 1180, y: 155, rx: 112, ry: 58, floorColor: 0xb5995d },
+      { species: 'giraffe', label: 'TALL CANOPY', x: 1715, y: 1220, rx: 114, ry: 68, floorColor: 0x8fa154 },
+      { species: 'flamingo', label: 'LAGOON FLOCKS', x: 1290, y: 410, rx: 92, ry: 54, floorColor: 0x308a9e },
+    ],
+    keyNodes: [4, 7],
+    keeperRoutes: [
+      [1, 2, 3, 4],
+      [3, 4, 5, 6],
+      [5, 6, 7, 8],
+      [7, 8, 9, 5, 3],
+    ],
+    itemSpots: [
+      { id: 'smoke', x: 250, y: 760 },
+      { id: 'duck', x: 440, y: 1160 },
+      { id: 'espresso', x: 740, y: 820 },
+      { id: 'box', x: 1120, y: 560 },
+      { id: 'berry', x: 1160, y: 1160 },
+      { id: 'whoopee', x: 1520, y: 320 },
+    ],
+    grassNodes: [1, 2, 3, 5, 6, 8],
+    treesPx: [
+      [140, 120, 1.4],
+      [840, 110, 1.3],
+      [1580, 120, 1.35],
+      [1960, 1080, 1.3],
+      [1400, 1340, 1.25],
+      [420, 1380, 1.25],
+    ],
+  }),
+
+  // =========================================================================
+  // PARK 3: COASTAL — Pier & Islands (74m x 50m · 3 Keys · 5 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'coastal',
+    index: 2,
+    name: 'Coastal',
+    subtitle: 'Pier & Islands · Harbor Boardwalk',
+    difficulty: 'Normal · 3 Keys · 5 Keepers',
+    worldW: 2220,
+    worldH: 1500,
+    keeperSpeed: 2.95,
+    treeTint: 0x4f9152,
+    kioskPx: [310, 260],
+    gatePx: [1940, 750],
+    nodes: [
+      { id: 0, x: 210, y: 750, r: 96 },
+      { id: 1, x: 430, y: 750, r: 84 },
+      { id: 2, x: 780, y: 320, r: 84 },
+      { id: 3, x: 780, y: 1180, r: 84 },
+      { id: 4, x: 1060, y: 750, r: 120 },
+      { id: 5, x: 1380, y: 300, r: 84 },
+      { id: 6, x: 1380, y: 1200, r: 84 },
+      { id: 7, x: 1640, y: 750, r: 94 },
+      { id: 8, x: 1940, y: 750, r: 96 },
+      { id: 9, x: 2120, y: 750, r: 76 },
+    ],
+    paths: [
+      [0, 1, 320, 750, 92],
+      [1, 2, 480, 440, 84],
+      [1, 3, 480, 1060, 84],
+      [1, 4, 740, 750, 86],
+      [2, 4, 980, 460, 84],
+      [3, 4, 980, 1040, 84],
+      [2, 5, 1080, 250, 82],
+      [3, 6, 1080, 1250, 82],
+      [4, 5, 1260, 480, 84],
+      [4, 6, 1260, 1020, 84],
+      [4, 7, 1350, 750, 86],
+      [5, 7, 1580, 480, 84],
+      [6, 7, 1580, 1020, 84],
+      [7, 8, 1790, 750, 96],
+      [8, 9, 2030, 750, 108],
+    ],
+    ponds: [
+      { x: 300, y: 1260, rx: 105, ry: 64 },
+      { x: 1780, y: 1240, rx: 105, ry: 64 },
+    ],
+    enclosures: [
+      { species: 'otter', label: 'SEAL PIER', x: 1060, y: 455, rx: 92, ry: 50, floorColor: 0x2480a3 },
+      { species: 'flamingo', label: 'COVE BIRDS', x: 1060, y: 1045, rx: 96, ry: 52, floorColor: 0x2c8fb2 },
+      { species: 'lion', label: 'ROCK PRIDE', x: 1060, y: 115, rx: 104, ry: 50, floorColor: 0xc4ab72 },
+      { species: 'giraffe', label: 'CLIFF LOOKOUT', x: 1060, y: 1385, rx: 104, ry: 52, floorColor: 0xb5b572 },
+      { species: 'panda', label: 'PINE RETREAT', x: 1700, y: 245, rx: 98, ry: 54, floorColor: 0x629c6e },
+    ],
+    keyNodes: [2, 3, 6],
+    keeperRoutes: [
+      [1, 2, 4, 3],
+      [1, 3, 6, 4],
+      [2, 5, 7, 4],
+      [3, 6, 7, 5],
+      [4, 5, 7, 6],
+    ],
+    itemSpots: [
+      { id: 'balloons', x: 430, y: 750 },
+      { id: 'airhorn', x: 780, y: 320 },
+      { id: 'espresso', x: 780, y: 1180 },
+      { id: 'smoke', x: 1060, y: 750 },
+      { id: 'duck', x: 1380, y: 300 },
+      { id: 'berry', x: 1640, y: 750 },
+    ],
+    grassNodes: [1, 2, 3, 4, 5, 6],
+    treesPx: [
+      [160, 180, 1.3],
+      [620, 140, 1.25],
+      [1980, 220, 1.35],
+      [1980, 1280, 1.3],
+      [620, 1360, 1.25],
+      [160, 1120, 1.2],
+    ],
+  }),
+
+  // =========================================================================
+  // PARK 4: DESERT — Sandstone Labyrinth (74m x 52m · 4 Keys · 5 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'desert',
+    index: 3,
+    name: 'Desert',
+    subtitle: 'Sandstone Labyrinth · Oasis Blocks',
+    difficulty: 'Hard · 4 Keys · 5 Keepers',
+    worldW: 2220,
+    worldH: 1560,
+    keeperSpeed: 3.1,
+    treeTint: 0x6f9642,
+    kioskPx: [1880, 260],
+    gatePx: [1860, 780],
+    nodes: [
+      { id: 0, x: 220, y: 1300, r: 88 },
+      { id: 1, x: 220, y: 780, r: 80 },
+      { id: 2, x: 220, y: 260, r: 82 },
+      { id: 3, x: 620, y: 260, r: 80 },
+      { id: 4, x: 620, y: 780, r: 88 },
+      { id: 5, x: 620, y: 1300, r: 82 },
+      { id: 6, x: 1020, y: 1300, r: 80 },
+      { id: 7, x: 1020, y: 780, r: 102 },
+      { id: 8, x: 1020, y: 260, r: 82 },
+      { id: 9, x: 1420, y: 260, r: 80 },
+      { id: 10, x: 1420, y: 780, r: 86 },
+      { id: 11, x: 1420, y: 1300, r: 80 },
+      { id: 12, x: 1860, y: 780, r: 96 },
+      { id: 13, x: 2060, y: 780, r: 76 },
+    ],
+    paths: [
+      [0, 1, 220, 1040, 88],
+      [1, 2, 220, 520, 88],
+      [2, 3, 420, 260, 88],
+      [3, 4, 620, 520, 88],
+      [1, 4, 420, 780, 88],
+      [0, 5, 420, 1300, 88],
+      [5, 6, 820, 1300, 88],
+      [6, 7, 1020, 1040, 88],
+      [4, 7, 820, 780, 88],
+      [3, 8, 820, 260, 88],
+      [8, 9, 1220, 260, 88],
+      [9, 10, 1420, 520, 88],
+      [7, 10, 1220, 780, 88],
+      [6, 11, 1220, 1300, 88],
+      [10, 11, 1420, 1040, 88],
+      [10, 12, 1640, 780, 94],
+      [11, 12, 1740, 1180, 86],
+      [9, 12, 1740, 380, 86],
+      [12, 13, 1960, 780, 108],
+    ],
+    ponds: [
+      { x: 820, y: 1040, rx: 95, ry: 60 },
+      { x: 1920, y: 1320, rx: 95, ry: 60 },
+    ],
+    enclosures: [
+      { species: 'lion', label: 'DUNE PRIDE', x: 420, y: 520, rx: 96, ry: 60, floorColor: 0xc9a165 },
+      { species: 'giraffe', label: 'OASIS PALMS', x: 420, y: 1040, rx: 96, ry: 60, floorColor: 0xa6a85d },
+      { species: 'flamingo', label: 'MIRAGE POOL', x: 820, y: 520, rx: 94, ry: 58, floorColor: 0x31a1ad },
+      { species: 'panda', label: 'SHADE COURT', x: 1220, y: 520, rx: 94, ry: 58, floorColor: 0x6fa35a },
+      { species: 'otter', label: 'SPRING BASIN', x: 1220, y: 1040, rx: 94, ry: 58, floorColor: 0x31a1ad },
+    ],
+    keyNodes: [2, 5, 8, 10],
+    keeperRoutes: [
+      [1, 2, 3, 4],
+      [5, 6, 7, 4],
+      [4, 7, 10, 9, 8],
+      [8, 9, 10, 11, 6],
+      [6, 11, 12, 10, 7],
+    ],
+    itemSpots: [
+      { id: 'whoopee', x: 220, y: 780 },
+      { id: 'smoke', x: 620, y: 780 },
+      { id: 'berry', x: 1020, y: 1300 },
+      { id: 'airhorn', x: 1420, y: 260 },
+      { id: 'espresso', x: 1420, y: 1300 },
+      { id: 'box', x: 1020, y: 780 },
+      { id: 'duck', x: 1640, y: 780 },
+    ],
+    grassNodes: [1, 3, 4, 6, 7, 9, 11],
+    treesPx: [
+      [140, 120, 1.25],
+      [820, 100, 1.2],
+      [1540, 110, 1.25],
+      [1640, 1440, 1.2],
+      [820, 1460, 1.2],
+      [140, 1460, 1.2],
+    ],
+  }),
+
+  // =========================================================================
+  // PARK 5: ALPINE — Terrace Switchbacks (73m x 54m · 4 Keys · 6 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'alpine',
+    index: 4,
+    name: 'Alpine',
+    subtitle: 'Terrace Switchbacks & Ice',
+    difficulty: 'Hard · 4 Keys · 6 Keepers',
+    worldW: 2180,
+    worldH: 1620,
+    keeperSpeed: 3.22,
+    treeTint: 0x356854,
+    kioskPx: [240, 220],
+    gatePx: [1880, 360],
+    nodes: [
+      { id: 0, x: 240, y: 1380, r: 92 },
+      { id: 1, x: 780, y: 1380, r: 84 },
+      { id: 2, x: 1360, y: 1380, r: 84 },
+      { id: 3, x: 1800, y: 1260, r: 84 },
+      { id: 4, x: 1640, y: 860, r: 86 },
+      { id: 5, x: 1100, y: 860, r: 98 },
+      { id: 6, x: 560, y: 860, r: 84 },
+      { id: 7, x: 320, y: 520, r: 84 },
+      { id: 8, x: 780, y: 320, r: 84 },
+      { id: 9, x: 1340, y: 320, r: 86 },
+      { id: 10, x: 1880, y: 360, r: 96 },
+      { id: 11, x: 2050, y: 360, r: 76 },
+    ],
+    paths: [
+      [0, 1, 510, 1380, 88],
+      [1, 2, 1070, 1380, 88],
+      [2, 3, 1620, 1360, 86],
+      [3, 4, 1790, 1040, 86],
+      [4, 5, 1370, 860, 88],
+      [5, 6, 830, 860, 88],
+      [6, 7, 350, 700, 86],
+      [7, 8, 510, 360, 88],
+      [8, 9, 1060, 320, 88],
+      [9, 10, 1610, 330, 94],
+      [10, 11, 1965, 360, 108],
+      [1, 5, 940, 1120, 80],
+      [2, 4, 1520, 1120, 80],
+      [5, 8, 930, 580, 80],
+      [4, 9, 1540, 560, 80],
+    ],
+    ponds: [
+      { x: 1960, y: 860, rx: 95, ry: 60 },
+      { x: 1920, y: 1460, rx: 95, ry: 58 },
+    ],
+    enclosures: [
+      { species: 'panda', label: 'PINE LODGE', x: 520, y: 1120, rx: 106, ry: 64, floorColor: 0x6d9973 },
+      { species: 'otter', label: 'GLACIER COVE', x: 1245, y: 1130, rx: 104, ry: 60, floorColor: 0x4c97c4 },
+      { species: 'giraffe', label: 'SNOW RIDGE', x: 615, y: 590, rx: 102, ry: 58, floorColor: 0x9ab09b },
+      { species: 'lion', label: 'CLIFF DEN', x: 1255, y: 585, rx: 102, ry: 58, floorColor: 0xa6a088 },
+      { species: 'flamingo', label: 'HOT SPRING', x: 1060, y: 125, rx: 106, ry: 54, floorColor: 0x4c97c4 },
+    ],
+    keyNodes: [3, 5, 7, 9],
+    keeperRoutes: [
+      [1, 2, 3, 4],
+      [4, 5, 6, 7],
+      [6, 7, 8, 5],
+      [8, 9, 10, 4],
+      [1, 5, 8, 9],
+      [2, 4, 9, 8],
+    ],
+    itemSpots: [
+      { id: 'balloons', x: 780, y: 1380 },
+      { id: 'duck', x: 1360, y: 1380 },
+      { id: 'espresso', x: 1640, y: 860 },
+      { id: 'whoopee', x: 560, y: 860 },
+      { id: 'smoke', x: 1100, y: 860 },
+      { id: 'berry', x: 780, y: 320 },
+      { id: 'airhorn', x: 1340, y: 320 },
+    ],
+    grassNodes: [1, 2, 4, 6, 7, 8],
+    iceNodes: [1, 5, 8, 9],
+    treesPx: [
+      [150, 960, 1.35],
+      [520, 120, 1.3],
+      [1640, 120, 1.35],
+      [1980, 620, 1.3],
+      [1060, 1540, 1.3],
+      [160, 1520, 1.25],
+    ],
+  }),
+
+  // =========================================================================
+  // PARK 6: TWILIGHT FINALE — Lantern Ring (73m x 54m · 5 Keys · 6 Keepers)
+  // =========================================================================
+  buildZooPark({
+    id: 'twilight',
+    index: 5,
+    name: 'Twilight',
+    subtitle: 'Lantern Ring · Moonlit Finale',
+    difficulty: 'Finale · 5 Keys · 6 Keepers',
+    worldW: 2180,
+    worldH: 1620,
+    keeperSpeed: 3.35,
+    treeTint: 0x2a4e42,
+    kioskPx: [240, 260],
+    gatePx: [1900, 810],
+    nodes: [
+      { id: 0, x: 220, y: 810, r: 92 },
+      { id: 1, x: 500, y: 810, r: 84 },
+      { id: 2, x: 665, y: 415, r: 84 },
+      { id: 3, x: 1060, y: 250, r: 86 },
+      { id: 4, x: 1455, y: 415, r: 84 },
+      { id: 5, x: 1620, y: 810, r: 88 },
+      { id: 6, x: 1455, y: 1205, r: 84 },
+      { id: 7, x: 1060, y: 1370, r: 86 },
+      { id: 8, x: 665, y: 1205, r: 84 },
+      { id: 9, x: 1060, y: 810, r: 112 },
+      { id: 10, x: 1900, y: 810, r: 96 },
+      { id: 11, x: 2070, y: 810, r: 76 },
+    ],
+    paths: [
+      [0, 1, 360, 810, 94],
+      [1, 2, 495, 575, 88],
+      [2, 3, 825, 245, 88],
+      [3, 4, 1295, 245, 88],
+      [4, 5, 1625, 575, 88],
+      [5, 6, 1625, 1045, 88],
+      [6, 7, 1295, 1375, 88],
+      [7, 8, 825, 1375, 88],
+      [8, 1, 495, 1045, 88],
+      [1, 9, 780, 810, 86],
+      [3, 9, 1060, 530, 86],
+      [5, 9, 1340, 810, 86],
+      [7, 9, 1060, 1090, 86],
+      [5, 10, 1760, 810, 96],
+      [10, 11, 1985, 810, 108],
+    ],
+    ponds: [
+      { x: 830, y: 585, rx: 74, ry: 52 },
+      { x: 1290, y: 1035, rx: 74, ry: 54 },
+    ],
+    enclosures: [
+      { species: 'panda', label: 'LANTERN GROVE', x: 1290, y: 585, rx: 90, ry: 56, floorColor: 0x345749 },
+      { species: 'otter', label: 'MOON KOI POOL', x: 830, y: 1035, rx: 90, ry: 56, floorColor: 0x1f4c6e },
+      { species: 'flamingo', label: 'DUSK LAGOON', x: 1060, y: 88, rx: 106, ry: 48, floorColor: 0x1f4c6e },
+      { species: 'lion', label: 'NIGHT PRIDE', x: 1060, y: 1532, rx: 106, ry: 48, floorColor: 0x59503d },
+      { species: 'giraffe', label: 'STAR MEADOW', x: 1840, y: 495, rx: 98, ry: 54, floorColor: 0x495c41 },
+    ],
+    keyNodes: [2, 4, 6, 8, 9],
+    keeperRoutes: [
+      [1, 2, 3, 4],
+      [3, 4, 5, 6],
+      [5, 6, 7, 8],
+      [7, 8, 1, 2],
+      [1, 9, 5, 4, 3],
+      [3, 9, 7, 6, 5],
+    ],
+    itemSpots: [
+      { id: 'box', x: 1060, y: 250 },
+      { id: 'airhorn', x: 1455, y: 415 },
+      { id: 'balloons', x: 1060, y: 1370 },
+      { id: 'whoopee', x: 1060, y: 810 },
+      { id: 'duck', x: 665, y: 415 },
+      { id: 'smoke', x: 665, y: 1205 },
+      { id: 'espresso', x: 1455, y: 1205 },
+    ],
+    grassNodes: [1, 2, 4, 6, 8, 9],
+    treesPx: [
+      [220, 1400, 1.35],
+      [1900, 200, 1.35],
+      [1900, 1420, 1.35],
+      [520, 180, 1.25],
+      [520, 1440, 1.25],
+      [1620, 1440, 1.25],
+    ],
+  }),
+];
 
 export function getLevelById(id: BiomeId): LevelDef {
   return LEVELS.find((l) => l.id === id) ?? LEVELS[0];

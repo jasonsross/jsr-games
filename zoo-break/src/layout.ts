@@ -44,10 +44,10 @@ export interface EnclosureDef {
 }
 
 export const WORLD = {
-  width: 48,
-  depth: 34,
-  halfW: 24,
-  halfD: 17,
+  width: 76,
+  depth: 56,
+  halfW: 38,
+  halfD: 28,
 };
 
 export const SPAWN: Vec2 = { x: -5.8, z: 1.55 };
@@ -388,11 +388,16 @@ export function isWalkable(x: number, z: number, gateOpen: boolean, floating = f
   if (Math.hypot(x - kiosk.x, z - kiosk.z) < 1.1) return false;
   if (isNearFence(x, z, 0.32)) return false;
 
-  // Strictly walkable on the cobblestone path network + spawn/key pads
+  // Strictly walkable on the cobblestone path network + circular plazas + spawn/key pads
   // (tall grass patches never let players clip off-path into the meadow!)
   const paths = activeLevel ? activeLevel.paths : PATHS;
   for (const seg of paths) {
     if (distToSegment(x, z, seg) <= seg.halfWidth + 0.14) return true;
+  }
+  if (activeLevel?.plazas) {
+    for (const pl of activeLevel.plazas) {
+      if (Math.hypot(x - pl.x, z - pl.z) <= pl.r + 0.14) return true;
+    }
   }
 
   const spawn = activeLevel ? activeLevel.spawn : SPAWN;

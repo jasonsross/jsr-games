@@ -417,6 +417,7 @@ export function makePathOverlayTexture(
   slabD: number,
   opts?: {
     paths?: typeof PATHS;
+    plazas?: { x: number; z: number; r: number }[];
     grassPatches?: typeof GRASS_PATCHES;
     kioskPos?: typeof KIOSK_POS;
     iceZones?: { x: number; z: number; rx: number; rz: number }[];
@@ -426,13 +427,14 @@ export function makePathOverlayTexture(
   }
 ): THREE.CanvasTexture {
   const W = 2048;
-  const H = 1344;
+  const H = 1488;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d')!;
 
   const paths = opts?.paths ?? PATHS;
+  const plazas = opts?.plazas ?? [];
   const grassPatches = opts?.grassPatches ?? GRASS_PATCHES;
   const kioskPos = opts?.kioskPos ?? KIOSK_POS;
 
@@ -446,22 +448,23 @@ export function makePathOverlayTexture(
   const kg = ctx.createRadialGradient(
     toU(kioskPos.x - 0.25),
     toV(kioskPos.z + 0.3),
-    14,
+    12,
     toU(kioskPos.x - 0.25),
     toV(kioskPos.z + 0.3),
-    210
+    140
   );
   kg.addColorStop(0, 'rgba(156, 120, 74, 0.72)');
   kg.addColorStop(0.65, 'rgba(134, 108, 66, 0.32)');
   kg.addColorStop(1, 'rgba(134, 108, 66, 0)');
   ctx.fillStyle = kg;
   ctx.beginPath();
-  ctx.arc(toU(kioskPos.x - 0.25), toV(kioskPos.z + 0.3), 210, 0, Math.PI * 2);
+  ctx.arc(toU(kioskPos.x - 0.25), toV(kioskPos.z + 0.3), 140, 0, Math.PI * 2);
   ctx.fill();
 
-  // 2. Unified seamless cobblestone walkway
+  // 2. Unified seamless cobblestone walkway + circular intersection plazas
   const strokePaths = (target: CanvasRenderingContext2D, extraPx: number, color: string) => {
     target.strokeStyle = color;
+    target.fillStyle = color;
     target.lineCap = 'round';
     target.lineJoin = 'round';
     paths.forEach((seg) => {
@@ -471,11 +474,16 @@ export function makePathOverlayTexture(
       target.quadraticCurveTo(toU(seg.ctrl.x), toV(seg.ctrl.z), toU(seg.b.x), toV(seg.b.z));
       target.stroke();
     });
+    plazas.forEach((pl) => {
+      target.beginPath();
+      target.arc(toU(pl.x), toV(pl.z), pl.r * pxPerM + extraPx * 0.5, 0, Math.PI * 2);
+      target.fill();
+    });
   };
 
-  strokePaths(ctx, 44, 'rgba(34, 44, 24, 0.3)');
-  strokePaths(ctx, 26, opts?.pathCurb ?? '#c2aa85');
-  strokePaths(ctx, 4, '#5a4938');
+  strokePaths(ctx, 32, 'rgba(34, 44, 24, 0.3)');
+  strokePaths(ctx, 18, opts?.pathCurb ?? '#c2aa85');
+  strokePaths(ctx, 3, '#5a4938');
 
   const pathLayer = document.createElement('canvas');
   pathLayer.width = W;

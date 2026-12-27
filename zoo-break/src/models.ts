@@ -1140,3 +1140,26 @@ export function buildExitWallAndGate3D(brickTex: THREE.CanvasTexture): {
 
   return { group, hingeTop, hingeBot };
 }
+
+export function buildParkBench3D(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = toonMat(0x9a6738);
+  const iron = toonMat(0x283034);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 0.36), wood);
+  seat.position.set(0, 0.36, 0);
+  seat.castShadow = true;
+  seat.receiveShadow = true;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.28, 0.06), wood);
+  back.position.set(0, 0.56, -0.15);
+  back.rotation.x = -0.16;
+  back.castShadow = true;
+  g.add(seat, back);
+  [-0.48, 0.48].forEach((lx) => {
+    const legF = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), iron);
+    legF.position.set(lx, 0.18, 0.12);
+    const legB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.06), iron);
+    legB.position.set(lx, 0.31, -0.14);
+    g.add(legF, legB);
+  });
+  return g;
+}
