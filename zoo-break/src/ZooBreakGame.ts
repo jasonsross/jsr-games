@@ -148,9 +148,9 @@ interface KeeperAgent {
 const SLAB_W = WORLD.width + 2.4;
 const SLAB_D = WORLD.depth + 2.4;
 const CAM_OFF_X = 0;
-const CAM_OFF_Z = 15.5;
+const CAM_OFF_Z = 11.4;
 const BILLBOARD_YAW = Math.atan2(CAM_OFF_X, CAM_OFF_Z);
-const NET_REACH = 2.15;
+const NET_REACH = 2.35;
 
 const ZOOM_MULTS: Record<ZoomPreset, number> = {
   close: 0.85,
@@ -262,7 +262,7 @@ export class ZooBreakGame {
 
   private camTarget = new THREE.Vector3(0, 0.35, 0);
   private camDistScale = 1.0;
-  private camHeight = 8.9;
+  private camHeight = 13.8;
   private zoomMult = 1.05;
   private targetZoomMult = 1.05;
   private camForward = new THREE.Vector3();
@@ -315,7 +315,7 @@ export class ZooBreakGame {
     this.scene.add(this.disguiseBoxMesh);
 
     this.balloonMesh = buildItemPickup3D('balloons');
-    this.balloonMesh.scale.setScalar(2.45);
+    this.balloonMesh.scale.setScalar(1.95);
     this.balloonMesh.visible = false;
     this.scene.add(this.balloonMesh);
 
@@ -425,11 +425,11 @@ export class ZooBreakGame {
     // 3. All fenced spectator enclosures using realistic per-species animal scales!
     const pal = this.activeBiome.palette;
     const specScales: Record<string, [number, number]> = {
-      giraffe: [2.25, 1.82],
-      lion: [2.85, 2.42],
-      panda: [2.5, 2.1],
-      flamingo: [1.98, 1.68],
-      otter: [2.2, 1.85],
+      giraffe: [1.85, 1.52],
+      lion: [2.25, 1.92],
+      panda: [2.0, 1.68],
+      flamingo: [1.62, 1.38],
+      otter: [1.75, 1.48],
     };
     this.currentLevel.enclosures.forEach((enc) => {
       const [s1, s2] = specScales[enc.species] ?? [2.1, 1.75];
@@ -495,15 +495,15 @@ export class ZooBreakGame {
     swGeo.rotateX(-Math.PI / 2);
     this.currentLevel.keeperRoutes.forEach((route) => {
       const rig = buildKeeper3D();
-      rig.root.scale.setScalar(2.15);
+      rig.root.scale.setScalar(1.55);
       rig.flashlightGroup.visible = L.keeperFlashlight;
       rig.flashlightLight.visible = L.keeperFlashlight && !this.isEco;
       rig.visionArc.visible = L.keeperFlashlight;
       rig.visionRim.visible = L.keeperFlashlight;
       rig.hearingRing.visible = false;
       if (L.keeperFlashlight) {
-        rig.visionArc.scale.set(0.385, 1, 0.79);
-        rig.visionRim.scale.set(0.385, 1, 0.79);
+        rig.visionArc.scale.set(0.533, 1, 1.09);
+        rig.visionRim.scale.set(0.533, 1, 1.09);
       }
       rig.root.position.set(route[0].x, 0, route[0].z);
       this.worldGroup.add(rig.root);
@@ -1241,7 +1241,7 @@ export class ZooBreakGame {
     this.camera.fov = isPortrait ? 34 : 28;
     this.camera.aspect = aspect;
     this.camDistScale = isPortrait ? 1.22 : 1.0;
-    this.camHeight = isPortrait ? 11.4 : 8.9;
+    this.camHeight = isPortrait ? 16.5 : 13.8;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
   };
@@ -1407,7 +1407,7 @@ export class ZooBreakGame {
     const dz = this.playerZ - keeper.z;
     const d = Math.hypot(dx, dz) || 1;
     keeper.yaw = Math.atan2(dx, dz);
-    const idealDist = 1.95;
+    const idealDist = 1.48;
     const tx = this.playerX - (dx / d) * idealDist;
     const tz = this.playerZ - (dz / d) * idealDist;
     if (isWalkable(tx, tz, false)) {
@@ -1993,14 +1993,29 @@ export class ZooBreakGame {
       }
     } else if (k.mode === 'windup') {
       k.actionTimer -= dt;
-      const toSwYaw = Math.atan2(k.swipeTarget.x - k.x, k.swipeTarget.z - k.z);
-      k.yaw += normalizeAngleDiff(toSwYaw, k.yaw) * Math.min(1, dt * 14);
+      const toSwX = k.swipeTarget.x - k.x;
+      const toSwZ = k.swipeTarget.z - k.z;
+      const toSwD = Math.hypot(toSwX, toSwZ) || 1;
+      const toSwYaw = Math.atan2(toSwX, toSwZ);
+      k.yaw += normalizeAngleDiff(toSwYaw, k.yaw) * Math.min(1, dt * 22);
+      if (toSwD > 0.95) {
+        const step = this.moveWithSmoothSlide(
+          k.x,
+          k.z,
+          (toSwX / toSwD) * baseSpd * 0.72 * dt,
+          (toSwZ / toSwD) * baseSpd * 0.72 * dt,
+          false,
+          false
+        );
+        k.x = step.x;
+        k.z = step.z;
+      }
       k.swipeRing.visible = true;
       k.swipeRing.position.set(k.swipeTarget.x, 0.045, k.swipeTarget.z);
-      k.swipeRing.scale.setScalar(0.88 + (1 - Math.max(0, k.actionTimer / 0.2)) * 0.25);
+      k.swipeRing.scale.setScalar(0.95 + (1 - Math.max(0, k.actionTimer / 0.11)) * 0.35);
       if (k.actionTimer <= 0) {
         k.mode = 'swipe';
-        k.actionTimer = 0.16;
+        k.actionTimer = 0.11;
         k.swipeHitChecked = false;
         this.sfx.playNetSwipe();
       }
@@ -2010,15 +2025,15 @@ export class ZooBreakGame {
       const ldx = k.swipeTarget.x - k.x;
       const ldz = k.swipeTarget.z - k.z;
       const ld = Math.hypot(ldx, ldz);
-      if (ld > 0.92) {
-        const nx = k.x + (ldx / ld) * 2.1 * dt;
-        const nz = k.z + (ldz / ld) * 2.1 * dt;
-        if (isWalkable(nx, k.z, false)) k.x = nx;
-        if (isWalkable(k.x, nz, false)) k.z = nz;
+      if (ld > 0.85) {
+        const lunge = this.moveWithSmoothSlide(k.x, k.z, (ldx / ld) * 5.4 * dt, (ldz / ld) * 5.4 * dt, false, false);
+        k.x = lunge.x;
+        k.z = lunge.z;
       }
-      if (!k.swipeHitChecked && k.actionTimer <= 0.08) {
+      if (!k.swipeHitChecked && k.actionTimer <= 0.055) {
         k.swipeHitChecked = true;
         const distFromImpact = Math.hypot(this.playerX - k.swipeTarget.x, this.playerZ - k.swipeTarget.z);
+        const curDistToKeeper = Math.hypot(this.playerX - k.x, this.playerZ - k.z);
         const slideImmune = this.slideTimer > 0;
         const hit =
           !this.netted &&
@@ -2027,14 +2042,14 @@ export class ZooBreakGame {
           !slideImmune &&
           this.invulnTimer <= 0 &&
           clearLOS &&
-          distFromImpact < 0.96;
+          (distFromImpact < 1.22 || curDistToKeeper < 1.32);
         if (hit) {
           this.applyNetCapture(k);
           return;
         } else {
           this.sfx.playNetMiss();
           this.dodgeNoticeTimer = 0.75;
-          if (slideImmune && distFromImpact < 1.15) {
+          if (slideImmune && (distFromImpact < 1.4 || curDistToKeeper < 1.45)) {
             this.spawnPopup(this.playerX, 1.3, this.playerZ, 'SLIDE DODGE!', '#8ce8ff');
           }
         }
@@ -2042,7 +2057,7 @@ export class ZooBreakGame {
       if (k.actionTimer <= 0) {
         k.swipeRing.visible = false;
         k.mode = 'recover';
-        k.actionTimer = 0.42;
+        k.actionTimer = 0.36;
       }
     } else if (k.mode === 'patrol' || k.mode === 'suspicious') {
       k.swipeRing.visible = false;
@@ -2067,11 +2082,18 @@ export class ZooBreakGame {
       }
       if (toPDist <= NET_REACH && clearLOS && !disguised && !floating && this.invulnTimer <= 0) {
         k.mode = 'windup';
-        k.actionTimer = 0.2;
-        const aimDist = Math.min(1.15, Math.max(0.75, toPDist));
+        k.actionTimer = 0.11;
+        // Lead along the player's current velocity so walking straight past gets caught;
+        // dodging requires a sharp direction cut or a sprint/slide/charge burst!
+        const leadX = this.playerX + this.playerVx * 0.16;
+        const leadZ = this.playerZ + this.playerVz * 0.16;
+        const ldx = leadX - k.x;
+        const ldz = leadZ - k.z;
+        const ld = Math.hypot(ldx, ldz) || 1;
+        const clamped = Math.min(NET_REACH + 0.45, Math.max(0.85, ld));
         k.swipeTarget = {
-          x: k.x + (toPDx / (toPDist || 1)) * aimDist,
-          z: k.z + (toPDz / (toPDist || 1)) * aimDist,
+          x: k.x + (ldx / ld) * clamped,
+          z: k.z + (ldz / ld) * clamped,
         };
       } else if (!spotted) {
         k.mode = 'search';
