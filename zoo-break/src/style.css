@@ -40,6 +40,10 @@ body {
   height: 100%;
 }
 
+.hidden {
+  display: none !important;
+}
+
 .hud {
   position: fixed;
   inset: 0;
@@ -56,28 +60,88 @@ body {
 }
 
 .hud-top {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 8px;
+  width: 100%;
+  pointer-events: none;
 }
 
-.hud-group {
+.hud-tl {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
 }
 
-.hud-right-col {
+.hud-telemetry {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--cream);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tele-nets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tele-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 244, 210, 0.24);
+  flex: 0 0 auto;
+}
+
+.tele-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe28c;
+  font-weight: 700;
+}
+
+.tele-score {
+  color: #fff6dc;
+  letter-spacing: 0.01em;
+}
+
+/* Decoupled floating top-center status pill — NEVER pushes left or right HUD corners! */
+.hud-tc {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 12;
+}
+
+.hud-tr {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  flex: 0 0 auto;
 }
 
-.hud-right {
+.hud-util-row {
+  display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .pill {
@@ -95,18 +159,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.pill-nets {
-  gap: 5px;
-  padding: 6px 11px;
+  white-space: nowrap;
 }
 
 .net-slot {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1.8px solid rgba(252, 246, 232, 0.62);
+  border: 1.8px solid rgba(252, 246, 232, 0.65);
   background:
     repeating-linear-gradient(45deg, rgba(252, 246, 232, 0.45) 0 1.4px, transparent 1.4px 4.5px),
     repeating-linear-gradient(-45deg, rgba(252, 246, 232, 0.45) 0 1.4px, transparent 1.4px 4.5px);
@@ -118,47 +178,38 @@ body {
   background:
     repeating-linear-gradient(45deg, rgba(255, 118, 96, 0.9) 0 1.6px, rgba(255, 107, 90, 0.28) 1.6px 4.5px),
     repeating-linear-gradient(-45deg, rgba(255, 118, 96, 0.9) 0 1.6px, rgba(255, 107, 90, 0.28) 1.6px 4.5px);
-  transform: scale(1.1);
-}
-
-.pill-key {
-  border-color: rgba(244, 182, 63, 0.48);
-}
-
-.pill-biome {
-  background: rgba(114, 70, 26, 0.85);
-  border-color: rgba(255, 224, 152, 0.45);
-}
-
-.pill-biome.night {
-  background: rgba(34, 48, 86, 0.88);
-  border-color: rgba(154, 198, 255, 0.55);
+  transform: scale(1.08);
 }
 
 .pill-status {
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.pill-status.neutral-state {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .pill-status.hidden-state {
-  background: rgba(26, 68, 34, 0.86);
+  background: rgba(26, 68, 34, 0.88);
   border-color: rgba(114, 224, 135, 0.65);
   color: #b8f7c3;
 }
 
 .pill-status.alert-state {
-  background: rgba(122, 34, 22, 0.9);
-  border-color: rgba(255, 118, 96, 0.78);
+  background: rgba(122, 34, 22, 0.92);
+  border-color: rgba(255, 118, 96, 0.8);
   color: #ffd6ce;
 }
 
 .pill-status.open-state {
-  background: rgba(92, 66, 18, 0.88);
-  border-color: rgba(244, 182, 63, 0.72);
+  background: rgba(92, 66, 18, 0.9);
+  border-color: rgba(244, 182, 63, 0.74);
   color: #ffe8a6;
 }
 
 .pill-status.invuln-state {
-  background: rgba(30, 74, 96, 0.88);
+  background: rgba(30, 74, 96, 0.9);
   border-color: rgba(132, 226, 255, 0.75);
   color: #d6f5ff;
 }
@@ -182,14 +233,20 @@ body {
   transform: scale(0.95);
 }
 
+.pill-level.locked-campaign,
+.pill-animal.locked-campaign {
+  display: none !important;
+}
+
 .minimap {
-  width: 124px;
-  height: 84px;
+  width: 152px;
+  height: 100px;
   border-radius: 12px;
-  background: rgba(16, 24, 16, 0.72);
+  background: rgba(16, 24, 16, 0.74);
   border: 1.5px solid rgba(255, 244, 210, 0.28);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(6px);
+  flex: 0 0 auto;
 }
 
 .breakfree-banner {
@@ -472,30 +529,125 @@ body.is-touch .hint-bar {
   transform: scale(0.97);
 }
 
-@media (max-width: 640px) {
-  .pill {
+/* ===== DEDICATED MOBILE & TOUCH HUD LAYOUT (Industry-Standard 44px Targets) ===== */
+body.is-mobile .hud {
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+
+body.is-mobile .pill-level,
+body.is-mobile .pill-animal,
+body.is-mobile .hint-bar {
+  display: none !important;
+}
+
+body.is-mobile .hud-telemetry {
+  font-size: 11.5px;
+  padding: 5px 10px;
+  gap: 7px;
+}
+
+body.is-mobile .net-slot {
+  width: 12px;
+  height: 12px;
+}
+
+body.is-mobile .hud-util-row {
+  gap: 6px;
+}
+
+body.is-mobile .pill-zoom,
+body.is-mobile .pill-pause {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  font-size: 17px;
+  border-radius: 50%;
+}
+
+body.is-mobile .minimap {
+  width: 104px;
+  height: 68px;
+  border-radius: 10px;
+}
+
+/* Drop status chip cleanly below the top telemetry/buttons on phones so it never collides */
+body.is-mobile .hud-tc {
+  top: max(56px, calc(env(safe-area-inset-top) + 50px));
+}
+
+body.is-mobile .pill-status {
+  font-size: 11.5px;
+  padding: 4px 11px;
+}
+
+body.is-mobile .joystick {
+  width: 112px;
+  height: 112px;
+}
+
+body.is-mobile .joystick-knob {
+  width: 46px;
+  height: 46px;
+}
+
+body.is-mobile .action-buttons {
+  gap: 12px;
+}
+
+body.is-mobile .action-btn {
+  width: 64px;
+  height: 64px;
+}
+
+body.is-mobile .dash-btn {
+  width: 78px;
+  height: 78px;
+}
+
+@media (max-width: 400px) {
+  body.is-mobile .hud-telemetry {
     font-size: 11px;
-    padding: 5px 9px;
+    padding: 5px 8px;
+    gap: 5px;
   }
-  .minimap {
-    width: 92px;
-    height: 62px;
+  body.is-mobile .minimap {
+    width: 88px;
+    height: 58px;
   }
-  .joystick {
+  body.is-mobile .joystick {
+    width: 98px;
+    height: 98px;
+  }
+  body.is-mobile .action-btn {
+    width: 58px;
+    height: 58px;
+  }
+  body.is-mobile .dash-btn {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* Mobile landscape: keep top bar super slim so the playfield stays wide open */
+@media (max-height: 460px) and (pointer: coarse) {
+  body.is-mobile .hud {
+    padding: 8px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  }
+  body.is-mobile .hud-tc {
+    top: 8px;
+  }
+  body.is-mobile .minimap {
+    width: 90px;
+    height: 58px;
+  }
+  body.is-mobile .joystick {
     width: 92px;
     height: 92px;
-  }
-  .joystick-knob {
-    width: 40px;
-    height: 40px;
-  }
-  .action-btn {
-    width: 60px;
-    height: 60px;
-  }
-  .dash-btn {
-    width: 68px;
-    height: 68px;
   }
 }
 
@@ -779,11 +931,6 @@ body.menu-open .hud {
 .splash-levels-btn {
   padding: 11px 16px;
   font-size: 13.5px;
-}
-
-.minimap {
-  width: 156px;
-  height: 104px;
 }
 
 .pill-fps.hidden {

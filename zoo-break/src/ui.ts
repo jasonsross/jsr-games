@@ -51,6 +51,9 @@ export class GameUI {
   private fpsPill = document.getElementById('fps-pill')!;
   private pauseBtn = document.getElementById('pause-btn') as HTMLButtonElement;
   private pauseModal = document.getElementById('pause-modal')!;
+  private pauseCustomRow = document.getElementById('pause-custom-row')!;
+  private pauseLevelBtn = document.getElementById('pause-level-btn') as HTMLButtonElement;
+  private pauseAnimalBtn = document.getElementById('pause-animal-btn') as HTMLButtonElement;
   private resumeBtn = document.getElementById('resume-btn') as HTMLButtonElement;
   private pauseRestartBtn = document.getElementById('pause-restart-btn') as HTMLButtonElement;
   private fpsToggleBtn = document.getElementById('fps-toggle-btn') as HTMLButtonElement;
@@ -106,6 +109,7 @@ export class GameUI {
   private currentLevelId: BiomeId = 'savanna';
   private currentAbilityName = 'Peel';
   private campaignMode = true;
+  private isMobileLayout = false;
   private records: Partial<Record<BiomeId, LevelRecord>> = {};
   private fpsAccum = 0;
   private fpsFrames = 0;
@@ -116,10 +120,6 @@ export class GameUI {
   constructor(callbacks: HudCallbacks) {
     this.callbacks = callbacks;
 
-    if (detectMobileTouch()) {
-      document.body.classList.add('is-touch');
-    }
-
     try {
       const savedZoom = window.localStorage.getItem('zb_zoom') as ZoomPreset | null;
       if (savedZoom && ZOOM_ORDER.includes(savedZoom)) this.zoomPreset = savedZoom;
@@ -128,7 +128,9 @@ export class GameUI {
     } catch {
       // ignore storage errors
     }
-    this.zoomBtn.textContent = ZOOM_LABELS[this.zoomPreset];
+
+    this.syncDeviceLayout();
+    window.addEventListener('resize', () => this.syncDeviceLayout());
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -234,6 +236,21 @@ export class GameUI {
       }
     });
 
+    this.pauseLevelBtn.addEventListener('click', () => {
+      if (this.campaignMode) return;
+      this.pauseModal.classList.add('hidden');
+      this.renderLevelGrid();
+      this.levelModal.classList.remove('hidden');
+      this.syncModalPause();
+    });
+    this.pauseAnimalBtn.addEventListener('click', () => {
+      if (this.campaignMode) return;
+      this.pauseModal.classList.add('hidden');
+      this.renderAnimalGrid();
+      this.animalModal.classList.remove('hidden');
+      this.syncModalPause();
+    });
+
     this.animalBtn.addEventListener('click', () => {
       if (this.campaignMode) return;
       this.renderAnimalGrid();
@@ -328,10 +345,25 @@ export class GameUI {
     this.splashScreen.classList.add('hidden');
   }
 
+  private syncDeviceLayout(): void {
+    const isTouch = detectMobileTouch();
+    const isNarrow = window.innerWidth <= 768;
+    const mobile = isTouch || isNarrow;
+    this.isMobileLayout = mobile;
+    document.body.classList.toggle('is-touch', isTouch);
+    document.body.classList.toggle('is-mobile', mobile);
+    this.updateZoomLabel();
+  }
+
+  private updateZoomLabel(): void {
+    this.zoomBtn.textContent = this.isMobileLayout ? '🔍' : ZOOM_LABELS[this.zoomPreset];
+  }
+
   setRunMode(isCampaign: boolean): void {
     this.campaignMode = isCampaign;
     this.levelBtn.classList.toggle('locked-campaign', isCampaign);
     this.animalBtn.classList.toggle('locked-campaign', isCampaign);
+    this.pauseCustomRow.classList.toggle('hidden', isCampaign);
     this.levelBtn.title = isCampaign ? 'Campaign run — progress sequentially' : 'Switch park (Custom Play)';
     this.animalBtn.title = isCampaign ? 'Animal locked for this campaign run' : 'Switch animal (Custom Play)';
   }
@@ -358,7 +390,7 @@ export class GameUI {
 
   private cycleZoom(): void {
     this.zoomPreset = ZOOM_ORDER[(ZOOM_ORDER.indexOf(this.zoomPreset) + 1) % ZOOM_ORDER.length];
-    this.zoomBtn.textContent = ZOOM_LABELS[this.zoomPreset];
+    this.updateZoomLabel();
     try {
       window.localStorage.setItem('zb_zoom', this.zoomPreset);
     } catch {
@@ -483,7 +515,8 @@ export class GameUI {
   setTimerScore(elapsedSec: number, score: number): void {
     const mins = Math.floor(elapsedSec / 60);
     const secs = Math.floor(elapsedSec % 60);
-    this.timerScorePill.textContent = `⏱ ${mins}:${secs < 10 ? '0' : ''}${secs} · ★ ${score}`;
+    const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    this.timerScorePill.textContent = this.isMobileLayout ? timeStr : `${timeStr} · ★${score}`;
   }
 
   setAnimal(def: PlayableAnimalDef): void {
@@ -614,12 +647,13 @@ export class GameUI {
   }
 
   setKeys(collected: number, total: number): void {
-    this.keyPill.innerHTML = `🔑 <span>${collected} / ${total}</span>`;
+    this.keyPill.innerHTML = `🔑 <span>${collected}/${total}</span>`;
   }
 
   setStatus(text: string, variant: 'default' | 'hidden' | 'alert' | 'open' | 'invuln'): void {
     this.statusPill.textContent = text;
     this.statusPill.className = 'pill pill-status';
+    if (variant === 'default') this.statusPill.classList.add('neutral-state');
     if (variant === 'hidden') this.statusPill.classList.add('hidden-state');
     if (variant === 'alert') this.statusPill.classList.add('alert-state');
     if (variant === 'open') this.statusPill.classList.add('open-state');
@@ -681,7 +715,10 @@ export class GameUI {
       <span class="stat-chip">Nets: ${netsUsed} / ${maxNets}</span>
       ${finaleChip}
     `;
-    this.nextBtn.classList.toggle('hidden', !(won && hasNextLevel));
+    const canAdvance = won && hasNextLevel;
+    this.nextBtn.disabled = !canAdvance;
+    this.nextBtn.classList.toggle('hidden', !canAdvance);
+    this.retryBtn.textContent = won ? '↺ Replay' : '↺ Retry Park';
     this.overlay.classList.remove('hidden');
   }
 
