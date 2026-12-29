@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Zoo Break 2 — 3D Asset Viewer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🔍</text></svg>" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #ece5d5;
+      color: #2f2419;
+      overflow: hidden;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      height: 100%;
+    }
+    aside {
+      background: #f8f3e6;
+      border-right: 1px solid #dfd3bd;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 800; }
+    .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-links a {
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #5b3b18;
+      background: #efe3c6;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid #ddc89b;
+    }
+    .nav-links a:hover { background: #e6d2a5; }
+    .group-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7c674e;
+      margin-top: 4px;
+    }
+    .asset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .asset-btn {
+      width: 100%;
+      text-align: left;
+      border: 1px solid #e2d6be;
+      background: #fffdf7;
+      color: #2f2419;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .asset-btn:hover { background: #f4ebd7; }
+    .asset-btn.active {
+      background: #d48a2c;
+      color: #fff;
+      border-color: #b56f18;
+    }
+    .asset-btn small { font-weight: 500; opacity: 0.78; font-size: 11px; }
+    main {
+      position: relative;
+      height: 100%;
+      background: radial-gradient(circle at 50% 38%, #fbf7ee 0%, #e5dcc8 100%);
+    }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      --poster-color: transparent;
+    }
+    .toolbar {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(250, 245, 234, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid #dcd0b8;
+      border-radius: 14px;
+      box-shadow: 0 6px 20px rgba(45, 32, 16, 0.12);
+      font-size: 13px;
+    }
+    .toolbar select, .toolbar button, .toolbar label {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .toolbar select, .toolbar button {
+      border: 1px solid #d7c7a7;
+      background: #fffdf7;
+      color: #2f2419;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .toolbar button.on { background: #d48a2c; color: #fff; border-color: #b56f18; }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #5c4a35;
+    }
+    .toolbar input[type="range"] { width: 84px; accent-color: #d48a2c; }
+    .hint {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #63513c;
+      background: rgba(250, 245, 234, 0.85);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid #dfd3bd;
+      pointer-events: none;
+    }
+    .mobile-select {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 5;
+      gap: 6px;
+    }
+    .mobile-select select {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid #d7c7a7;
+      background: #fffdf7;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .mobile-select a {
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid #d7c7a7;
+      background: #f4ebd7;
+      color: #5b3b18;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .mobile-select { display: flex; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">
+        <h1>Zoo Break 2 Assets</h1>
+      </div>
+      <div class="nav-links">
+        <a href="./?inspect=1">🔭 Park Inspector</a>
+        <a href="./">🎮 Play Slice</a>
+      </div>
+      <div id="asset-groups"></div>
+    </aside>
+
+    <main>
+      <div class="mobile-select">
+        <select id="mobile-picker" aria-label="Select 3D asset"></select>
+        <a href="./?inspect=1">🔭 Park</a>
+      </div>
+
+      <div class="hint">Drag: Orbit · Right-Drag / 2-Finger: Pan · Scroll / Pinch: Zoom</div>
+
+      <model-viewer
+        id="mv"
+        src="./models/characters/monkey.glb"
+        alt="Zoo Break 2 3D Asset"
+        camera-controls
+        touch-action="none"
+        shadow-intensity="0.85"
+        shadow-softness="0.7"
+        exposure="1.05"
+        tone-mapping="aces"
+        interaction-prompt="none"
+        autoplay
+      ></model-viewer>
+
+      <div class="toolbar">
+        <label>
+          Anim:
+          <select id="anim-select" disabled>
+            <option value="">(Static)</option>
+          </select>
+        </label>
+        <button id="btn-play" type="button" disabled>⏸ Pause</button>
+        <button id="btn-rotate" type="button">↻ Auto-Rotate</button>
+        <button id="btn-reset" type="button">⌖ Reset View</button>
+        <label>
+          ☀️
+          <input id="exposure" type="range" min="0.6" max="1.6" step="0.05" value="1.05" />
+        </label>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const ASSET_GROUPS = [
+      {
+        title: 'Characters (Phase 0)',
+        items: [
+          { name: 'Monkey', path: 'characters/monkey.glb', tag: 'rigged' },
+          { name: 'Penguin', path: 'characters/penguin.glb', tag: 'rigged' },
+          { name: 'Zookeeper', path: 'characters/zookeeper.glb', tag: 'rigged' },
+        ],
+      },
+      {
+        title: 'Courtyard Architecture',
+        items: [
+          { name: 'Fountain', path: 'courtyard/fountain.glb', tag: 'prop' },
+          { name: 'Arched Bridge', path: 'courtyard/bridge.glb', tag: 'prop' },
+          { name: 'Gate Pillar', path: 'courtyard/gate_pillar.glb', tag: 'prop' },
+          { name: 'Gate Leaf', path: 'courtyard/gate_leaf.glb', tag: 'prop' },
+          { name: 'Hay Feeder', path: 'courtyard/hay_feeder.glb', tag: 'prop' },
+        ],
+      },
+      {
+        title: 'Courtyard Props & Pickups',
+        items: [
+          { name: 'Park Bench', path: 'courtyard/bench.glb', tag: 'prop' },
+          { name: 'Victorian Lamp', path: 'courtyard/lamp.glb', tag: 'prop' },
+          { name: 'Flower Barrel', path: 'courtyard/flower_barrel.glb', tag: 'prop' },
+          { name: 'Golden Key', path: 'courtyard/golden_key.glb', tag: 'pickup' },
+          { name: 'Banana Peel', path: 'courtyard/banana_peel.glb', tag: 'ability' },
+        ],
+      },
+    ];
+
+    const mv = document.getElementById('mv');
+    const groupsEl = document.getElementById('asset-groups');
+    const mobilePicker = document.getElementById('mobile-picker');
+    const animSelect = document.getElementById('anim-select');
+    const btnPlay = document.getElementById('btn-play');
+    const btnRotate = document.getElementById('btn-rotate');
+    const btnReset = document.getElementById('btn-reset');
+    const exposureSlider = document.getElementById('exposure');
+
+    const buttonsByPath = new Map();
+    const allItems = [];
+
+    for (const grp of ASSET_GROUPS) {
+      const heading = document.createElement('div');
+      heading.className = 'group-title';
+      heading.textContent = grp.title;
+      groupsEl.appendChild(heading);
+
+      const list = document.createElement('div');
+      list.className = 'asset-list';
+
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = grp.title;
+
+      for (const item of grp.items) {
+        allItems.push(item);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'asset-btn';
+        btn.innerHTML = `<span>${item.name}</span><small>${item.tag}</small>`;
+        btn.addEventListener('click', () => selectModel(item.path));
+        list.appendChild(btn);
+        buttonsByPath.set(item.path, btn);
+
+        const opt = document.createElement('option');
+        opt.value = item.path;
+        opt.textContent = item.name;
+        optgroup.appendChild(opt);
+      }
+      groupsEl.appendChild(list);
+      mobilePicker.appendChild(optgroup);
+    }
+
+    function selectModel(relPath) {
+      mv.src = `./models/${relPath}`;
+      for (const [p, btn] of buttonsByPath) {
+        btn.classList.toggle('active', p === relPath);
+      }
+      mobilePicker.value = relPath;
+      const url = new URL(window.location.href);
+      url.searchParams.set('model', relPath);
+      window.history.replaceState(null, '', url);
+    }
+
+    mobilePicker.addEventListener('change', () => selectModel(mobilePicker.value));
+
+    mv.addEventListener('load', () => {
+      const anims = mv.availableAnimations || [];
+      animSelect.innerHTML = '';
+      if (anims.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '(Static)';
+        animSelect.appendChild(opt);
+        animSelect.disabled = true;
+        btnPlay.disabled = true;
+        btnPlay.textContent = '▶ Play';
+      } else {
+        for (const name of anims) {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          animSelect.appendChild(opt);
+        }
+        const preferred = anims.includes('Idle') ? 'Idle' : anims[0];
+        animSelect.value = preferred;
+        mv.animationName = preferred;
+        mv.play();
+        animSelect.disabled = false;
+        btnPlay.disabled = false;
+        btnPlay.textContent = '⏸ Pause';
+      }
+    });
+
+    animSelect.addEventListener('change', () => {
+      if (!animSelect.value) return;
+      mv.animationName = animSelect.value;
+      mv.play();
+      btnPlay.textContent = '⏸ Pause';
+    });
+
+    btnPlay.addEventListener('click', () => {
+      if (mv.paused) {
+        mv.play();
+        btnPlay.textContent = '⏸ Pause';
+      } else {
+        mv.pause();
+        btnPlay.textContent = '▶ Play';
+      }
+    });
+
+    btnRotate.addEventListener('click', () => {
+      const active = mv.hasAttribute('auto-rotate');
+      if (active) mv.removeAttribute('auto-rotate');
+      else mv.setAttribute('auto-rotate', '');
+      btnRotate.classList.toggle('on', !active);
+    });
+
+    btnReset.addEventListener('click', () => {
+      mv.cameraOrbit = 'auto auto auto';
+      mv.cameraTarget = 'auto auto auto';
+      mv.fieldOfView = 'auto';
+    });
+
+    exposureSlider.addEventListener('input', () => {
+      mv.exposure = Number(exposureSlider.value);
+    });
+
+    const initialParam = new URLSearchParams(window.location.search).get('model');
+    const initialPath = buttonsByPath.has(initialParam) ? initialParam : allItems[0].path;
+    selectModel(initialPath);
+  </script>
+</body>
+</html>

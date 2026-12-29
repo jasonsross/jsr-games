@@ -117,11 +117,24 @@
         <p class="controls-note">
           <strong>Desktop:</strong> WASD / Arrows move · Space ability · Tab / 1-2 switch · Esc pause
         </p>
+        <div class="tool-links">
+          <a href="./viewer.html">🔍 3D Asset Viewer</a>
+          <a href="./?inspect=1">🔭 Free-Orbit Park Inspector</a>
+        </div>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-btn" type="button">Resume</button>
           <button id="btn-restart" class="secondary-btn" type="button">Restart</button>
         </div>
       </div>
+    </div>
+
+    <!-- Free-Orbit Park Inspector Bar (?inspect=1) -->
+    <div id="inspect-bar" class="inspect-bar hidden" aria-label="Park Inspector controls">
+      <span class="inspect-badge">🔭 Park Inspector</span>
+      <button id="btn-inspect-reset" type="button">⌖ Reset View</button>
+      <a href="./viewer.html">🔍 Asset Viewer</a>
+      <a href="./">🎮 Play Slice</a>
+      <span class="inspect-hint">Drag: Orbit · Right-Drag / 2-Finger: Pan · Scroll / Pinch: Zoom</span>
     </div>
 
     <!-- Victory Overlay -->

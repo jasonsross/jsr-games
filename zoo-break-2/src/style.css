@@ -474,3 +474,88 @@ body,
     display: none;
   }
 }
+
+/* Free-Orbit Park Inspector Bar (?inspect=1) */
+.inspect-bar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.inspect-bar > * {
+  pointer-events: auto;
+}
+
+.inspect-badge,
+.inspect-bar button,
+.inspect-bar a,
+.inspect-hint {
+  background: rgba(250, 245, 234, 0.92);
+  backdrop-filter: blur(8px);
+  border: 2px solid var(--cream-border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+
+.inspect-badge {
+  background: #fff3cf;
+  border-color: #d49b34;
+}
+
+.inspect-bar button {
+  cursor: pointer;
+}
+
+.inspect-bar button:hover,
+.inspect-bar a:hover {
+  background: #fffdf5;
+}
+
+.inspect-hint {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.tool-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tool-links a {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #5b3b18;
+  background: #efe3c6;
+  border: 1.5px solid #ddc89b;
+  padding: 7px 12px;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.tool-links a:hover {
+  background: #e6d2a5;
+}
+
+@media (max-width: 720px) {
+  .inspect-hint {
+    display: none;
+  }
+}
+

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SoundFX } from './audio/SoundFX';
 import { Phase0Entities } from './entities/CharacterController';
@@ -200,26 +201,56 @@ async function bootstrap(): Promise<void> {
   scene.add(entities.group);
   hud.setLoadingProgress(100);
 
-  // Snap camera onto starting area & show live game
-  const initAspectZoom = camera.aspect < 0.85 ? 1.38 : camera.aspect < 1.15 ? 1.15 : 1.0;
-  camTarget.set(
-    THREE.MathUtils.clamp(entities.playerPos.x * 0.72, -6.2, 6.2),
-    0.55,
-    THREE.MathUtils.clamp(entities.playerPos.z * 0.72, -5.8, 5.8)
-  );
-  camera.position.set(
-    camTarget.x + camOffset.x * initAspectZoom,
-    camTarget.y + camOffset.y * initAspectZoom,
-    camTarget.z + camOffset.z * initAspectZoom
-  );
-  camera.lookAt(camTarget);
+  const isInspectMode = new URLSearchParams(window.location.search).get('inspect') === '1';
+  let orbit: OrbitControls | null = null;
 
-  status = 'playing';
-  hud.showGame();
+  if (isInspectMode) {
+    // Hide loading splash & gameplay HUD, show unobtrusive Park Inspector toolbar
+    document.getElementById('loading-overlay')?.classList.remove('visible');
+    document.getElementById('inspect-bar')?.classList.remove('hidden');
+
+    entities.enableInspectShowcase();
+
+    const resetInspectCamera = () => {
+      const zoom = camera.aspect < 0.85 ? 1.45 : 1.08;
+      camera.position.set(-14 * zoom, 15 * zoom, 14 * zoom);
+      orbit?.target.set(0, 0.5, -0.5);
+      orbit?.update();
+    };
+
+    orbit = new OrbitControls(camera, renderer.domElement);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.08;
+    orbit.minDistance = 4.0;
+    orbit.maxDistance = 48.0;
+    orbit.maxPolarAngle = Math.PI * 0.485;
+    orbit.screenSpacePanning = false;
+    resetInspectCamera();
+
+    document.getElementById('btn-inspect-reset')?.addEventListener('click', resetInspectCamera);
+  } else {
+    // Snap camera onto starting area & show live game
+    const initAspectZoom = camera.aspect < 0.85 ? 1.38 : camera.aspect < 1.15 ? 1.15 : 1.0;
+    camTarget.set(
+      THREE.MathUtils.clamp(entities.playerPos.x * 0.72, -6.2, 6.2),
+      0.55,
+      THREE.MathUtils.clamp(entities.playerPos.z * 0.72, -5.8, 5.8)
+    );
+    camera.position.set(
+      camTarget.x + camOffset.x * initAspectZoom,
+      camTarget.y + camOffset.y * initAspectZoom,
+      camTarget.z + camOffset.z * initAspectZoom
+    );
+    camera.lookAt(camTarget);
+
+    status = 'playing';
+    hud.showGame();
+  }
 
   // Keyboard controls (screen-relative isometric mapping!)
   const keys = new Set<string>();
   window.addEventListener('keydown', (e) => {
+    if (isInspectMode) return;
     sfx.unlock();
     const code = e.code;
     const keyLower = e.key.toLowerCase();
@@ -269,7 +300,7 @@ async function bootstrap(): Promise<void> {
   // Expose lightweight debug hook for automated smoke verification
   (window as unknown as Record<string, unknown>).__ZOO_BREAK_2__ = {
     getState: () => ({
-      status,
+      status: isInspectMode ? 'inspect' : status,
       activeAnimal: entities?.activeAnimal,
       hasKey: entities?.hasKey,
       keeperState: entities?.keeperState,
@@ -294,6 +325,14 @@ async function bootstrap(): Promise<void> {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
     totalTime += dt;
+
+    if (isInspectMode && orbit) {
+      world.update(dt, totalTime);
+      entities!.updateInspect(dt);
+      orbit.update();
+      renderer.render(scene, camera);
+      return;
+    }
 
     if (status === 'playing' || status === 'won') {
       needsPauseRender = true;

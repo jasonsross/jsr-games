@@ -786,4 +786,39 @@ export class Phase0Entities {
     while (diff < -Math.PI) diff += Math.PI * 2;
     this.keeperYaw += diff * Math.min(1, lerpFactor);
   }
+
+  /** Show Monkey, Penguin, and Zookeeper together in-world for ?inspect=1 free-orbit review. */
+  enableInspectShowcase(): void {
+    this.monkeyRig.root.visible = true;
+    this.penguinRig.root.visible = true;
+    this.keeperRig.root.visible = true;
+    this.activeRing.visible = false;
+    this.visionMesh.visible = true;
+    this.badgeCurious.visible = false;
+    this.badgeChase.visible = false;
+    this.badgeDizzy.visible = false;
+
+    this.monkeyRig.root.position.set(-3.8, this.world.getGroundHeight(-3.8, 3.6), 3.6);
+    this.monkeyRig.root.rotation.set(0, 0.75, 0);
+    this.monkeyRig.playClip('Idle', 0);
+
+    this.penguinRig.root.position.set(-2.3, this.world.getGroundHeight(-2.3, 4.4), 4.4);
+    this.penguinRig.root.rotation.set(0, 0.55, 0);
+    this.penguinRig.playClip('Idle', 0);
+
+    this.keeperPos.set(2.4, 0, -4.6);
+    this.keeperYaw = -0.35;
+    this.keeperRig.root.position.set(this.keeperPos.x, this.world.getGroundHeight(this.keeperPos.x, this.keeperPos.z), this.keeperPos.z);
+    this.keeperRig.root.rotation.set(0, this.keeperYaw, 0);
+    this.keeperRig.playClip('Idle', 0);
+
+    this.visionMesh.position.set(this.keeperPos.x, 0.06, this.keeperPos.z);
+    this.visionMesh.rotation.y = this.keeperYaw;
+  }
+
+  updateInspect(dt: number): void {
+    this.monkeyRig.mixer.update(dt);
+    this.penguinRig.mixer.update(dt);
+    this.keeperRig.mixer.update(dt);
+  }
 }
