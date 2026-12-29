@@ -3,9 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ObstacleBox, ObstacleCircle } from '../types';
 import {
   createCourtyardTerrainMaterial,
-  createStorybookFoliageMaterial,
   createStylizedWaterMaterial,
-  type FoliageUniforms,
   type WaterUniforms,
 } from './Shaders';
 
@@ -20,6 +18,7 @@ export interface CourtyardWorld {
   getGroundHeight: (x: number, z: number) => number;
   isOnBridge: (x: number, z: number) => boolean;
   isInPond: (x: number, z: number) => boolean;
+  constrainToWalkable: (pos: THREE.Vector3, radius: number, allowPond: boolean, allowExitGate: boolean) => void;
   setGateOpen: (open: boolean) => void;
   setReducedMotion: (reduced: boolean) => void;
   update: (dt: number, elapsed: number) => void;
@@ -35,22 +34,32 @@ const POND_CENTER = new THREE.Vector2(6.6, 5.7);
 const POND_RX = 4.35;
 const POND_RZ = 3.25;
 
-const BOARDWALK = { minX: -9.8, maxX: -5.6, minZ: -7.8, maxZ: 2.2, y: 0.24 };
+// Matches boardwalk_exhibit.glb exact Blender->Three.js footprint!
+const BOARDWALK = {
+  minX: -9.6,
+  maxX: -5.8,
+  minZ: -7.6,
+  maxZ: 3.4,
+  y: 0.42,
+  stairMinZ: -1.8,
+  stairMaxZ: 0.6,
+  stairEndX: -4.75,
+};
 
-function loadRepeatTexture(loader: THREE.TextureLoader, path: string): THREE.Texture {
+function loadRepeatTexture(loader: THREE.TextureLoader, path: string, isColor = true): THREE.Texture {
   const tex = loader.load(path);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.anisotropy = 4;
   return tex;
 }
 
 /**
- * Paint a smooth high-res RGBA splat mask covering [-22, 22] in X and Z:
- * - R: cobblestone plaza + winding avenues
- * - G: warm sandy exhibit paddock (northwest)
- * - B: recessed pond basin bed (southeast)
+ * Paint a crisp RGBA splat mask covering [-22, 22] in X and Z:
+ * - R: cobblestone plaza + winding avenues (matches exact walkable paths & stone curbs!)
+ * - G: warm sandy exhibit paddock (northwest behind stone-and-glass viewing wall)
+ * - B: dark earth edge around recessed pond basin (southeast)
  */
 function buildTerrainSplatTexture(): THREE.CanvasTexture {
   const size = 512;
@@ -66,15 +75,15 @@ function buildTerrainSplatTexture(): THREE.CanvasTexture {
   const scalePx = (len: number) => (len / worldSize) * size;
 
   ctx.save();
-  ctx.filter = 'blur(7px)';
+  ctx.filter = 'blur(4px)';
 
   // Green channel: NW sandy exhibit paddock behind glass viewing wall
   ctx.fillStyle = 'rgb(0, 255, 0)';
   ctx.beginPath();
-  ctx.roundRect(toPx(-18.5), toPx(-14.5), scalePx(9.2), scalePx(17.5), scalePx(1.8));
+  ctx.roundRect(toPx(-16.2), toPx(-7.6), scalePx(6.6), scalePx(11.0), scalePx(0.8));
   ctx.fill();
 
-  // Red channel: curved central cobblestone plaza + winding paths (SW entry, NE exit gate, SE bridge!)
+  // Red channel: circular fountain plaza + winding cobblestone avenues
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgb(255, 0, 0)';
   ctx.strokeStyle = 'rgb(255, 0, 0)';
@@ -86,37 +95,35 @@ function buildTerrainSplatTexture(): THREE.CanvasTexture {
   ctx.arc(toPx(0), toPx(0), scalePx(5.45), 0, Math.PI * 2);
   ctx.fill();
 
-  // Path to NE wrought-iron exit gate (0,0) -> (3.2, -9.6) -> beyond gate
-  ctx.lineWidth = scalePx(3.6);
+  // NE Exit Gate cobblestone path: (1.5, -4.2) -> (3.2, -9.6) -> beyond gate
+  ctx.lineWidth = scalePx(3.4);
   ctx.beginPath();
-  ctx.moveTo(toPx(0.4), toPx(-1.5));
-  ctx.quadraticCurveTo(toPx(2.8), toPx(-4.8), toPx(3.2), toPx(-14.5));
+  ctx.moveTo(toPx(1.5), toPx(-4.2));
+  ctx.lineTo(toPx(3.2), toPx(-14.5));
   ctx.stroke();
 
-  // Path from SW starting nook (-6.8, 7.6) -> central plaza
+  // SW Entry cobblestone path: (-2.8, 3.2) -> (-7.8, 8.2)
   ctx.lineWidth = scalePx(3.1);
   ctx.beginPath();
-  ctx.moveTo(toPx(-9.2), toPx(9.2));
-  ctx.quadraticCurveTo(toPx(-4.6), toPx(5.6), toPx(-2.0), toPx(2.2));
+  ctx.moveTo(toPx(-2.8), toPx(3.2));
+  ctx.lineTo(toPx(-8.6), toPx(9.0));
   ctx.stroke();
 
-  // Path from plaza east side toward SE arched footbridge
+  // SE Arched Bridge cobblestone approach: (3.2, 2.6) -> (4.6, 4.9) & east landing (8.6, 6.4) -> (11.2, 7.6)
   ctx.lineWidth = scalePx(2.5);
   ctx.beginPath();
-  ctx.moveTo(toPx(3.4), toPx(2.2));
-  ctx.quadraticCurveTo(toPx(5.1), toPx(3.5), toPx(5.2), toPx(4.8));
+  ctx.moveTo(toPx(3.0), toPx(2.4));
+  ctx.lineTo(toPx(4.8), toPx(5.0));
   ctx.stroke();
-
-  // Path continuing past bridge into SE garden
   ctx.beginPath();
-  ctx.moveTo(toPx(8.0), toPx(6.6));
-  ctx.quadraticCurveTo(toPx(9.8), toPx(7.4), toPx(11.6), toPx(7.6));
+  ctx.moveTo(toPx(8.5), toPx(6.4));
+  ctx.lineTo(toPx(11.4), toPx(7.7));
   ctx.stroke();
 
-  // Blue channel: recessed pond basin at (6.6, 5.7)
+  // Blue channel: recessed pond shoreline under pond_basin.glb
   ctx.fillStyle = 'rgb(0, 0, 255)';
   ctx.beginPath();
-  ctx.ellipse(toPx(POND_CENTER.x), toPx(POND_CENTER.y), scalePx(POND_RX), scalePx(POND_RZ), 0.14, 0, Math.PI * 2);
+  ctx.ellipse(toPx(POND_CENTER.x), toPx(POND_CENTER.y), scalePx(POND_RX * 1.05), scalePx(POND_RZ * 1.05), 0.0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -124,6 +131,106 @@ function buildTerrainSplatTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
+}
+
+/**
+ * Create a concentric circular cobblestone ring around the central fountain using polar UVs,
+ * matching the curved radial stonework in option-c-zoo-ref.jpg!
+ */
+function createConcentricPlazaMesh(cobbleTex: THREE.Texture, cobbleNorm: THREE.Texture): THREE.Mesh {
+  const innerR = 2.05;
+  const outerR = 5.56;
+  const radialSegs = 6;
+  const thetaSegs = 64;
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let ri = 0; ri <= radialSegs; ri++) {
+    const t = ri / radialSegs;
+    const r = innerR + (outerR - innerR) * t;
+    for (let ti = 0; ti <= thetaSegs; ti++) {
+      const a = (ti / thetaSegs) * Math.PI * 2;
+      positions.push(Math.cos(a) * r, 0.014, Math.sin(a) * r);
+      normals.push(0, 1, 0);
+      // Concentric cobblestone rings: circumference ~ 23m -> ~10 repeats around, ~2.2 radial
+      uvs.push((ti / thetaSegs) * 10.0, t * 2.2);
+    }
+  }
+
+  const stride = thetaSegs + 1;
+  for (let ri = 0; ri < radialSegs; ri++) {
+    for (let ti = 0; ti < thetaSegs; ti++) {
+      const a = ri * stride + ti;
+      const b = a + stride;
+      const c = b + 1;
+      const d = a + 1;
+      indices.push(a, d, b, d, c, b);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+
+  const mat = new THREE.MeshStandardMaterial({
+    map: cobbleTex,
+    normalMap: cobbleNorm,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.86,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Place continuous segmented beveled stone curbing along a straight walkway segment on BOTH sides.
+ */
+function addPathCurbSide(
+  group: THREE.Group,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  halfWidth: number,
+  side: -1 | 1,
+  curbGeo: THREE.BufferGeometry,
+  curbMat: THREE.Material
+): void {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.3) return;
+  const ux = dx / len;
+  const uz = dz / len;
+  const nx = -uz * side;
+  const nz = ux * side;
+  const yaw = Math.atan2(dx, dz);
+
+  const segLen = 0.88;
+  const count = Math.max(2, Math.floor(len / segLen));
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const px = x0 + dx * t + nx * halfWidth;
+    const pz = z0 + dz * t + nz * halfWidth;
+    // Skip curb blocks that fall inside the circular central plaza!
+    if (Math.hypot(px, pz) < 5.38) continue;
+    const stone = new THREE.Mesh(curbGeo, curbMat);
+    stone.position.set(px, 0.065, pz);
+    stone.rotation.y = yaw;
+    stone.castShadow = true;
+    stone.receiveShadow = true;
+    group.add(stone);
+  }
 }
 
 function enableShadows(obj: THREE.Object3D, cast = true, receive = true): void {
@@ -136,82 +243,47 @@ function enableShadows(obj: THREE.Object3D, cast = true, receive = true): void {
   });
 }
 
-function createStorybookTree(
-  foliageMat: THREE.MeshStandardMaterial,
-  trunkMat: THREE.MeshStandardMaterial,
-  scale = 1.0,
-  seed = 1
-): THREE.Group {
-  const g = new THREE.Group();
-
-  // Tapered storybook trunk with flared root base
-  const trunkGeo = new THREE.CylinderGeometry(0.22 * scale, 0.42 * scale, 2.2 * scale, 10);
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 1.05 * scale;
-  trunk.castShadow = true;
-  trunk.receiveShadow = true;
-  g.add(trunk);
-
-  // Sculpted multi-puff canopy (spherical-normal foliage shader blends puffs seamlessly!)
-  const canopyGroup = new THREE.Group();
-  canopyGroup.position.y = 2.65 * scale;
-  const puffSpecs: [number, number, number, number][] = [
-    [0, 0.35, 0, 1.38],
-    [-0.85, -0.05, 0.45, 0.96],
-    [0.88, -0.02, 0.38, 0.94],
-    [0.12, -0.08, -0.88, 0.98],
-    [-0.45, 0.55, -0.45, 0.88],
-    [0.52, 0.52, 0.35, 0.86],
-  ];
-  puffSpecs.forEach(([px, py, pz, pr], idx) => {
-    const jitter = Math.sin(seed * 13.7 + idx * 4.3) * 0.12;
-    const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(pr * scale, 2), foliageMat);
-    sphere.position.set((px + jitter) * scale, py * scale, (pz - jitter) * scale);
-    sphere.scale.set(1.06, 0.88, 1.04);
-    sphere.castShadow = true;
-    sphere.receiveShadow = true;
-    canopyGroup.add(sphere);
-  });
-  g.add(canopyGroup);
-  return g;
+// --- Walkable Region Primitives (keeps players cleanly ON the cobblestone pathways, boardwalk & bridge!) ---
+interface WalkCapsule {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  r: number;
+}
+interface WalkRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
 }
 
-function createManicuredShrub(
-  foliageMat: THREE.MeshStandardMaterial,
-  radius = 0.65,
-  withFlowers = false
-): THREE.Group {
-  const g = new THREE.Group();
-  const main = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.92, 2), foliageMat);
-  main.scale.set(1.08, 0.86, 1.05);
-  main.position.y = radius * 0.62;
-  main.castShadow = true;
-  main.receiveShadow = true;
-  g.add(main);
-
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.35;
-    const sub = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.62, 1), foliageMat);
-    sub.position.set(Math.cos(a) * radius * 0.62, radius * 0.44, Math.sin(a) * radius * 0.62);
-    sub.scale.set(1.08, 0.82, 1.04);
-    sub.castShadow = true;
-    sub.receiveShadow = true;
-    g.add(sub);
+function closestPointOnCapsule(px: number, pz: number, cap: WalkCapsule): { x: number; z: number; inside: boolean; distSq: number } {
+  const dx = cap.bx - cap.ax;
+  const dz = cap.bz - cap.az;
+  const lenSq = dx * dx + dz * dz;
+  const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((px - cap.ax) * dx + (pz - cap.az) * dz) / lenSq)) : 0;
+  const sx = cap.ax + dx * t;
+  const sz = cap.az + dz * t;
+  const vx = px - sx;
+  const vz = pz - sz;
+  const d = Math.hypot(vx, vz);
+  if (d <= cap.r) {
+    return { x: px, z: pz, inside: true, distSq: 0 };
   }
+  const cx = sx + (vx / d) * cap.r;
+  const cz = sz + (vz / d) * cap.r;
+  const od = d - cap.r;
+  return { x: cx, z: cz, inside: false, distSq: od * od };
+}
 
-  if (withFlowers) {
-    const colors = [0xffe066, 0xf896ad, 0xfff8e8, 0xffb36b];
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.92;
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.105, 8, 6),
-        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.55 })
-      );
-      dot.position.set(Math.cos(a) * radius * 0.72, radius * (0.86 + (i % 2) * 0.22), Math.sin(a) * radius * 0.72);
-      g.add(dot);
-    }
-  }
-  return g;
+function closestPointOnRect(px: number, pz: number, rect: WalkRect): { x: number; z: number; inside: boolean; distSq: number } {
+  const cx = Math.max(rect.minX, Math.min(rect.maxX, px));
+  const cz = Math.max(rect.minZ, Math.min(rect.maxZ, pz));
+  const dx = px - cx;
+  const dz = pz - cz;
+  const d2 = dx * dx + dz * dz;
+  return { x: cx, z: cz, inside: d2 <= 1e-8, distSq: d2 };
 }
 
 export async function buildCourtyardWorld(
@@ -222,32 +294,31 @@ export async function buildCourtyardWorld(
   const obstaclesCircle: ObstacleCircle[] = [];
   const obstaclesBox: ObstacleBox[] = [];
   const waterUniformsList: WaterUniforms[] = [];
-  const foliageUniformsList: FoliageUniforms[] = [];
 
-  // Load our 6 seamless Option C painted textures
-  const grassTex = loadRepeatTexture(texLoader, './textures/grass.png');
-  const cobbleTex = loadRepeatTexture(texLoader, './textures/cobblestone.png');
-  const sandTex = loadRepeatTexture(texLoader, './textures/sand_paddock.png');
-  const woodTex = loadRepeatTexture(texLoader, './textures/wood_planks.png');
-  const brickTex = loadRepeatTexture(texLoader, './textures/brick_wall.png');
-  const stoneTex = loadRepeatTexture(texLoader, './textures/stone_blocks.png');
+  // 1. Load our 3D-relief Option C painterly Albedo + Tangent Normal maps
+  const grassTex = loadRepeatTexture(texLoader, './textures/grass.png', true);
+  const cobbleTex = loadRepeatTexture(texLoader, './textures/cobblestone.png', true);
+  const cobbleNorm = loadRepeatTexture(texLoader, './textures/cobblestone_normal.png', false);
+  const sandTex = loadRepeatTexture(texLoader, './textures/sand_paddock.png', true);
+  const brickTex = loadRepeatTexture(texLoader, './textures/brick_wall.png', true);
+  const brickNorm = loadRepeatTexture(texLoader, './textures/brick_wall_normal.png', false);
+  const stoneNorm = loadRepeatTexture(texLoader, './textures/stone_blocks_normal.png', false);
 
-  // 1. Splat-blended soft Option C terrain ground plane (44m x 44m)
+  // 2. Splat-blended Option C terrain ground plane (44m x 44m) with deep recess under sunken pond_basin.glb
   const splatTex = buildTerrainSplatTexture();
   const terrainMat = createCourtyardTerrainMaterial(grassTex, cobbleTex, sandTex, splatTex);
   const terrainGeo = new THREE.PlaneGeometry(44, 44, 64, 64);
   terrainGeo.rotateX(-Math.PI / 2);
-  // Gently recess the pond basin floor below water level
   const posAttr = terrainGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
-    const dx = (vx - POND_CENTER.x) / POND_RX;
-    const dz = (vz - POND_CENTER.y) / POND_RZ;
+    const dx = (vx - POND_CENTER.x) / (POND_RX * 1.04);
+    const dz = (vz - POND_CENTER.y) / (POND_RZ * 1.04);
     const d2 = dx * dx + dz * dz;
-    if (d2 < 1.15) {
-      const dip = Math.max(0, 1.0 - d2 / 1.15);
-      posAttr.setY(i, -0.42 * dip * dip);
+    if (d2 < 1.05) {
+      const dip = Math.max(0, 1.0 - d2 / 1.05);
+      posAttr.setY(i, -0.82 * dip);
     }
   }
   terrainGeo.computeVertexNormals();
@@ -255,32 +326,49 @@ export async function buildCourtyardWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  // 2. Curved rounded stone curbing ringing the central cobblestone plaza (matching option-c-zoo-ref.jpg!)
+  // 3. Concentric Circular Fountain Cobblestones (matching option-c-zoo-ref.jpg!)
+  group.add(createConcentricPlazaMesh(cobbleTex, cobbleNorm));
+
+  // 4. Continuous Raised Beveled Cream-Stone Curbing around plaza AND along BOTH sides of all 3 walkways!
   const curbMat = new THREE.MeshStandardMaterial({
-    color: 0xd9ceb8,
-    roughness: 0.84,
+    color: 0xddd2bc,
+    normalMap: stoneNorm,
+    normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.82,
   });
-  const curbCount = 34;
-  const curbRadius = 5.58;
+  const plazaCurbGeo = new THREE.BoxGeometry(0.38, 0.16, 0.86);
+  const pathCurbGeo = new THREE.BoxGeometry(0.32, 0.15, 0.84);
+
+  const curbCount = 40;
+  const curbRadius = 5.56;
   for (let i = 0; i < curbCount; i++) {
     const ang = (i / curbCount) * Math.PI * 2;
     const cx = Math.cos(ang) * curbRadius;
     const cz = Math.sin(ang) * curbRadius;
-    // Leave smooth walkable curb openings where the 3 paths enter the plaza!
-    const nearExitPath = cx > -0.2 && cx < 4.2 && cz < -3.6;
-    const nearSwPath = cx < -1.6 && cz > 2.2;
-    const nearBridgePath = cx > 2.4 && cz > 1.0 && cz < 4.8;
-    if (nearExitPath || nearSwPath || nearBridgePath) continue;
+    // Leave clean walkable openings at the 4 connections: NE gate path, SW entry path, SE bridge path, NW boardwalk stairs
+    const nearExitPath = cx > 0.1 && cx < 3.6 && cz < -4.0;
+    const nearSwPath = cx < -1.9 && cz > 2.4;
+    const nearBridgePath = cx > 2.3 && cz > 1.3 && cz < 4.7;
+    const nearBoardwalkStairs = cx < -4.6 && cz > -2.0 && cz < 0.8;
+    if (nearExitPath || nearSwPath || nearBridgePath || nearBoardwalkStairs) continue;
 
-    const stone = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.17, 0.94), curbMat);
-    stone.position.set(cx, 0.06, cz);
+    const stone = new THREE.Mesh(plazaCurbGeo, curbMat);
+    stone.position.set(cx, 0.065, cz);
     stone.rotation.y = -ang;
     stone.castShadow = true;
     stone.receiveShadow = true;
     group.add(stone);
   }
 
-  // 3. Load all 10 Blender modular Option C courtyard GLBs in parallel
+  // Straight walkway curbs framing NE gate avenue, SW entry walkway, and SE bridge approach
+  addPathCurbSide(group, 1.5, -4.2, 3.2, -9.4, 1.82, -1, pathCurbGeo, curbMat);
+  addPathCurbSide(group, 1.5, -4.2, 3.2, -9.4, 1.82, 1, pathCurbGeo, curbMat);
+  addPathCurbSide(group, -2.8, 3.2, -8.2, 8.6, 1.68, -1, pathCurbGeo, curbMat);
+  addPathCurbSide(group, -2.8, 3.2, -8.2, 8.6, 1.68, 1, pathCurbGeo, curbMat);
+  addPathCurbSide(group, 3.0, 2.4, 4.7, 4.8, 1.32, -1, pathCurbGeo, curbMat);
+  addPathCurbSide(group, 3.0, 2.4, 4.7, 4.8, 1.32, 1, pathCurbGeo, curbMat);
+
+  // 5. Load all 16 sculpted Blender Option C courtyard & foliage GLBs in parallel!
   const loadModel = async (file: string): Promise<THREE.Object3D> => {
     const gltf = await gltfLoader.loadAsync(`./models/courtyard/${file}`);
     enableShadows(gltf.scene, true, true);
@@ -298,6 +386,12 @@ export async function buildCourtyardWorld(
     hayFeederModel,
     goldenKeyModel,
     bananaPeelModel,
+    treeOakModel,
+    bushRoundModel,
+    bushFloweringModel,
+    flowerBedModel,
+    boardwalkExhibitModel,
+    pondBasinModel,
   ] = await Promise.all([
     loadModel('fountain.glb'),
     loadModel('bridge.glb'),
@@ -309,12 +403,18 @@ export async function buildCourtyardWorld(
     loadModel('hay_feeder.glb'),
     loadModel('golden_key.glb'),
     loadModel('banana_peel.glb'),
+    loadModel('tree_oak.glb'),
+    loadModel('bush_round.glb'),
+    loadModel('bush_flowering.glb'),
+    loadModel('flower_bed.glb'),
+    loadModel('boardwalk_exhibit.glb'),
+    loadModel('pond_basin.glb'),
   ]);
 
   // --- Central 3-Tier Carved Fountain + Shimmering Water & Animated Water Streams ---
   fountainModel.position.set(0, 0, 0);
   group.add(fountainModel);
-  obstaclesCircle.push({ x: 0, z: 0, r: 2.32, blocksSight: true });
+  obstaclesCircle.push({ x: 0, z: 0, r: 2.30, blocksSight: true });
 
   const fountainWater = createStylizedWaterMaterial({
     shallowHex: '#7ad8dc',
@@ -339,7 +439,6 @@ export async function buildCourtyardWorld(
   fTopWater.position.y = 2.07;
   group.add(fTopWater);
 
-  // Translucent shimmering fountain waterfall arcs & animated splash plume
   const streamMat = new THREE.MeshStandardMaterial({
     color: 0xdff8fa,
     emissive: 0x8cdbe2,
@@ -365,68 +464,67 @@ export async function buildCourtyardWorld(
     waterArcs.push(arcMesh);
   }
 
-  // --- Reflective Stylized Pond + Arched Wooden Footbridge + Lily Pads + Cattails + Mossy Rocks ---
+  // --- Sunken Rocky Pond Basin + Shimmering Water + Arched Wooden Bridge + Lily Pads + Cattails ---
+  pondBasinModel.position.set(POND_CENTER.x, 0.0, POND_CENTER.y);
+  group.add(pondBasinModel);
+
   const pondWater = createStylizedWaterMaterial({
-    shallowHex: '#63bfc2',
-    deepHex: '#257084',
-    opacity: 0.92,
+    shallowHex: '#67c8c8',
+    deepHex: '#236e82',
+    opacity: 0.86,
     rippleStrength: 0.022,
   });
   waterUniformsList.push(pondWater.uniforms);
 
   const pondGeo = new THREE.CircleGeometry(1, 44);
-  pondGeo.scale(POND_RX * 0.98, POND_RZ * 0.98, 1);
+  pondGeo.scale(POND_RX * 0.96, POND_RZ * 0.96, 1);
   const pondMesh = new THREE.Mesh(pondGeo, pondWater.material);
   pondMesh.rotation.x = -Math.PI / 2;
-  pondMesh.rotation.z = -0.14;
-  pondMesh.position.set(POND_CENTER.x, -0.02, POND_CENTER.y);
+  pondMesh.position.set(POND_CENTER.x, -0.10, POND_CENTER.y);
   group.add(pondMesh);
 
-  // Arched wooden footbridge spanning the pond
   bridgeModel.position.copy(BRIDGE_CENTER);
   bridgeModel.rotation.y = BRIDGE_YAW;
   group.add(bridgeModel);
 
-  // Floating lily pads & pink lotus blossoms on the pond
   const lilyMat = new THREE.MeshStandardMaterial({ color: 0x6ba644, roughness: 0.72 });
   const lilyPositions: [number, number, number][] = [
-    [4.6, 4.9, 0.42],
-    [4.2, 5.6, 0.32],
-    [8.4, 4.6, 0.46],
-    [8.9, 5.3, 0.34],
-    [5.6, 7.6, 0.40],
-    [6.4, 8.0, 0.30],
-    [7.8, 7.5, 0.36],
+    [4.4, 5.1, 0.44],
+    [4.0, 5.9, 0.34],
+    [8.5, 4.5, 0.48],
+    [9.1, 5.3, 0.36],
+    [5.5, 7.6, 0.42],
+    [6.5, 8.0, 0.32],
+    [7.8, 7.4, 0.38],
   ];
   const lilyMeshes: THREE.Mesh[] = [];
   lilyPositions.forEach(([lx, lz, lr], idx) => {
     const padGeo = new THREE.CylinderGeometry(lr, lr * 0.96, 0.04, 16, 1, false, 0, Math.PI * 1.85);
     const pad = new THREE.Mesh(padGeo, lilyMat);
-    pad.position.set(lx, 0.01, lz);
+    pad.position.set(lx, -0.075, lz);
     pad.rotation.y = idx * 1.4;
     pad.receiveShadow = true;
     group.add(pad);
     lilyMeshes.push(pad);
   });
 
-  // Cattails / reeds & smooth mossy boulders around pond rim
+  // Cattails & reeds around the rocky shoreline
   const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c8c38, roughness: 0.8 });
   const cattailTopMat = new THREE.MeshStandardMaterial({ color: 0x6b3f24, roughness: 0.85 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8e8c82, roughness: 0.86 });
   const reedClusters: [number, number][] = [
-    [3.3, 6.2],
-    [8.9, 3.6],
-    [9.8, 6.8],
-    [4.8, 8.3],
+    [3.1, 6.2],
+    [8.8, 3.3],
+    [9.9, 6.7],
+    [4.9, 8.4],
   ];
   reedClusters.forEach(([rx, rz]) => {
-    for (let k = 0; k < 4; k++) {
-      const ox = (k - 1.5) * 0.16;
+    for (let k = 0; k < 5; k++) {
+      const ox = (k - 2) * 0.14;
       const oz = ((k % 2) - 0.5) * 0.16;
-      const h = 0.85 + (k % 3) * 0.22;
-      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, h, 6), reedMat);
-      stalk.position.set(rx + ox, h * 0.48, rz + oz);
-      stalk.rotation.z = (k - 1.5) * 0.08;
+      const h = 0.90 + (k % 3) * 0.24;
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, h, 6), reedMat);
+      stalk.position.set(rx + ox, h * 0.46, rz + oz);
+      stalk.rotation.z = (k - 2) * 0.07;
       group.add(stalk);
       if (k % 2 === 0) {
         const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.20, 4, 8), cattailTopMat);
@@ -434,101 +532,50 @@ export async function buildCourtyardWorld(
         group.add(head);
       }
     }
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 1), rockMat);
-    rock.position.set(rx + 0.35, 0.16, rz - 0.25);
-    rock.scale.set(1.2, 0.65, 1.0);
-    rock.castShadow = true;
-    rock.receiveShadow = true;
-    group.add(rock);
   });
 
-  // --- Northwest Elevated Wooden Boardwalk + Brick-and-Glass Exhibit Viewing Wall + Paddock ---
-  const bwWoodMat = new THREE.MeshStandardMaterial({
-    map: woodTex.clone(),
-    roughness: 0.82,
-  });
-  bwWoodMat.map!.repeat.set(2.2, 5.2);
-  bwWoodMat.map!.needsUpdate = true;
+  // --- Sculpted NW Elevated Wooden Boardwalk + Slatted Railings + Stairs + Beveled Stone Exhibit Walls ---
+  boardwalkExhibitModel.position.set(0, 0, 0);
+  group.add(boardwalkExhibitModel);
 
-  const bwW = BOARDWALK.maxX - BOARDWALK.minX;
-  const bwD = BOARDWALK.maxZ - BOARDWALK.minZ;
-  const bwDeck = new THREE.Mesh(new THREE.BoxGeometry(bwW, BOARDWALK.y, bwD), bwWoodMat);
-  bwDeck.position.set((BOARDWALK.minX + BOARDWALK.maxX) * 0.5, BOARDWALK.y * 0.5, (BOARDWALK.minZ + BOARDWALK.maxZ) * 0.5);
-  bwDeck.castShadow = true;
-  bwDeck.receiveShadow = true;
-  group.add(bwDeck);
-
-  // Gentle wooden ramp along eastern edge of boardwalk so characters stroll up smoothly!
-  const rampMat = new THREE.MeshStandardMaterial({ color: 0xa96f3f, roughness: 0.82 });
-  const eastRamp = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, bwD - 0.4), rampMat);
-  eastRamp.position.set(BOARDWALK.maxX + 0.38, 0.08, (BOARDWALK.minZ + BOARDWALK.maxZ) * 0.5);
-  eastRamp.rotation.z = -0.26;
-  eastRamp.receiveShadow = true;
-  group.add(eastRamp);
-
-  // Stone/masonry base wall + wooden glass-panel viewing fence along western boardwalk edge (x = -9.85)
-  const stoneWallMat = new THREE.MeshStandardMaterial({ map: stoneTex.clone(), roughness: 0.85 });
-  stoneWallMat.map!.repeat.set(5, 1);
-  stoneWallMat.map!.needsUpdate = true;
-
+  // Crystal-clear framed glass panels inside the 4 stone-pillared viewing bays (X = -9.82, Z = -7.6..+3.4)
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xdff5ff,
-    roughness: 0.12,
+    roughness: 0.10,
     metalness: 0.0,
     transmission: 0.55,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.46,
   });
-  const woodPostMat = new THREE.MeshStandardMaterial({ color: 0x8f5930, roughness: 0.78 });
-
-  // Low carved sandstone wall along west edge of boardwalk
-  const lowWallWest = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, bwD + 0.6), stoneWallMat);
-  lowWallWest.position.set(BOARDWALK.minX - 0.15, 0.36, (BOARDWALK.minZ + BOARDWALK.maxZ) * 0.5);
-  lowWallWest.castShadow = true;
-  lowWallWest.receiveShadow = true;
-  group.add(lowWallWest);
-
-  // 4 framed glass viewing bays along the boardwalk overlooking the paddock!
-  const bayCount = 4;
-  const bayLen = bwD / bayCount;
-  for (let i = 0; i <= bayCount; i++) {
-    const pz = BOARDWALK.minZ + i * bayLen;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.55, 0.24), woodPostMat);
-    post.position.set(BOARDWALK.minX - 0.15, 0.82, pz);
-    post.castShadow = true;
-    group.add(post);
-    if (i < bayCount) {
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.82, bayLen - 0.24), glassMat);
-      glass.position.set(BOARDWALK.minX - 0.15, 1.08, pz + bayLen * 0.5);
-      group.add(glass);
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, bayLen), woodPostMat);
-      topRail.position.set(BOARDWALK.minX - 0.15, 1.54, pz + bayLen * 0.5);
-      topRail.castShadow = true;
-      group.add(topRail);
-    }
+  const bayLen = (BOARDWALK.maxZ - BOARDWALK.minZ) / 4;
+  for (let i = 0; i < 4; i++) {
+    const gz = BOARDWALK.minZ + (i + 0.5) * bayLen;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, bayLen - 0.54), glassMat);
+    glass.position.set(-9.82, 1.25, gz);
+    group.add(glass);
   }
-  obstaclesBox.push({ minX: -12.5, maxX: BOARDWALK.minX + 0.18, minZ: BOARDWALK.minZ - 0.5, maxZ: BOARDWALK.maxZ + 0.5, blocksSight: false });
 
-  // Exhibit paddock hay feeder & decorative low stone rear wall behind paddock
-  hayFeederModel.position.set(-12.6, 0, -4.0);
+  // Exhibit paddock wooden hay feeder
+  hayFeederModel.position.set(-12.6, 0, -2.2);
   hayFeederModel.rotation.y = 0.25;
   group.add(hayFeederModel);
 
-  const paddockRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.35, 13.5), stoneWallMat);
-  paddockRearWall.position.set(-16.8, 0.65, -3.5);
-  paddockRearWall.castShadow = true;
-  paddockRearWall.receiveShadow = true;
-  group.add(paddockRearWall);
-
-  // --- Northeast Wrought-Iron Exit Gate & Terracotta Brick-and-Iron Perimeter Wall ---
+  // --- Northeast Wrought-Iron Exit Gate & 3D-Relief Terracotta Brick-and-Iron Perimeter Wall ---
   const exitGatePos = new THREE.Vector3(3.2, 0, -9.6);
-  const brickWallMat = new THREE.MeshStandardMaterial({ map: brickTex.clone(), roughness: 0.85 });
+  const brickWallMat = new THREE.MeshStandardMaterial({
+    map: brickTex.clone(),
+    normalMap: brickNorm.clone(),
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.84,
+  });
   brickWallMat.map!.repeat.set(4, 1);
+  brickWallMat.normalMap!.repeat.set(4, 1);
   brickWallMat.map!.needsUpdate = true;
-  const copingMat = new THREE.MeshStandardMaterial({ color: 0xe3d8c4, roughness: 0.78 });
-  const ironFenceMat = new THREE.MeshStandardMaterial({ color: 0x363b42, roughness: 0.45, metalness: 0.65 });
+  brickWallMat.normalMap!.needsUpdate = true;
 
-  // Brick gate pillars flanking the exit opening (x = 1.25 and x = 5.15)
+  const copingMat = new THREE.MeshStandardMaterial({ color: 0xe4d9c4, roughness: 0.78 });
+  const ironFenceMat = new THREE.MeshStandardMaterial({ color: 0x32373e, roughness: 0.42, metalness: 0.68 });
+
   const leftPillar = pillarModel.clone();
   leftPillar.position.set(1.25, 0, -9.6);
   group.add(leftPillar);
@@ -536,7 +583,6 @@ export async function buildCourtyardWorld(
   rightPillar.position.set(5.15, 0, -9.6);
   group.add(rightPillar);
 
-  // Swinging wrought-iron double gate leaves!
   const leftGatePivot = new THREE.Group();
   leftGatePivot.position.set(1.48, 0, -9.6);
   leftGatePivot.add(gateLeafModel.clone());
@@ -549,31 +595,35 @@ export async function buildCourtyardWorld(
   rightGatePivot.add(rightLeaf);
   group.add(rightGatePivot);
 
-  // Helper to build warm brick-and-wrought-iron perimeter wall segments
   const addBrickFenceSegment = (x0: number, x1: number, z: number) => {
     const len = Math.abs(x1 - x0);
     const midX = (x0 + x1) * 0.5;
-    const brickBase = new THREE.Mesh(new THREE.BoxGeometry(len, 0.92, 0.58), brickWallMat);
-    brickBase.position.set(midX, 0.46, z);
+    const brickBase = new THREE.Mesh(new THREE.BoxGeometry(len, 0.94, 0.60), brickWallMat);
+    brickBase.position.set(midX, 0.47, z);
     brickBase.castShadow = true;
     brickBase.receiveShadow = true;
     group.add(brickBase);
 
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.1, 0.14, 0.72), copingMat);
-    coping.position.set(midX, 0.96, z);
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.12, 0.15, 0.74), copingMat);
+    coping.position.set(midX, 0.98, z);
     coping.castShadow = true;
     group.add(coping);
 
-    // Iron top rail & pickets above brick wall
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.06), ironFenceMat);
-    topBar.position.set(midX, 1.88, z);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.065, 0.065), ironFenceMat);
+    topBar.position.set(midX, 1.92, z);
     group.add(topBar);
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.045, 0.045), ironFenceMat);
+    midBar.position.set(midX, 1.24, z);
+    group.add(midBar);
     const picketN = Math.max(4, Math.floor(len / 0.34));
     for (let i = 0; i < picketN; i++) {
       const px = x0 + ((i + 0.5) / picketN) * (x1 - x0);
-      const pk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.98, 6), ironFenceMat);
-      pk.position.set(px, 1.48, z);
+      const pk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.02, 6), ironFenceMat);
+      pk.position.set(px, 1.50, z);
       group.add(pk);
+      const spear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.11, 4), ironFenceMat);
+      spear.position.set(px, 2.02, z);
+      group.add(spear);
     }
     obstaclesBox.push({ minX: Math.min(x0, x1) - 0.3, maxX: Math.max(x0, x1) + 0.3, minZ: z - 0.45, maxZ: z + 0.45, blocksSight: true });
   };
@@ -581,15 +631,14 @@ export async function buildCourtyardWorld(
   addBrickFenceSegment(-10.2, 1.0, -9.6);
   addBrickFenceSegment(5.4, 13.5, -9.6);
 
-  // Additional brick piers along perimeter fence for rhythm
   for (const px of [-4.6, -10.0, 10.6]) {
     const p = pillarModel.clone();
     p.position.set(px, 0, -9.6);
-    p.scale.set(0.86, 0.86, 0.86);
+    p.scale.set(0.88, 0.88, 0.88);
     group.add(p);
   }
 
-  // --- Park Benches, Victorian Lamps & Flower Barrels ---
+  // --- Park Benches, Victorian Lamps, Flower Barrels & Stone-Edged Flowerbeds ---
   const placeProp = (template: THREE.Object3D, x: number, z: number, rotY: number, scale = 1.0, obsR = 0): THREE.Object3D => {
     const inst = template.clone();
     inst.position.set(x, 0, z);
@@ -602,84 +651,87 @@ export async function buildCourtyardWorld(
     return inst;
   };
 
-  // Benches facing the courtyard paths
-  placeProp(benchModel, -1.9, -7.8, 0.12, 1.0, 0.72);
-  placeProp(benchModel, 8.2, -7.8, -0.15, 1.0, 0.72);
-  placeProp(benchModel, -5.8, 5.2, 0.78, 1.0, 0.72);
+  // Benches tucked cleanly beside the curbs (never blocking walkable paths!)
+  placeProp(benchModel, -1.6, -7.8, 0.08, 1.02, 0.65);
+  placeProp(benchModel, 7.6, -7.8, -0.08, 1.02, 0.65);
+  placeProp(benchModel, -6.4, 5.1, 0.78, 1.02, 0.65);
 
-  // Glowing Victorian streetlamps with soft warm point glow
+  // Raised stone-edged flowerbeds tucked along the brick wall (straight out of option-c-zoo-ref.jpg!)
+  placeProp(flowerBedModel, -6.8, -8.5, 0.0, 1.0, 0);
+  placeProp(flowerBedModel, 8.8, -8.5, 0.0, 0.92, 0);
+
+  // Glowing Victorian streetlamps
   const lampPositions: [number, number][] = [
-    [-4.3, -4.5],
-    [-4.4, 3.8],
-    [6.6, -7.6],
+    [-4.6, -4.4],
+    [-4.6, 3.4],
+    [6.4, -7.8],
     [1.8, 6.2],
   ];
   lampPositions.forEach(([lx, lz]) => {
-    placeProp(lampModel, lx, lz, 0, 0.96, 0.34);
+    placeProp(lampModel, lx, lz, 0, 0.98, 0.32);
     const glowHalo = new THREE.Mesh(
       new THREE.SphereGeometry(0.32, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffe296, transparent: true, opacity: 0.28 })
     );
-    glowHalo.position.set(lx, 2.68, lz);
+    glowHalo.position.set(lx, 2.72, lz);
     group.add(glowHalo);
   });
 
-  // Flower barrels flanking exit gate & seating nooks
-  placeProp(barrelModel, 0.35, -8.5, 0.3, 1.05, 0.44);
-  placeProp(barrelModel, 6.05, -8.5, 1.2, 1.05, 0.44);
-  placeProp(barrelModel, -4.6, 5.8, 0.8, 1.0, 0.42);
-  placeProp(barrelModel, 4.9, -2.8, 2.1, 1.0, 0.42);
+  // Flower barrels flanking the exit gate & benches
+  placeProp(barrelModel, 0.45, -8.4, 0.3, 1.05, 0.38);
+  placeProp(barrelModel, 5.95, -8.4, 1.2, 1.05, 0.38);
+  placeProp(barrelModel, -6.1, 4.2, 0.8, 1.02, 0.38);
+  placeProp(barrelModel, 5.1, -2.8, 2.1, 1.02, 0.38);
 
-  // --- Painterly Spherical-Normal Wind-Swaying Storybook Trees & Manicured Hedges ---
-  const treeFoliage1 = createStorybookFoliageMaterial('#589438', '#98cb52', '#2c5822', 0.08);
-  const treeFoliage2 = createStorybookFoliageMaterial('#4d8936', '#88be4c', '#254e20', 0.07);
-  const hedgeFoliage = createStorybookFoliageMaterial('#629d3e', '#a2d15b', '#336126', 0.035);
-  foliageUniformsList.push(treeFoliage1.uniforms, treeFoliage2.uniforms, hedgeFoliage.uniforms);
-
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a4e2c, roughness: 0.88 });
-
+  // --- Sculpted Leafy Storybook Oak Trees (Blender Cycles AO baked, ZERO bare spheres!) ---
   const treeSpots: [number, number, number, number][] = [
-    [-12.8, -9.2, 1.35, 1],
-    [-14.2, -1.5, 1.28, 2],
-    [-14.8, 4.8, 1.25, 3],
-    [-8.4, -12.6, 1.32, 4],
-    [11.8, 9.6, 1.38, 6],
-    [13.4, 2.4, 1.32, 7],
-    [12.2, -6.2, 1.35, 8],
-    [8.4, -12.6, 1.30, 9],
-    [-2.4, -12.8, 1.26, 10],
+    [-12.8, -9.2, 1.18, 0.4],
+    [-14.6, -1.6, 1.14, 1.7],
+    [-14.4, 4.8, 1.12, 2.9],
+    [-8.4, -12.4, 1.16, 4.1],
+    [11.6, 9.4, 1.22, 0.8],
+    [13.0, 2.2, 1.16, 2.2],
+    [12.0, -6.2, 1.18, 3.5],
+    [8.2, -12.6, 1.15, 5.1],
+    [-2.4, -12.6, 1.12, 1.2],
   ];
-  treeSpots.forEach(([tx, tz, ts, seed], idx) => {
-    const t = createStorybookTree(idx % 2 === 0 ? treeFoliage1.material : treeFoliage2.material, trunkMat, ts, seed);
+  treeSpots.forEach(([tx, tz, ts, rotY]) => {
+    const t = treeOakModel.clone();
     t.position.set(tx, 0, tz);
+    t.rotation.y = rotY;
+    t.scale.setScalar(ts);
     group.add(t);
     if (Math.abs(tx) < 12.2 && Math.abs(tz) < 11.0) {
-      obstaclesCircle.push({ x: tx, z: tz, r: 0.62 * ts, blocksSight: true });
+      obstaclesCircle.push({ x: tx, z: tz, r: 0.58 * ts, blocksSight: true });
     }
   });
 
-  // Manicured round shrubs & flowering hedge accents (also act as cute stealth cover visually!)
-  const shrubSpots: [number, number, number, boolean][] = [
-    [-4.2, 6.8, 0.72, true],
-    [-2.4, 7.6, 0.66, false],
-    [0.4, 7.4, 0.74, true],
-    [2.6, 6.8, 0.68, false],
-    [7.8, 1.6, 0.72, true],
-    [9.6, -1.2, 0.78, false],
-    [9.4, -4.4, 0.70, true],
-    [-3.6, -8.3, 0.68, true],
-    [-6.6, -8.3, 0.72, true],
-    [-7.8, 3.6, 0.66, false],
+  // --- Sculpted Multi-Rosette Leafy Bushes & Flowering Shrubs framing curbs & pond banks ---
+  const shrubSpots: [number, number, number, boolean, number][] = [
+    [-3.6, 7.2, 1.02, true, 0.5],
+    [-1.4, 6.9, 0.96, false, 1.8],
+    [0.9, 6.6, 1.06, true, 3.1],
+    [2.7, 6.5, 0.94, false, 4.4],
+    [7.4, 1.5, 1.04, true, 0.9],
+    [9.4, -1.0, 1.12, false, 2.3],
+    [9.2, -4.2, 1.00, true, 3.8],
+    [-3.6, -8.3, 0.96, true, 1.2],
+    [-8.6, -8.3, 1.04, false, 2.6],
+    [-7.8, 4.6, 0.98, true, 4.9],
+    [6.4, -4.8, 0.95, false, 0.4],
+    [10.4, 3.4, 1.08, true, 2.1],
   ];
-  shrubSpots.forEach(([sx, sz, sr, fl]) => {
-    const s = createManicuredShrub(hedgeFoliage.material, sr, fl);
+  shrubSpots.forEach(([sx, sz, sc, fl, rotY]) => {
+    const s = (fl ? bushFloweringModel : bushRoundModel).clone();
     s.position.set(sx, 0, sz);
+    s.rotation.y = rotY;
+    s.scale.setScalar(sc);
     group.add(s);
-    obstaclesCircle.push({ x: sx, z: sz, r: sr * 0.86, blocksSight: false });
+    obstaclesCircle.push({ x: sx, z: sz, r: sc * 0.58, blocksSight: false });
   });
 
-  // --- Collectible Hero Golden Key on the East Plaza (matching option-c-zoo-ref.jpg!) ---
-  const keyPos = new THREE.Vector3(4.35, 0.0, 1.15);
+  // --- Collectible Hero Golden Key on the East Plaza ---
+  const keyPos = new THREE.Vector3(4.15, 0.0, 1.15);
   const keyMesh = new THREE.Group();
   keyMesh.position.set(keyPos.x, 0.56, keyPos.z);
 
@@ -689,7 +741,6 @@ export async function buildCourtyardWorld(
   keyModelHolder.add(goldenKeyModel);
   keyMesh.add(keyModelHolder);
 
-  // Warm golden beacon ring under the key so a 4-year-old immediately spots the objective!
   const keyRingMat = new THREE.MeshBasicMaterial({
     color: 0xffd54f,
     transparent: true,
@@ -702,7 +753,7 @@ export async function buildCourtyardWorld(
   keyMesh.add(keyGroundRing);
   group.add(keyMesh);
 
-  // --- Spatial Height & Zone Helpers ---
+  // --- Spatial Height, Bridge, Pond & Strict Walkable Pathway Constraints ---
   const cosB = Math.cos(-BRIDGE_YAW);
   const sinB = Math.sin(-BRIDGE_YAW);
 
@@ -722,8 +773,8 @@ export async function buildCourtyardWorld(
 
   const isInPond = (x: number, z: number): boolean => {
     if (isOnBridge(x, z)) return false;
-    const dx = (x - POND_CENTER.x) / (POND_RX * 0.94);
-    const dz = (z - POND_CENTER.y) / (POND_RZ * 0.94);
+    const dx = (x - POND_CENTER.x) / (POND_RX * 0.92);
+    const dz = (z - POND_CENTER.y) / (POND_RZ * 0.92);
     return dx * dx + dz * dz < 1.0;
   };
 
@@ -735,22 +786,98 @@ export async function buildCourtyardWorld(
       return BRIDGE_ARCH_H * Math.max(0, 1 - u * u) + 0.08;
     }
 
-    // 2. Elevated NW wooden boardwalk + gentle eastern ramp
+    // 2. Elevated NW wooden boardwalk + wooden stairs into plaza!
     if (z >= BOARDWALK.minZ && z <= BOARDWALK.maxZ) {
       if (x >= BOARDWALK.minX && x <= BOARDWALK.maxX) {
         return BOARDWALK.y;
       }
-      if (x > BOARDWALK.maxX && x <= BOARDWALK.maxX + 0.85) {
-        const t = 1 - (x - BOARDWALK.maxX) / 0.85;
+      if (
+        z >= BOARDWALK.stairMinZ - 0.15 &&
+        z <= BOARDWALK.stairMaxZ + 0.15 &&
+        x > BOARDWALK.maxX &&
+        x <= BOARDWALK.stairEndX
+      ) {
+        const t = 1 - (x - BOARDWALK.maxX) / (BOARDWALK.stairEndX - BOARDWALK.maxX);
         return BOARDWALK.y * Math.max(0, Math.min(1, t));
       }
     }
 
-    // 3. Shallow pond wading depth
+    // 3. Recessed pond wading depth (Penguin shortcut)
     if (isInPond(x, z)) {
-      return -0.06;
+      return -0.14;
     }
     return 0;
+  };
+
+  // Walkable path shapes matching the exact stone curbs, boardwalk railings & arched bridge!
+  const baseCapsules: WalkCapsule[] = [
+    // Central circular cobblestone fountain plaza
+    { ax: 0, az: 0, bx: 0, bz: 0, r: 5.05 },
+    // SW Entry cobblestone walkway
+    { ax: -2.8, az: 3.2, bx: -6.9, bz: 7.3, r: 1.28 },
+    // NE Exit Gate cobblestone walkway (up to closed wrought-iron gate)
+    { ax: 1.5, az: -4.2, bx: 3.1, bz: -8.9, r: 1.38 },
+    // SE Bridge approach walkway from plaza
+    { ax: 3.0, az: 2.4, bx: 4.5, bz: 4.9, r: 1.02 },
+    // Arched wooden bridge deck spanning the pond
+    { ax: 4.5, az: 4.9, bx: 8.7, bz: 6.5, r: 0.88 },
+    // SE garden landing past the bridge
+    { ax: 8.7, az: 6.5, bx: 10.2, bz: 7.2, r: 0.98 },
+  ];
+
+  const openGateCapsule: WalkCapsule = { ax: 3.1, az: -8.9, bx: 3.2, bz: -13.2, r: 1.35 };
+
+  const walkRects: WalkRect[] = [
+    // Elevated NW wooden boardwalk deck (bounded inside railings & glass viewing wall)
+    { minX: BOARDWALK.minX + 0.35, maxX: BOARDWALK.maxX - 0.35, minZ: BOARDWALK.minZ + 0.35, maxZ: BOARDWALK.maxZ - 0.35 },
+    // Wooden stairs connecting plaza cleanly onto the boardwalk!
+    { minX: BOARDWALK.maxX - 0.5, maxX: -4.2, minZ: BOARDWALK.stairMinZ + 0.2, maxZ: BOARDWALK.stairMaxZ - 0.2 },
+  ];
+
+  const constrainToWalkable = (
+    pos: THREE.Vector3,
+    radius: number,
+    allowPond: boolean,
+    allowExitGate: boolean
+  ): void => {
+    const px = pos.x;
+    const pz = pos.z;
+
+    // 1. Check if inside Penguin pond shortcut
+    if (allowPond) {
+      const dx = (px - POND_CENTER.x) / (POND_RX * 0.88);
+      const dz = (pz - POND_CENTER.y) / (POND_RZ * 0.88);
+      if (dx * dx + dz * dz <= 1.0) return;
+    }
+
+    let bestX = px;
+    let bestZ = pz;
+    let bestDistSq = Infinity;
+
+    const testCaps = allowExitGate ? [...baseCapsules, openGateCapsule] : baseCapsules;
+    for (const cap of testCaps) {
+      const effCap = { ...cap, r: Math.max(0.35, cap.r - radius * 0.35) };
+      const res = closestPointOnCapsule(px, pz, effCap);
+      if (res.inside) return;
+      if (res.distSq < bestDistSq) {
+        bestDistSq = res.distSq;
+        bestX = res.x;
+        bestZ = res.z;
+      }
+    }
+
+    for (const rect of walkRects) {
+      const res = closestPointOnRect(px, pz, rect);
+      if (res.inside) return;
+      if (res.distSq < bestDistSq) {
+        bestDistSq = res.distSq;
+        bestX = res.x;
+        bestZ = res.z;
+      }
+    }
+
+    pos.x = bestX;
+    pos.z = bestZ;
   };
 
   // --- Gate open animation state ---
@@ -769,31 +896,27 @@ export async function buildCourtyardWorld(
     getGroundHeight,
     isOnBridge,
     isInPond,
+    constrainToWalkable,
     setGateOpen: (open: boolean) => {
       gateTargetOpen = open;
     },
     setReducedMotion: (reduced: boolean) => {
       motionScale = reduced ? 0.15 : 1.0;
       waterUniformsList.forEach((u) => (u.uMotionScale.value = motionScale));
-      foliageUniformsList.forEach((u) => (u.uMotionScale.value = motionScale));
     },
     update: (dt: number, elapsed: number) => {
       waterUniformsList.forEach((u) => (u.uTime.value = elapsed));
-      foliageUniformsList.forEach((u) => (u.uTime.value = elapsed));
 
-      // Fountain splash plume & water arcs gentle animation
       fountainPlume.scale.setScalar(0.88 + Math.sin(elapsed * 7.0 * motionScale) * 0.16);
       waterArcs.forEach((arc, i) => {
         const pulse = 0.92 + Math.sin(elapsed * 6.5 * motionScale + i * 1.1) * 0.12;
         arc.scale.set(pulse, 1, pulse);
       });
 
-      // Gentle lily pad bob
       lilyMeshes.forEach((pad, i) => {
-        pad.position.y = 0.01 + Math.sin(elapsed * 1.8 * motionScale + i) * 0.012 * motionScale;
+        pad.position.y = -0.075 + Math.sin(elapsed * 1.8 * motionScale + i) * 0.012 * motionScale;
       });
 
-      // Spinning floating golden key
       if (keyMesh.visible) {
         keyModelHolder.rotation.y = elapsed * 2.1 * Math.max(0.3, motionScale);
         keyModelHolder.position.y = Math.sin(elapsed * 3.0 * motionScale) * 0.14;
@@ -801,7 +924,6 @@ export async function buildCourtyardWorld(
         keyGroundRing.scale.setScalar(ringPulse);
       }
 
-      // Smooth wrought-iron double exit gate swing!
       const targetAngle = gateTargetOpen ? 1.82 : 0.0;
       gateAngle += (targetAngle - gateAngle) * Math.min(1, dt * 4.5);
       leftGatePivot.rotation.y = gateAngle;

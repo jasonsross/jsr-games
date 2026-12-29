@@ -217,13 +217,14 @@ export class Phase0Entities {
   private waypointIdx = 0;
 
   private readonly patrolWaypoints: THREE.Vector2[] = [
-    new THREE.Vector2(3.2, -6.4),
-    new THREE.Vector2(4.4, -2.4),
-    new THREE.Vector2(4.2, 2.2),
-    new THREE.Vector2(0.0, 4.4),
-    new THREE.Vector2(-4.1, 1.8),
-    new THREE.Vector2(-3.8, -3.4),
-    new THREE.Vector2(0.0, -5.6),
+    new THREE.Vector2(2.7, -6.8),
+    new THREE.Vector2(2.0, -4.2),
+    new THREE.Vector2(3.9, -1.6),
+    new THREE.Vector2(3.9, 1.8),
+    new THREE.Vector2(0.2, 4.1),
+    new THREE.Vector2(-3.8, 1.8),
+    new THREE.Vector2(-3.6, -1.8),
+    new THREE.Vector2(-0.4, -4.0),
   ];
 
   private readonly visionRadius = 5.4;
@@ -438,21 +439,10 @@ export class Phase0Entities {
   }
 
   private resolveCollisions(pos: THREE.Vector3, radius: number, allowPond: boolean, allowExitThroughGate: boolean): void {
-    // Keep inside courtyard perimeter
-    const minZ = allowExitThroughGate && Math.abs(pos.x - this.world.exitGatePos.x) < 1.5 ? -13.5 : -9.05;
-    pos.x = Math.max(-9.35, Math.min(11.2, pos.x));
-    pos.z = Math.max(minZ, Math.min(9.6, pos.z));
+    // Keep characters cleanly on walkable cobblestone paths, boardwalk, stairs, bridge (+ pond for Penguin)
+    this.world.constrainToWalkable(pos, radius, allowPond, allowExitThroughGate);
 
-    // Gently keep non-penguin animals out of deep pond water (guiding them over the bridge!)
-    if (!allowPond && this.world.isInPond(pos.x, pos.z)) {
-      const dx = pos.x - 6.6;
-      const dz = pos.z - 5.7;
-      const ang = Math.atan2(dz, dx);
-      pos.x = 6.6 + Math.cos(ang) * 4.18;
-      pos.z = 5.7 + Math.sin(ang) * 3.12;
-    }
-
-    // Circle obstacles
+    // Circle obstacles (fountain, props, trees)
     for (const c of this.world.obstaclesCircle) {
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;
@@ -483,6 +473,9 @@ export class Phase0Entities {
         }
       }
     }
+
+    // Re-clamp onto walkable corridor after obstacle push so fountain pushes never shove onto grass
+    this.world.constrainToWalkable(pos, radius, allowPond, allowExitThroughGate);
   }
 
   private canKeeperSeePlayer(): boolean {
