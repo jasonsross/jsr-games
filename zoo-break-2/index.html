@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Zoo Break 2 — Phase 0 Courtyard Prototype</title>
+  <meta name="description" content="Option C storybook-stylized 3D escape-squad courtyard prototype built with Blender and Three.js." />
+  <meta name="theme-color" content="#d48a2c" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🐒</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Loading Splash -->
+    <div id="loading-overlay" class="overlay visible">
+      <div class="card splash-card">
+        <div class="splash-icons">🐒 🐧 🗝️</div>
+        <h1>Zoo Break 2</h1>
+        <p class="subtitle">Loading Option C Storybook Courtyard…</p>
+        <div class="loader-bar"><div id="loader-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Minimal Kid-Friendly Top HUD -->
+    <header id="hud" class="hud hidden" aria-label="Game status">
+      <div class="hud-left">
+        <div class="pill key-pill" id="hud-key" title="Golden Key">
+          <span class="icon">🗝️</span>
+          <span id="hud-key-text">0 / 1</span>
+        </div>
+        <div class="pill nets-pill" id="hud-nets" title="Net Escapes Remaining">
+          <span class="heart" data-idx="0">🛡️</span>
+          <span class="heart" data-idx="1">🛡️</span>
+          <span class="heart" data-idx="2">🛡️</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="pill goal-pill" id="hud-goal">
+          <span id="hud-goal-icon">🗝️</span>
+          <span id="hud-goal-text">Grab the Golden Key!</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="btn-pause" type="button" aria-label="Pause and Settings" title="Pause / Settings (Esc)">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Bottom Squad Bar (hidden on narrow touch devices where touch buttons live) -->
+    <div id="squad-bar" class="squad-bar hidden">
+      <button class="squad-btn active" id="btn-monkey" type="button" title="Play as Monkey (1)">
+        <span class="emoji">🐒</span>
+        <span class="meta"><strong>Monkey</strong><small>🍌 Peel</small></span>
+      </button>
+      <button class="squad-btn" id="btn-penguin" type="button" title="Play as Penguin (2)">
+        <span class="emoji">🐧</span>
+        <span class="meta"><strong>Penguin</strong><small>❄️ Slide</small></span>
+      </button>
+      <button class="ability-btn" id="btn-ability-desktop" type="button" title="Use Ability (Space)">
+        <span class="emoji" id="desktop-ability-icon">🍌</span>
+        <span class="meta">
+          <strong id="desktop-ability-name">Banana Peel</strong>
+          <small id="desktop-ability-hint">Space</small>
+        </span>
+        <span class="cd-mask" id="desktop-ability-cd"></span>
+      </button>
+    </div>
+
+    <!-- Touch Controls (Phones & Tablets — ≥ 56px targets) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+      <div id="joystick-zone" class="joystick-zone">
+        <div class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="touch-actions">
+        <button id="touch-switch" class="touch-btn touch-switch" type="button" aria-label="Switch Animal">
+          <span id="touch-switch-icon">🐧</span>
+          <small>Switch</small>
+        </button>
+        <button id="touch-ability" class="touch-btn touch-ability" type="button" aria-label="Use Ability">
+          <span id="touch-ability-icon">🍌</span>
+          <small id="touch-ability-label">Peel</small>
+          <span class="touch-cd" id="touch-ability-cd"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause & Settings Overlay -->
+    <div id="pause-overlay" class="overlay" role="dialog" aria-modal="true" aria-label="Pause and Settings">
+      <div class="card modal-card">
+        <h2>Paused</h2>
+        <div class="setting-row">
+          <label for="opt-volume">🔊 Sound Volume</label>
+          <input id="opt-volume" type="range" min="0" max="100" value="70" />
+        </div>
+        <div class="setting-row">
+          <label for="opt-muted">🔇 Mute Audio</label>
+          <input id="opt-muted" type="checkbox" />
+        </div>
+        <div class="setting-row">
+          <label for="opt-reduced">🌿 Reduced Motion</label>
+          <input id="opt-reduced" type="checkbox" />
+        </div>
+        <div class="setting-row">
+          <label for="opt-quality">✨ Graphics Quality</label>
+          <select id="opt-quality">
+            <option value="high">High (Desktop)</option>
+            <option value="mobile">Mobile (Lean)</option>
+          </select>
+        </div>
+        <p class="controls-note">
+          <strong>Desktop:</strong> WASD / Arrows move · Space ability · Tab / 1-2 switch · Esc pause
+        </p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+          <button id="btn-restart" class="secondary-btn" type="button">Restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="win-overlay" class="overlay" role="dialog" aria-modal="true" aria-label="Courtyard Escaped">
+      <div class="card modal-card win-card">
+        <div class="splash-icons">🎉 🐒 🐧 🗝️</div>
+        <h2>Courtyard Escaped!</h2>
+        <p class="subtitle" id="win-stats">Great teamwork! The wrought-iron gate swung wide open.</p>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="primary-btn" type="button">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
