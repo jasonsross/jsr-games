@@ -81,3 +81,4 @@
 | Exhibit | **Giant Panda** | ✅ | ✅ (40-bone quad) | ✅ | ✅ | **Cheer** (chubby bounce & paw wave); Meshy `Walk`/`Run` + `Idle` |
 | Exhibit | **Otter** | ✅ | ✅ (51-bone quad) | ✅ | ✅ | **Cheer** (excited rear, paw clap & tail wag); clean symmetrical cheek whiskers; Meshy `Walk`/`Run` + `Idle` |
 | Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ✅ | — (static) | ✅ | ✅ | Normalized & grounded in [`process_foliage_t3.py`](file:///home/antigravity/jasonsross/jsr-games/zoo-break-2/blender/courtyard/process_foliage_t3.py) (529–677 KB WebP each) |
+| Hero Props | **Fountain, Arched Bridge, Park Bench, Victorian Lamp** | ✅ | — (static) | ✅ | ✅ | PCA-aligned & grounded in [`process_hero_props_t3.py`](file:///home/antigravity/jasonsross/jsr-games/zoo-break-2/blender/courtyard/process_hero_props_t3.py) (481–670 KB WebP each) |
