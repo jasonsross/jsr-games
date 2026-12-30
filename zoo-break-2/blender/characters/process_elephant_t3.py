@@ -243,63 +243,105 @@ def main() -> None:
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
+
+    # RIGID HEAD & CLEAN EAR/LIMB ISOLATION:
+    # Prevents Ear_L/Ear_R or Trunk/Chest weights from ever bleeding into the eyes, cheeks, or skull!
+    vg_map = {vg.name: vg for vg in obj.vertex_groups}
+    head_vg = vg_map["Head"]
+    ear_l_vg = vg_map["Ear_L"]
+    ear_r_vg = vg_map["Ear_R"]
+    trunk1_vg = vg_map["Trunk_1"]
+    trunk2_vg = vg_map["Trunk_2"]
+
+    for v in obj.data.vertices:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        # 1. Rigid skull, forehead, eyes, cheeks, mouth, and tusks: 100% locked to Head!
+        if z > 0.62 and y < -0.10 and y > -0.58 and abs(x) < 0.30:
+            for vg in obj.vertex_groups:
+                vg.remove([v.index])
+            head_vg.add([v.index], 1.0, "REPLACE")
+            continue
+
+        # 2. Outer ear flaps only (|x| >= 0.30): smooth blend from 0 at ear root (|x|=0.30) to 1 at |x|=0.46
+        if z > 0.60 and abs(x) >= 0.30 and y < 0.12:
+            ear_t = max(0.0, min(1.0, (abs(x) - 0.30) / 0.16))
+            for vg in obj.vertex_groups:
+                vg.remove([v.index])
+            head_vg.add([v.index], 1.0 - ear_t, "REPLACE")
+            if x > 0:
+                ear_l_vg.add([v.index], ear_t, "REPLACE")
+            else:
+                ear_r_vg.add([v.index], ear_t, "REPLACE")
+            continue
+
+        # 3. Never allow Ear_L / Ear_R to influence ANY vertex inside |x| < 0.30 (zero eye/cheek pull!)
+        if abs(x) < 0.30:
+            ear_l_vg.remove([v.index])
+            ear_r_vg.remove([v.index])
+
+        # 4. Keep trunk weights strictly on the trunk (y <= -0.52) so trunk wag never pulls cheeks/eyes
+        if y > -0.52:
+            trunk1_vg.remove([v.index])
+            trunk2_vg.remove([v.index])
+
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="BONE_DEFORM", lock_active=False)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="BONE_DEFORM", limit=4)
-    print(f"Elephant weighted: {len(obj.vertex_groups)} groups, fallback_verts={unweighted}")
+    print(f"Elephant weighted (rigid head/eyes locked): {len(obj.vertex_groups)} groups, fallback_verts={unweighted}")
 
+    # Clean, simple, natural storybook animations (no frantic wobble or facial distortion!)
     def idle_pose(pb, p):
         s, c = math.sin(p), math.cos(p)
-        pb["Pelvis"].location = (0, 0, 0.014 * s)
-        rot(pb["Head"], 2.5 * s, 0, 3.0 * c)
-        rot(pb["Ear_L"], 0, 0, 10.0 * s)
-        rot(pb["Ear_R"], 0, 0, -10.0 * s)
-        rot(pb["Trunk_1"], 6.0 * c, 0, 5.0 * s)
-        rot(pb["Trunk_2"], 9.0 * s, 0, 7.0 * c)
-        rot(pb["Tail"], 0, 0, 12.0 * s)
+        pb["Pelvis"].location = (0, 0, 0.010 * s)
+        rot(pb["Head"], 1.8 * s, 0, 2.0 * c)
+        rot(pb["Ear_L"], 0, 0, 5.5 * s)
+        rot(pb["Ear_R"], 0, 0, -5.5 * s)
+        rot(pb["Trunk_1"], 4.0 * c, 0, 3.5 * s)
+        rot(pb["Trunk_2"], 6.0 * s, 0, 4.5 * c)
+        rot(pb["Tail"], 0, 0, 10.0 * s)
 
     def walk_pose(pb, p):
         s, c = math.sin(p), math.cos(p)
-        pb["Pelvis"].location = (0, 0, 0.028 * abs(s))
-        rot(pb["Pelvis"], 2.5 * c, 3.8 * s, 0)
-        rot(pb["Head"], -3.0 * c, -3.0 * s, 0)
-        rot(pb["Ear_L"], 0, 0, 14.0 * abs(s))
-        rot(pb["Ear_R"], 0, 0, -14.0 * abs(s))
-        rot(pb["Trunk_1"], 6.0 * s, 0, 5.0 * c)
-        rot(pb["Trunk_2"], 8.0 * c, 0, 7.0 * s)
-        rot(pb["Leg_FL"], 18.0 * s, 0, 0)
-        rot(pb["Leg_BR"], 18.0 * s, 0, 0)
-        rot(pb["Leg_FR"], -18.0 * s, 0, 0)
-        rot(pb["Leg_BL"], -18.0 * s, 0, 0)
-        rot(pb["Tail"], 0, 0, 12.0 * c)
+        pb["Pelvis"].location = (0, 0, 0.022 * abs(s))
+        rot(pb["Pelvis"], 1.8 * c, 2.5 * s, 0)
+        rot(pb["Head"], -2.0 * c, -1.8 * s, 0)
+        rot(pb["Ear_L"], 0, 0, 7.0 * abs(s))
+        rot(pb["Ear_R"], 0, 0, -7.0 * abs(s))
+        rot(pb["Trunk_1"], 4.0 * s, 0, 3.0 * c)
+        rot(pb["Trunk_2"], 5.0 * c, 0, 4.0 * s)
+        rot(pb["Leg_FL"], 16.0 * s, 0, 0)
+        rot(pb["Leg_BR"], 16.0 * s, 0, 0)
+        rot(pb["Leg_FR"], -16.0 * s, 0, 0)
+        rot(pb["Leg_BL"], -16.0 * s, 0, 0)
+        rot(pb["Tail"], 0, 0, 10.0 * c)
 
     def run_pose(pb, p):
         s, c = math.sin(p), math.cos(p)
-        pb["Pelvis"].location = (0, 0, 0.048 * abs(s))
-        rot(pb["Pelvis"], 5.0 * c, 5.0 * s, 0)
-        rot(pb["Head"], -5.0 * c, 0, 0)
-        rot(pb["Ear_L"], 0, 0, 20.0 * abs(s) + 6.0)
-        rot(pb["Ear_R"], 0, 0, -20.0 * abs(s) - 6.0)
-        rot(pb["Trunk_1"], -9.0 + 7.0 * c, 0, 0)
-        rot(pb["Trunk_2"], -11.0 + 9.0 * s, 0, 0)
-        rot(pb["Leg_FL"], 24.0 * s, 0, 0)
-        rot(pb["Leg_BR"], 24.0 * s, 0, 0)
-        rot(pb["Leg_FR"], -24.0 * s, 0, 0)
-        rot(pb["Leg_BL"], -24.0 * s, 0, 0)
-        rot(pb["Tail"], 4.0 * s, 0, 14.0 * c)
+        pb["Pelvis"].location = (0, 0, 0.038 * abs(s))
+        rot(pb["Pelvis"], 3.5 * c, 3.5 * s, 0)
+        rot(pb["Head"], -3.5 * c, 0, 0)
+        rot(pb["Ear_L"], 0, 0, 10.0 * abs(s) + 3.0)
+        rot(pb["Ear_R"], 0, 0, -10.0 * abs(s) - 3.0)
+        rot(pb["Trunk_1"], -6.0 + 5.0 * c, 0, 0)
+        rot(pb["Trunk_2"], -8.0 + 6.0 * s, 0, 0)
+        rot(pb["Leg_FL"], 22.0 * s, 0, 0)
+        rot(pb["Leg_BR"], 22.0 * s, 0, 0)
+        rot(pb["Leg_FR"], -22.0 * s, 0, 0)
+        rot(pb["Leg_BL"], -22.0 * s, 0, 0)
+        rot(pb["Tail"], 3.0 * s, 0, 12.0 * c)
 
     def action_pose(pb, p):
         s = math.sin(p * 2.0)
-        pb["Pelvis"].location = (0, 0, 0.045 * abs(s))
-        rot(pb["Pelvis"], 5.5, 0, 0)
-        rot(pb["Head"], -10.0, 0, 0)
-        rot(pb["Ear_L"], 0, 0, 26.0 + 8.0 * s)
-        rot(pb["Ear_R"], 0, 0, -26.0 - 8.0 * s)
-        rot(pb["Trunk_1"], -16.0 + 5.0 * s, 0, 0)
-        rot(pb["Trunk_2"], -18.0 - 7.0 * s, 0, 0)
-        rot(pb["Leg_FL"], 25.0 * s, 0, 0)
-        rot(pb["Leg_BR"], 25.0 * s, 0, 0)
-        rot(pb["Leg_FR"], -25.0 * s, 0, 0)
-        rot(pb["Leg_BL"], -25.0 * s, 0, 0)
+        pb["Pelvis"].location = (0, 0, 0.038 * abs(s))
+        rot(pb["Pelvis"], 4.0, 0, 0)
+        rot(pb["Head"], -8.0, 0, 0)
+        rot(pb["Ear_L"], 0, 0, 14.0 + 5.0 * s)
+        rot(pb["Ear_R"], 0, 0, -14.0 - 5.0 * s)
+        rot(pb["Trunk_1"], -14.0 + 4.0 * s, 0, 0)
+        rot(pb["Trunk_2"], -16.0 - 5.0 * s, 0, 0)
+        rot(pb["Leg_FL"], 22.0 * s, 0, 0)
+        rot(pb["Leg_BR"], 22.0 * s, 0, 0)
+        rot(pb["Leg_FR"], -22.0 * s, 0, 0)
+        rot(pb["Leg_BL"], -22.0 * s, 0, 0)
 
     add_clip(arm, "Idle", 49, idle_pose)
     add_clip(arm, "Walk", 25, walk_pose)
