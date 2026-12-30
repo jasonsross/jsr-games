@@ -69,8 +69,8 @@
 | Playable | **Monkey** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Banana Peel** toss & hop; all-fours `Walk`, angled `Run`, `Idle` |
 | Playable | **Elephant** | ✅ | ✅ (32-bone quad) | ✅ | ✅ | **Charge** (head-down stampede); shortened straight tail; Meshy `Walk`/`Run` + `Idle` |
 | Playable | **Chameleon** | ✅ | ✅ (33-bone quad) | ✅ | ✅ | **Camo** (low crouch + shimmer stealth); Meshy `Walk`/`Run` + Blender `Idle`/`Action` |
-| Playable | **Cheetah** | ⏳ (legacy split) | — | ✅ | ✅ | **Sprint** (low full-extension turbo burst); upgrade to T3 + Meshy quadruped |
-| Playable | **Penguin** | ⏳ (legacy split) | — | ✅ | ✅ | **Belly Slide** (dive & glide across ice/water); upgrade to T3 |
+| Playable | **Cheetah** | ✅ | ✅ (41-bone quad) | ✅ | ✅ | **Sprint** (low full-extension turbo burst); Meshy `Walk`/`Run` + Blender `Idle`/`Action` |
+| Playable | **Penguin** | ✅ | — (Blender 7-bone) | ✅ | ✅ | **Belly Slide** (dive & glide); `check_rigging` declined bird -> Blender Rigid Head Lock + 24fps seamless |
 | Keeper | **Zookeeper (Male)** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Net Catch Lunge** + `Curious` scan; Meshy `Walk`/`Run` + healed calves + `Idle` |
 | Keeper | **Zookeeper (Female)** | ⏳ | — | — | — | Same Mixamo rig (`Idle`/`Curious`/`Action` reusable); ref ready in Drive |
 | Exhibit | **Giraffe, Flamingo, Lion, Panda, Otter** | ⏳ | — | — | — | Spectators (`Idle` + optional `Cheer` only); refs ready in Drive |
