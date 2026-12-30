@@ -44,11 +44,12 @@
      - Sample **every single frame** (`1..N+1` at `24 fps`) from exact `2π`-periodic harmonics (`sin`/`cos`).
      - Set **all F-curve keyframe interpolations to `LINEAR`** (eliminates Blender’s default Bezier end-tangent velocity drop -> mathematically invisible loop wrap, `loop_pose_err = 0.00000`).
      - Pose bones via **world-space quaternion deltas** (`QUATERNION` rotation mode) so there is zero bone-roll guesswork or gimbal lock.
+     - **Surface-Targeted 2-Bone Analytical IK (for contact poses):** For human poses where hands rest on the body/head (e.g., hands-on-hips `Idle`, hand-to-chin `Curious`), anchor the wrist target in the posed `Hips`/`Head` bone's local space with explicit skin clearance (`~1.5–2.2 cm`) and solve shoulder + elbow angles analytically (`solve_2bone_ik`) with a natural elbow pole vector so hands track torso/head motion without drifting or clipping.
    - **Texture Cleanup (0 credits):** If Meshy’s 2K albedo has minor UV-seam or inner-limb occlusion bleed (e.g., reddish inner-calf lines), heal only those pixels in Python/PIL using the surrounding clean tone and pack the healed image into the GLB without touching Meshy’s skeleton or animations.
-6. **Two-Layer QA Gate (0-Token Loop QA + 1-Image 8-Panel Contact Sheet):**
-   - **Automated Loop QA (0 tokens):** Verify `loop_pose_err < 0.002` across all authored clips before exporting.
+6. **Two-Layer QA Gate (0-Token Loop + BVH Self-Intersection QA & 1-Image Motion Strip):**
+   - **Automated 0-Token QA:** Verify `loop_pose_err < 0.002` AND run `mathutils.bvhtree.BVHTree` self-intersection checks (`ForeArm`/`Hand` vertices vs `Hips`/`Spine`/`Head` core) across 6 evenly spaced frames per clip, reporting exact `max_clip` depth in millimeters before exporting.
    - **1-Image 8-Panel QA Contact Sheet (`1600×900`, 1 image token):**
-     - Render 8 views with a subtle ground-plane reference (4-phase side stride filmstrip + 3/4 views + `Idle`, `Curious`, `Action` peaks + artifact close-ups where relevant) and visually inspect before publishing.
+     - Render 8 views with a ground-plane reference — always including **both Front and Side Profile** views across multiple phases (`25%` / `75%`) of newly authored clips so 3D depth, hand clearance, and motion arcs are verified before publishing.
 7. **WebP Compression & Clean Publish to `viewer.html`:**
    - Run `/usr/bin/python3 zoo-break-2/blender/optimize_glbs.py` (`EXT_texture_webp`, ~80–88% size reduction: `~5 MB -> ~850–1050 KB`).
    - Keep **one canonical `.glb` per character** in `zoo-break-2/public/models/characters/` and `zoo-break-2/public/viewer.html` (no temporary `*_raw.glb` duplicates).

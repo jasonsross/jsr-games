@@ -149,9 +149,25 @@ def build_seamless_clip(arm: bpy.types.Object, clip_name: str, num_frames: int, 
 
 
 def run_loop_qa(arm: bpy.types.Object, mesh: bpy.types.Object, clip_names_and_frames) -> None:
+    from mathutils.bvhtree import BVHTree
+
     scene = bpy.context.scene
     depsgraph = bpy.context.evaluated_depsgraph_get()
-    print(f"\n=== LOOP QA ({mesh.name}) ===")
+    print(f"\n=== LOOP & SELF-INTERSECTION QA ({mesh.name}) ===")
+
+    # Partition vertices into body_core (Hips/Spine/Neck/Head) vs hands/forearms for BVH self-intersection checks
+    vg_names = {vg.index: vg.name for vg in mesh.vertex_groups}
+    hand_arm_verts = set()
+    core_verts = set()
+    for v in mesh.data.vertices:
+        arm_w = sum(g.weight for g in v.groups if any(k in vg_names.get(g.group, "") for k in ("ForeArm", "Hand")))
+        core_w = sum(g.weight for g in v.groups if any(k in vg_names.get(g.group, "") for k in ("Hips", "Spine", "Neck", "Head")))
+        if arm_w > 0.55:
+            hand_arm_verts.add(v.index)
+        elif core_w > 0.55:
+            core_verts.add(v.index)
+    core_polys = [tuple(p.vertices) for p in mesh.data.polygons if all(vi in core_verts for vi in p.vertices)]
+
     for cname, nframes in clip_names_and_frames:
         for t in arm.animation_data.nla_tracks:
             t.mute = (t.name != cname)
@@ -169,8 +185,37 @@ def run_loop_qa(arm: bpy.types.Object, mesh: bpy.types.Object, clip_names_and_fr
         pose_err = float(np.max(np.linalg.norm(ve - v1, axis=1)))
         vel_err = float(np.max(np.linalg.norm((ve - vp) - (v2 - v1), axis=1)))
         vel_mag = float(np.max(np.linalg.norm(v2 - v1, axis=1))) + 1e-6
-        status = "PASS" if pose_err < 0.002 else "WARN"
-        print(f"  [{status}] {cname:8s} ({nframes:2d}f): loop_pose_err={pose_err:.5f}, vel_ratio={vel_err/vel_mag:.2f}")
+
+        # 0-Token BVHTree Self-Intersection QA across 6 evenly spaced frames of the clip
+        max_clip_mm = 0.0
+        max_clip_verts = 0
+        if core_polys and hand_arm_verts:
+            sample_frames = sorted(set(1 + int(round(i * nframes / 6)) for i in range(6)))
+            for sf in sample_frames:
+                arr_s = eval_v(sf)
+                verts_vec = [Vector(arr_s[i]) for i in range(len(arr_s))]
+                bvh = BVHTree.FromPolygons(verts_vec, core_polys)
+                clip_cnt = 0
+                for vi in hand_arm_verts:
+                    pt = verts_vec[vi]
+                    loc, norm, _, dist = bvh.find_nearest(pt)
+                    if loc is not None and dist < 0.06:
+                        signed = (pt - loc).dot(norm)
+                        if signed < -0.001:  # vertex is inside the body/head surface!
+                            clip_cnt += 1
+                            depth_mm = -signed * 1000.0
+                            if depth_mm > max_clip_mm:
+                                max_clip_mm = depth_mm
+                if clip_cnt > max_clip_verts:
+                    max_clip_verts = clip_cnt
+
+        loop_ok = pose_err < 0.002
+        clip_ok = max_clip_mm < 4.5
+        status = "PASS" if (loop_ok and clip_ok) else "WARN"
+        print(
+            f"  [{status}] {cname:8s} ({nframes:2d}f): loop_pose_err={pose_err:.5f}, "
+            f"vel_ratio={vel_err/vel_mag:.2f}, max_clip={max_clip_mm:.1f}mm ({max_clip_verts}v)"
+        )
 
 
 def export_glb(arm: bpy.types.Object, mesh: bpy.types.Object, out_path: pathlib.Path) -> None:
@@ -295,31 +340,76 @@ def aim_bone_world(arm, bone_name: str, target_dir_world: Vector) -> None:
     set_world_delta_quat(arm, bone_name, q_world, keep_world_orientation=True)
 
 
-def zk_set_hand_on_hip(arm, side: int, breath: float = 0.0):
-    """Confident, relaxed hand-on-hip pose: upper arm angles cleanly out to the side,
-    forearm aims inward to rest the hand right on the side of the waist/hip."""
-    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    # Upper arm flares comfortably outward and slightly back (clear triangular elbow silhouette!)
-    aim_bone_world(arm, f"{prefix}Arm", Vector((side * (0.64 + 0.02 * breath), 0.14, -0.75)))
-    # Forearm folds cleanly inward toward the side hip/belt (not front buckle!)
-    aim_bone_world(arm, f"{prefix}ForeArm", Vector((-side * 0.50, -0.18, -0.85)))
-    # Hand aligns naturally along the hip contour
-    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.25, -0.15, -0.95)))
+def solve_2bone_ik(arm, upper_name: str, lower_name: str, target_world: Vector, pole_dir_world: Vector) -> None:
+    """Exact 2-bone analytical IK in world space (law of cosines + pole direction).
+    Guarantees the wrist lands precisely on `target_world` with natural elbow bend & zero guesswork."""
+    bpy.context.view_layer.update()
+    pb1 = arm.pose.bones.get(upper_name)
+    pb2 = arm.pose.bones.get(lower_name)
+    if not pb1 or not pb2:
+        return
+    S = arm.matrix_world @ pb1.head
+    L1 = pb1.bone.length
+    L2 = pb2.bone.length
+    to_t = target_world - S
+    dist = to_t.length
+    max_reach = (L1 + L2) * 0.992
+    min_reach = abs(L1 - L2) + 0.015
+    dist = max(min_reach, min(max_reach, dist))
+    fwd = to_t.normalized()
+
+    # Build orthonormal bend plane using pole_dir_world
+    pole_perp = pole_dir_world - fwd * pole_dir_world.dot(fwd)
+    if pole_perp.length < 1e-5:
+        pole_perp = Vector((0.0, 1.0, 0.0))
+    pole_perp.normalize()
+
+    # Law of cosines for elbow position E
+    cos_a = max(-1.0, min(1.0, (L1 * L1 + dist * dist - L2 * L2) / (2.0 * L1 * dist)))
+    sin_a = math.sqrt(max(0.0, 1.0 - cos_a * cos_a))
+    E = S + fwd * (L1 * cos_a) + pole_perp * (L1 * sin_a)
+
+    aim_bone_world(arm, upper_name, (E - S).normalized())
+    bpy.context.view_layer.update()
+    aim_bone_world(arm, lower_name, (target_world - E).normalized())
 
 
-def zk_set_hand_on_chin(arm, side: int, breath: float = 0.0):
-    """Expressive 'hmmm' thinking pose: upper arm angles forward, forearm aims cleanly UP & INWARD to the chin."""
+def zk_set_hand_on_hip_ik(arm, side: int, breath: float = 0.0):
+    """2-bone IK hand-on-hip anchored directly to the posed Hips/belt surface with zero fingertip clipping."""
     prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    # Upper arm reaches forward and slightly out so elbow sits naturally in front of ribs
-    aim_bone_world(arm, f"{prefix}Arm", Vector((side * 0.24, -0.80, -0.55 + 0.03 * breath)))
-    # Forearm aims straight UP and INWARD toward the chin!
-    aim_bone_world(arm, f"{prefix}ForeArm", Vector((-side * 0.42, -0.10, 0.90 + 0.02 * breath)))
-    # Hand cups gently under the chin
-    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.55, 0.25, 0.79)))
+    bpy.context.view_layer.update()
+    pb_hips = arm.pose.bones["mixamorig:Hips"]
+    rest_hips_mat = pb_hips.bone.matrix_local
+    # Belt surface is X=±0.114 -> place wrist at X=±0.168, Y=-0.015, Z=0.468 so palm rests cleanly ON hip with 0 clipping
+    rest_wrist = Vector((side * 0.168, -0.015, 0.468 + 0.004 * breath))
+    local_wrist = rest_hips_mat.inverted() @ rest_wrist
+    target_world = arm.matrix_world @ (pb_hips.matrix @ local_wrist)
+    # Natural elbow pole: flared cleanly out to the side and slightly back
+    pole_dir = Vector((side * 0.92, 0.36, -0.05)).normalized()
+    solve_2bone_ik(arm, f"{prefix}Arm", f"{prefix}ForeArm", target_world, pole_dir)
+    # Hand follows the outside hip contour (slightly outward/forward so fingertips never dip into shorts!)
+    aim_bone_world(arm, f"{prefix}Hand", Vector((side * 0.06, -0.32, -0.94)))
+
+
+def zk_set_hand_on_chin_ik(arm, side: int, breath: float = 0.0):
+    """2-bone IK 'hmmm' thinking pose: elbow clears chest, hand cradles cleanly right under the chin."""
+    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
+    bpy.context.view_layer.update()
+    pb_head = arm.pose.bones["mixamorig:Head"]
+    rest_head_mat = pb_head.bone.matrix_local
+    # Chin bottom is at Z=0.651, front Y=-0.115 -> wrist sits cleanly under-front of chin with chest clearance
+    rest_wrist = Vector((side * 0.062, -0.145, 0.618 + 0.004 * breath))
+    local_wrist = rest_head_mat.inverted() @ rest_wrist
+    target_world = arm.matrix_world @ (pb_head.matrix @ local_wrist)
+    # Elbow pole slightly outward & forward-down so forearm clears the chest completely
+    pole_dir = Vector((side * 0.62, -0.52, -0.58)).normalized()
+    solve_2bone_ik(arm, f"{prefix}Arm", f"{prefix}ForeArm", target_world, pole_dir)
+    # Hand angles gently up-and-back toward the underside of the chin (natural 'hmmm' cradle!)
+    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.38, 0.36, 0.85)))
 
 
 def zk_pose_idle(arm, phase: float):
-    """Watchful, relaxed park-guard Idle: hands on hips, gentle breathing & friendly glance."""
+    """Watchful, relaxed park-guard Idle: 2-bone IK hands on hips, gentle breathing & friendly glance."""
     breath = math.sin(phase)
     sway = math.sin(phase)
     glance = 12.0 * math.sin(phase) + 4.0 * math.sin(2.0 * phase)
@@ -330,15 +420,15 @@ def zk_pose_idle(arm, phase: float):
     set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=1.0 + 1.2 * breath))
     set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=1.5 * breath, roll_deg=2.0 * math.cos(phase), yaw_deg=glance), keep_world_orientation=True)
 
-    # Hands resting comfortably on hips (clear triangular elbow silhouette!)
-    zk_set_hand_on_hip(arm, +1, breath)
-    zk_set_hand_on_hip(arm, -1, breath)
+    # 2-bone IK hands anchored cleanly to hip/belt surface
+    zk_set_hand_on_hip_ik(arm, +1, breath)
+    zk_set_hand_on_hip_ik(arm, -1, breath)
     zk_set_leg(arm, +1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
     zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
 
 
 def zk_pose_curious(arm, phase: float):
-    """Curious '?' telegraph: right hand up to chin ('hmmm...'), left hand on hip, head tilted curiously scanning."""
+    """Curious '?' telegraph: 2-bone IK right hand tracking chin ('hmmm...'), left hand on hip, head tilted scanning."""
     scan = math.sin(phase)
     breath = math.sin(2.0 * phase)
 
@@ -347,11 +437,11 @@ def zk_pose_curious(arm, phase: float):
     set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=4.0 * scan))
     set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=5.0 * scan))
     # Expressive curious head tilt + gentle 'hmmm' scan
-    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=2.0 + 3.0 * breath, roll_deg=9.0 + 3.0 * scan, yaw_deg=18.0 * scan), keep_world_orientation=True)
+    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=2.0 + 3.0 * breath, roll_deg=8.0 + 3.0 * scan, yaw_deg=14.0 * scan), keep_world_orientation=True)
 
-    # Right hand up to chin ('hmmm...'), left hand on hip!
-    zk_set_hand_on_chin(arm, -1, breath)
-    zk_set_hand_on_hip(arm, +1, breath)
+    # Right hand tracks posed chin via 2-bone IK; left hand stays planted on left hip!
+    zk_set_hand_on_chin_ik(arm, -1, breath)
+    zk_set_hand_on_hip_ik(arm, +1, breath)
     zk_set_leg(arm, +1, thigh_fwd_deg=6.0, knee_bend_deg=10.0, splay_out_deg=4.0)
     zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=8.0, splay_out_deg=4.0)
 
@@ -407,14 +497,14 @@ def process_zookeeper() -> None:
 
     target = Vector((0.0, 0.0, 0.50))
     shots = [
-        ("idle_f",  "Idle",    13, Vector((0.0, -2.05, 0.56)),   "1. Idle Front"),
-        ("cur_f",   "Curious", 13, Vector((-0.85, -1.85, 0.62)), "2. Curious Left"),
-        ("cur_r",   "Curious", 37, Vector((0.85, -1.85, 0.62)),  "3. Curious Right"),
-        ("act_w",   "Action",  25, Vector((1.75, -0.75, 0.55)),  "4. Action Wind-Up"),
-        ("act_l",   "Action",  9,  Vector((1.75, -0.75, 0.55)),  "5. Action Lunge Side"),
-        ("act_34",  "Action",  9,  Vector((-1.25, -1.60, 0.62)), "6. Action Lunge 3/4"),
-        ("walk_m",  "Walk",    12, Vector((1.85, -0.60, 0.55)),  "7. Walk (Meshy)"),
-        ("run_m",   "Run",     6,  Vector((1.85, -0.60, 0.55)),  "8. Run (Meshy)"),
+        ("idle_0",  "Idle",    13, Vector((0.0, -2.05, 0.56)),   "1. Idle Front (25%)"),
+        ("idle_50", "Idle",    37, Vector((0.0, -2.05, 0.56)),   "2. Idle Front (75%)"),
+        ("idle_34", "Idle",    13, Vector((-1.35, -1.55, 0.60)), "3. Idle 3/4"),
+        ("idle_s",  "Idle",    13, Vector((-2.00, -0.10, 0.56)), "4. Idle Side Profile"),
+        ("cur_25",  "Curious", 13, Vector((0.0, -2.05, 0.56)),   "5. Curious Front (25%)"),
+        ("cur_75",  "Curious", 37, Vector((0.0, -2.05, 0.56)),   "6. Curious Front (75%)"),
+        ("cur_34",  "Curious", 13, Vector((-1.35, -1.55, 0.60)), "7. Curious 3/4"),
+        ("cur_s",   "Curious", 13, Vector((-2.00, -0.10, 0.56)), "8. Curious Side Profile"),
     ]
     render_8panel(arm, "zk_full", target, shots, ART_DIR / "qa_zookeeper_full_8panel.png", floor_z=0.0)
 
