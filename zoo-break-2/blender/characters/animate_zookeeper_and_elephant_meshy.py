@@ -409,54 +409,80 @@ def el_pose_idle(arm, phase: float):
         set_world_delta_quat(arm, tname, q_euler_w(pitch_fwd_deg=2.0 * breath, yaw_deg=(6.0 + 3.0 * i) * math.sin(phase - 0.35 * i)))
 
 
-def el_pose_action_stomp(arm, phase: float):
-    """Signature Elephant Ground Stomp & Trumpet:
-    Phase 0..pi: playful rear/lift (head & trunk lift up, front legs lift off ground)
-    Phase pi..2pi: heavy stomp down + triumphant head nod & tail flick -> smooth return.
+def shorten_elephant_tail(mesh: bpy.types.Object) -> None:
+    """Shorten Elephant's long bent Meshy tail to ~50% length and straighten it cleanly
+    in mesh rest-space without breaking Meshy's quadruped skeleton or animations."""
+    # In elephant_walk.glb rest space, tail starts around Y > 0.235 (rear of rump)
+    tail_root = Vector((0.0, 0.235, 0.025))
+    count = 0
+    for v in mesh.data.vertices:
+        # Tail vertices extend behind rump (Y > 0.235) and stay near centerline (|X| < 0.07)
+        if v.co.y > 0.235 and abs(v.co.x) < 0.075 and v.co.z < 0.08:
+            d = v.co - tail_root
+            # Smooth ramp from 0 at root to 1 past y=0.265 so rump transition is seamless
+            t = min(1.0, (v.co.y - 0.235) / 0.03)
+            # Shorten length by 52% and straighten outward bend downward-and-back cleanly
+            new_y = tail_root.y + d.y * (1.0 - 0.52 * t)
+            # Straighten tail along gentle downward slope (-0.75 * dy) instead of sharp hook
+            straight_z = tail_root.z - 0.72 * (new_y - tail_root.y)
+            new_z = v.co.z * (1.0 - 0.55 * t) + straight_z * (0.55 * t)
+            v.co.y = new_y
+            v.co.z = new_z
+            count += 1
+    mesh.data.update()
+    print(f"Shortened & straightened Elephant tail ({count} vertices)")
+
+
+def el_pose_action_charge(arm, phase: float):
+    """Signature Elephant Charge / Stampede (matches zoo-break-2-spec.md):
+    Head lowered with tusks aimed straight forward, trunk curled/thrust aggressively,
+    heavy thundering low-slung stampede gallop!
     """
-    lift = max(0.0, math.sin(phase)) ** 1.3       # front lift & trumpet
-    stomp = max(0.0, -math.sin(phase)) ** 1.5     # downward impact squash
+    stride = math.sin(phase)
+    drive = math.cos(phase)
+    bob = abs(math.sin(phase))
 
-    # Body rocks back slightly on lift, drops firmly on stomp
-    set_bone_world_loc(arm, "hips", 0.0, 0.015 * lift, 0.025 * lift - 0.022 * stomp)
-    set_world_delta_quat(arm, "hips", q_euler_w(pitch_fwd_deg=-10.0 * lift + 4.0 * stomp))
-    set_world_delta_quat(arm, "spine2", q_euler_w(pitch_fwd_deg=-5.0 * lift + 2.0 * stomp))
-    set_world_delta_quat(arm, "spine_03", q_euler_w(pitch_fwd_deg=-5.0 * lift + 2.0 * stomp))
-    set_world_delta_quat(arm, "chest", q_euler_w(pitch_fwd_deg=-6.0 * lift + 4.0 * stomp))
+    # Lower, heavier forward-charging body posture with powerful pounding bounce
+    set_bone_world_loc(arm, "hips", 0.0, -0.025 * drive, -0.024 + 0.022 * bob)
+    set_world_delta_quat(arm, "hips", q_euler_w(pitch_fwd_deg=10.0 + 5.0 * stride, roll_deg=3.5 * stride))
+    set_world_delta_quat(arm, "spine2", q_euler_w(pitch_fwd_deg=4.0 + 3.0 * stride))
+    set_world_delta_quat(arm, "spine_03", q_euler_w(pitch_fwd_deg=4.0 + 2.0 * stride))
+    set_world_delta_quat(arm, "chest", q_euler_w(pitch_fwd_deg=6.0 - 2.0 * stride, roll_deg=-3.0 * stride))
 
-    # Head & trunk lift proudly upward on trumpet, slam forward/down on stomp!
-    head_up = -12.0 * lift + 8.0 * stomp
-    set_world_delta_quat(arm, "neck_01", q_euler_w(pitch_fwd_deg=head_up * 0.6))
-    set_world_delta_quat(arm, "neck1", q_euler_w(pitch_fwd_deg=head_up * 0.6))
-    set_world_delta_quat(arm, "neck2", q_euler_w(pitch_fwd_deg=head_up * 0.5))
-    set_world_delta_quat(arm, "neck_04", q_euler_w(pitch_fwd_deg=head_up * 0.5))
-    set_world_delta_quat(arm, "head", q_euler_w(pitch_fwd_deg=head_up * 0.7, roll_deg=5.0 * math.sin(2.0 * phase)))
+    # Head & neck lowered aggressively forward (tusks forward!) with heavy nod on each pound
+    set_world_delta_quat(arm, "neck_01", q_euler_w(pitch_fwd_deg=8.0 + 2.5 * bob))
+    set_world_delta_quat(arm, "neck1", q_euler_w(pitch_fwd_deg=7.0 + 2.0 * bob))
+    set_world_delta_quat(arm, "neck2", q_euler_w(pitch_fwd_deg=6.0))
+    set_world_delta_quat(arm, "neck_04", q_euler_w(pitch_fwd_deg=5.0))
+    set_world_delta_quat(arm, "head", q_euler_w(pitch_fwd_deg=8.0 + 3.0 * bob, roll_deg=3.0 * stride))
 
-    # Front legs lift & tuck during rear, then plant firmly on stomp!
-    for side in ("L", "R"):
-        s_off = 0.25 if side == "L" else -0.15
-        fl = max(0.0, math.sin(phase + s_off)) ** 1.3
-        set_world_delta_quat(arm, f"frontUpr.{side}", q_euler_w(pitch_fwd_deg=-24.0 * fl + 6.0 * stomp))
-        set_world_delta_quat(arm, f"frontLwr.{side}", q_euler_w(pitch_fwd_deg=32.0 * fl - 4.0 * stomp))
-        set_world_delta_quat(arm, f"frontHorselink.{side}", q_euler_w(pitch_fwd_deg=14.0 * fl))
+    # Heavy asymmetric stampede gallop: front pair drives forward/back staggered, rear pair pushes powerfully!
+    for side, off in (("L", 0.25), ("R", -0.25)):
+        s_f = math.sin(phase + off)
+        c_f = math.cos(phase + off)
+        set_world_delta_quat(arm, f"frontUpr.{side}", q_euler_w(pitch_fwd_deg=-32.0 * s_f + 4.0))
+        set_world_delta_quat(arm, f"frontLwr.{side}", q_euler_w(pitch_fwd_deg=26.0 * max(0.0, c_f) + 8.0))
+        set_world_delta_quat(arm, f"frontHorselink.{side}", q_euler_w(pitch_fwd_deg=14.0 * max(0.0, s_f)))
 
-    # Rear legs brace slightly
-    for side in ("L", "R"):
-        set_world_delta_quat(arm, f"rearUpr.{side}", q_euler_w(pitch_fwd_deg=6.0 * lift - 4.0 * stomp))
-        set_world_delta_quat(arm, f"rearLwr.{side}", q_euler_w(pitch_fwd_deg=-6.0 * lift + 4.0 * stomp))
+        s_r = math.sin(phase + math.pi + off)
+        c_r = math.cos(phase + math.pi + off)
+        set_world_delta_quat(arm, f"rearUpr.{side}", q_euler_w(pitch_fwd_deg=-30.0 * s_r))
+        set_world_delta_quat(arm, f"rearLwr.{side}", q_euler_w(pitch_fwd_deg=24.0 * max(0.0, -c_r) + 6.0))
+        set_world_delta_quat(arm, f"rearFoot.{side}", q_euler_w(pitch_fwd_deg=-12.0 * s_r))
 
-    # Tail flicks up playfully
+    # Short tail streams out slightly behind during charge
     for i, tname in enumerate(["tail1", "tail2", "tail3", "tail4", "tail_05"]):
-        set_world_delta_quat(arm, tname, q_euler_w(pitch_fwd_deg=-10.0 * lift + 6.0 * stomp, yaw_deg=10.0 * math.sin(2.0 * phase - 0.3 * i)))
+        set_world_delta_quat(arm, tname, q_euler_w(pitch_fwd_deg=-6.0, yaw_deg=6.0 * math.sin(phase - 0.3 * i)))
 
 
 def process_elephant() -> None:
-    print("\n================ ELEPHANT (MESHY RIG + FULL CLIPS) ================")
+    print("\n================ ELEPHANT (MESHY RIG + SHORT TAIL + CHARGE) ================")
     arm, mesh = import_meshy_walk_and_run(SCRATCH / "elephant_walk.glb", SCRATCH / "elephant_run.glb")
+    shorten_elephant_tail(mesh)
 
     new_clips = [
         ("Idle",   48, el_pose_idle),
-        ("Action", 36, el_pose_action_stomp),
+        ("Action", 20, el_pose_action_charge),
     ]
     for cname, nf, fn in new_clips:
         build_seamless_clip(arm, cname, nf, fn)
@@ -473,21 +499,25 @@ def process_elephant() -> None:
     target = Vector((0.0, -0.04, mid_z))
     d = h * 2.35
     shots = [
-        ("idle_f",  "Idle",   13, Vector((0.0, -d, mid_z + 0.05)),            "1. Idle Front"),
-        ("idle_34", "Idle",   37, Vector((-d * 0.72, -d * 0.72, mid_z + 0.1)), "2. Idle 3/4"),
-        ("act_up",  "Action", 10, Vector((d, -0.1, mid_z + 0.04)),             "3. Action Lift Side"),
-        ("act_u34", "Action", 10, Vector((-d * 0.72, -d * 0.72, mid_z + 0.1)), "4. Action Lift 3/4"),
-        ("act_dn",  "Action", 28, Vector((d, -0.1, mid_z + 0.04)),             "5. Action Stomp Side"),
-        ("act_d34", "Action", 28, Vector((-d * 0.72, -d * 0.72, mid_z + 0.1)), "6. Action Stomp 3/4"),
-        ("walk_m",  "Walk",   12, Vector((d, -0.15, mid_z + 0.05)),            "7. Walk (Meshy)"),
-        ("run_m",   "Run",    6,  Vector((d, -0.15, mid_z + 0.05)),            "8. Run (Meshy)"),
+        ("idle_f",   "Idle",   13, Vector((0.0, -d, mid_z + 0.05)),            "1. Idle Front"),
+        ("idle_s",   "Idle",   13, Vector((d, -0.05, mid_z + 0.04)),           "2. Short Tail Side"),
+        ("chg_0",    "Action", 1,  Vector((d, -0.1, mid_z + 0.04)),            "3. Charge Side 0%"),
+        ("chg_25",   "Action", 6,  Vector((d, -0.1, mid_z + 0.04)),            "4. Charge Side 25%"),
+        ("chg_50",   "Action", 11, Vector((d, -0.1, mid_z + 0.04)),            "5. Charge Side 50%"),
+        ("chg_34",   "Action", 6,  Vector((-d * 0.72, -d * 0.72, mid_z + 0.1)), "6. Charge 3/4"),
+        ("walk_m",   "Walk",   12, Vector((d, -0.15, mid_z + 0.05)),           "7. Walk (Meshy)"),
+        ("run_m",    "Run",    6,  Vector((d, -0.15, mid_z + 0.05)),           "8. Run (Meshy)"),
     ]
     render_8panel(arm, "el_full", target, shots, ART_DIR / "qa_elephant_full_8panel.png", floor_z=min_z)
 
 
 def main() -> None:
-    process_zookeeper()
-    process_elephant()
+    import sys
+    if "--elephant-only" in sys.argv:
+        process_elephant()
+    else:
+        process_zookeeper()
+        process_elephant()
 
 
 if __name__ == "__main__":

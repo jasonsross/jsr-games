@@ -64,14 +64,14 @@
 
 ## 3. Asset Roster Status
 
-| Category | Asset | Meshy T3 Raw | Meshy Auto-Rig | Full Clips & QA | In `viewer.html` | Notes |
+| Category | Asset | Meshy T3 Raw | Meshy Auto-Rig | Full Clips & QA | In `viewer.html` | Signature `Action` / Notes |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| Playable | **Monkey** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | All-fours `Walk`, angled `Run`, `Idle`, `Action` (24fps seamless) |
-| Playable | **Elephant** | ✅ | ✅ (32-bone quad) | ✅ | ✅ | Meshy `Walk`/`Run` + Blender `Idle` & Stomp `Action` |
-| Playable | **Chameleon** | ✅ | — (Blender rig) | ✅ | ✅ | Rotated forward + rigid head lock |
-| Playable | **Cheetah** | ⏳ (legacy split) | — | ✅ | ✅ | Upgrade to T3 + Meshy quadruped (`leopard` mocap) next |
-| Playable | **Penguin** | ⏳ (legacy split) | — | ✅ | ✅ | Upgrade to T3 next |
-| Keeper | **Zookeeper (Male)** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | Meshy `Walk`/`Run` + healed calves + Blender `Idle`/`Curious`/`Action` |
-| Keeper | **Zookeeper (Female)** | ⏳ | — | — | — | Ref ready in `asset_references/` |
-| Exhibit | **Giraffe, Flamingo, Lion, Panda, Otter** | ⏳ | — | — | — | Refs ready in `asset_references/` |
-| Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ⏳ | — (static) | — | Placeholders | 4 cropped JPGs ready in Drive |
+| Playable | **Monkey** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Banana Peel** toss & hop; all-fours `Walk`, angled `Run`, `Idle` |
+| Playable | **Elephant** | ✅ | ✅ (32-bone quad) | ✅ | ✅ | **Charge** (head-down stampede); shortened straight tail; Meshy `Walk`/`Run` + `Idle` |
+| Playable | **Chameleon** | ✅ | — (Blender rig) | ✅ | ✅ | **Camo** (low crouch + shimmer stealth); rotated forward + rigid head lock |
+| Playable | **Cheetah** | ⏳ (legacy split) | — | ✅ | ✅ | **Sprint** (low full-extension turbo burst); upgrade to T3 + Meshy quadruped |
+| Playable | **Penguin** | ⏳ (legacy split) | — | ✅ | ✅ | **Belly Slide** (dive & glide across ice/water); upgrade to T3 |
+| Keeper | **Zookeeper (Male)** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Net Catch Lunge** + `Curious` scan; Meshy `Walk`/`Run` + healed calves + `Idle` |
+| Keeper | **Zookeeper (Female)** | ⏳ | — | — | — | Same Mixamo rig (`Idle`/`Curious`/`Action` reusable); ref ready in Drive |
+| Exhibit | **Giraffe, Flamingo, Lion, Panda, Otter** | ⏳ | — | — | — | Spectators (`Idle` + optional `Cheer` only); refs ready in Drive |
+| Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ⏳ | — (static) | — | Placeholders | Unrigged static meshes; 4 cropped JPGs ready in Drive |
