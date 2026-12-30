@@ -73,5 +73,9 @@
 | Playable | **Penguin** | ✅ | — (Blender 7-bone) | ✅ | ✅ | **Belly Slide** (dive & glide); `check_rigging` declined bird -> Blender Rigid Head Lock + 24fps seamless |
 | Keeper | **Zookeeper (Male)** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Net Catch Lunge** + `Curious` scan; Meshy `Walk`/`Run` + healed calves + `Idle` |
 | Keeper | **Zookeeper (Female)** | ⏳ | — | — | — | Same Mixamo rig (`Idle`/`Curious`/`Action` reusable); ref ready in Drive |
-| Exhibit | **Giraffe, Flamingo, Lion, Panda, Otter** | ⏳ | — | — | — | Spectators (`Idle` + optional `Cheer` only); refs ready in Drive |
+| Exhibit | **Giraffe** | ✅ | ✅ (44-bone quad) | ✅ | ✅ | **Cheer** (tall neck-bob, sway & hoof prance); Meshy `Walk`/`Run` + `Idle` |
+| Exhibit | **Flamingo** | ✅ | — (Blender 9-bone) | ✅ | ✅ | **Cheer** (wing-flutter hop & head nods); Rigid Head Lock + `Idle`/`Walk` |
+| Exhibit | **Lion** | ✅ | ✅ (33-bone quad) | ✅ | ✅ | **Cheer** (proud rear & mane shake); healed under-ear dark spot; Meshy `Walk`/`Run` + `Idle` |
+| Exhibit | **Giant Panda** | ✅ | ✅ (40-bone quad) | ✅ | ✅ | **Cheer** (chubby bounce & paw wave); Meshy `Walk`/`Run` + `Idle` |
+| Exhibit | **Otter** | ✅ | ✅ (51-bone quad) | ✅ | ✅ | **Cheer** (excited rear, paw clap & tail wag); clean symmetrical cheek whiskers; Meshy `Walk`/`Run` + `Idle` |
 | Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ⏳ | — (static) | — | Placeholders | Unrigged static meshes; 4 cropped JPGs ready in Drive |
