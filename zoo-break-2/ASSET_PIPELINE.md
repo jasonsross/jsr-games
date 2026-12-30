@@ -80,4 +80,4 @@
 | Exhibit | **Lion** | ✅ | ✅ (33-bone quad) | ✅ | ✅ | **Cheer** (proud rear & mane shake); healed under-ear dark spot; Meshy `Walk`/`Run` + `Idle` |
 | Exhibit | **Giant Panda** | ✅ | ✅ (40-bone quad) | ✅ | ✅ | **Cheer** (chubby bounce & paw wave); Meshy `Walk`/`Run` + `Idle` |
 | Exhibit | **Otter** | ✅ | ✅ (51-bone quad) | ✅ | ✅ | **Cheer** (excited rear, paw clap & tail wag); clean symmetrical cheek whiskers; Meshy `Walk`/`Run` + `Idle` |
-| Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ⏳ | — (static) | — | Placeholders | Unrigged static meshes; 4 cropped JPGs ready in Drive |
+| Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ✅ | — (static) | ✅ | ✅ | Normalized & grounded in [`process_foliage_t3.py`](file:///home/antigravity/jasonsross/jsr-games/zoo-break-2/blender/courtyard/process_foliage_t3.py) (529–677 KB WebP each) |
