@@ -125,7 +125,8 @@ def transfer_rig_for_keeper(stem: str, label: str) -> None:
     ref_mesh = max([o for o in bpy.data.objects if o.type == "MESH"], key=lambda o: len(o.data.vertices))
 
     # Put armature in exact REST pose during alignment & Data Transfer!
-    # (Muting NLA tracks alone leaves pose bones deformed from the imported clip, causing boot/hand cross-talk.)
+    # Clear imported active action (glTF importer assigns Walk as active action, overriding NLA tracks!)
+    arm.animation_data.action = None
     arm.data.pose_position = "REST"
     for t in arm.animation_data.nla_tracks:
         t.mute = True

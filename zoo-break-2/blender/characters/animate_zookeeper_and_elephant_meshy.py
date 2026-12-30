@@ -285,7 +285,41 @@ def zk_set_leg(arm, side: int, thigh_fwd_deg: float, knee_bend_deg: float, splay
     set_world_delta_quat(arm, f"{prefix}Leg", Quaternion((1.0, 0.0, 0.0), math.radians(knee_bend_deg)), keep_world_orientation=False)
 
 
+def aim_bone_world(arm, bone_name: str, target_dir_world: Vector) -> None:
+    """Rotate a bone so its rest-pose tail direction points along `target_dir_world` (exact, zero sign guesswork)."""
+    pb = arm.pose.bones.get(bone_name)
+    if not pb:
+        return
+    rest_dir = (pb.bone.tail_local - pb.bone.head_local).normalized()
+    q_world = rest_dir.rotation_difference(target_dir_world.normalized())
+    set_world_delta_quat(arm, bone_name, q_world, keep_world_orientation=True)
+
+
+def zk_set_hand_on_hip(arm, side: int, breath: float = 0.0):
+    """Confident, relaxed hand-on-hip pose: upper arm angles cleanly out to the side,
+    forearm aims inward to rest the hand right on the side of the waist/hip."""
+    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
+    # Upper arm flares comfortably outward and slightly back (clear triangular elbow silhouette!)
+    aim_bone_world(arm, f"{prefix}Arm", Vector((side * (0.64 + 0.02 * breath), 0.14, -0.75)))
+    # Forearm folds cleanly inward toward the side hip/belt (not front buckle!)
+    aim_bone_world(arm, f"{prefix}ForeArm", Vector((-side * 0.50, -0.18, -0.85)))
+    # Hand aligns naturally along the hip contour
+    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.25, -0.15, -0.95)))
+
+
+def zk_set_hand_on_chin(arm, side: int, breath: float = 0.0):
+    """Expressive 'hmmm' thinking pose: upper arm angles forward, forearm aims cleanly UP & INWARD to the chin."""
+    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
+    # Upper arm reaches forward and slightly out so elbow sits naturally in front of ribs
+    aim_bone_world(arm, f"{prefix}Arm", Vector((side * 0.24, -0.80, -0.55 + 0.03 * breath)))
+    # Forearm aims straight UP and INWARD toward the chin!
+    aim_bone_world(arm, f"{prefix}ForeArm", Vector((-side * 0.42, -0.10, 0.90 + 0.02 * breath)))
+    # Hand cups gently under the chin
+    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.55, 0.25, 0.79)))
+
+
 def zk_pose_idle(arm, phase: float):
+    """Watchful, relaxed park-guard Idle: hands on hips, gentle breathing & friendly glance."""
     breath = math.sin(phase)
     sway = math.sin(phase)
     glance = 12.0 * math.sin(phase) + 4.0 * math.sin(2.0 * phase)
@@ -296,29 +330,30 @@ def zk_pose_idle(arm, phase: float):
     set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=1.0 + 1.2 * breath))
     set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=1.5 * breath, roll_deg=2.0 * math.cos(phase), yaw_deg=glance), keep_world_orientation=True)
 
-    # Relaxed arms hanging naturally at sides with slight elbow bend
-    zk_set_arm(arm, +1, drop_deg=44.0, swing_fwd_deg=4.0 + 2.5 * breath, splay_out_deg=4.0, elbow_deg=18.0 + 2.0 * breath)
-    zk_set_arm(arm, -1, drop_deg=44.0, swing_fwd_deg=4.0 - 2.5 * breath, splay_out_deg=4.0, elbow_deg=18.0 + 2.0 * breath)
-    zk_set_leg(arm, +1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=2.0)
-    zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=2.0)
+    # Hands resting comfortably on hips (clear triangular elbow silhouette!)
+    zk_set_hand_on_hip(arm, +1, breath)
+    zk_set_hand_on_hip(arm, -1, breath)
+    zk_set_leg(arm, +1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
+    zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
 
 
 def zk_pose_curious(arm, phase: float):
-    """Alert patrol / curious scan: leans slightly forward, scans left/right with right hand raised near brow."""
+    """Curious '?' telegraph: right hand up to chin ('hmmm...'), left hand on hip, head tilted curiously scanning."""
     scan = math.sin(phase)
     breath = math.sin(2.0 * phase)
 
-    set_bone_world_loc(arm, "mixamorig:Hips", 0.010 * scan, -0.012, -0.018 + 0.005 * breath)
-    set_world_delta_quat(arm, "mixamorig:Hips", q_euler_w(pitch_fwd_deg=6.0, roll_deg=2.5 * scan, yaw_deg=10.0 * scan))
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=4.0, yaw_deg=5.0 * scan))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=4.0, yaw_deg=6.0 * scan))
-    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=4.0, roll_deg=4.0 * scan, yaw_deg=24.0 * scan), keep_world_orientation=True)
+    set_bone_world_loc(arm, "mixamorig:Hips", 0.008 * scan, -0.008, -0.012 + 0.005 * breath)
+    set_world_delta_quat(arm, "mixamorig:Hips", q_euler_w(pitch_fwd_deg=4.0, roll_deg=2.5 * scan, yaw_deg=8.0 * scan))
+    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=4.0 * scan))
+    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=5.0 * scan))
+    # Expressive curious head tilt + gentle 'hmmm' scan
+    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=2.0 + 3.0 * breath, roll_deg=9.0 + 3.0 * scan, yaw_deg=18.0 * scan), keep_world_orientation=True)
 
-    # Right arm raised curiously forward/up with bent elbow (salute/shielding eyes); left arm on hip/relaxed
-    zk_set_arm(arm, -1, drop_deg=18.0, swing_fwd_deg=62.0 + 6.0 * breath, splay_out_deg=8.0, elbow_deg=78.0, roll_in_deg=-18.0)
-    zk_set_arm(arm, +1, drop_deg=36.0, swing_fwd_deg=-4.0, splay_out_deg=10.0, elbow_deg=38.0)
-    zk_set_leg(arm, +1, thigh_fwd_deg=10.0, knee_bend_deg=14.0, splay_out_deg=4.0)
-    zk_set_leg(arm, -1, thigh_fwd_deg=4.0, knee_bend_deg=10.0, splay_out_deg=4.0)
+    # Right hand up to chin ('hmmm...'), left hand on hip!
+    zk_set_hand_on_chin(arm, -1, breath)
+    zk_set_hand_on_hip(arm, +1, breath)
+    zk_set_leg(arm, +1, thigh_fwd_deg=6.0, knee_bend_deg=10.0, splay_out_deg=4.0)
+    zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=8.0, splay_out_deg=4.0)
 
 
 def zk_pose_action_lunge(arm, phase: float):
@@ -513,7 +548,9 @@ def process_elephant() -> None:
 
 def main() -> None:
     import sys
-    if "--elephant-only" in sys.argv:
+    if "--zookeeper-only" in sys.argv:
+        process_zookeeper()
+    elif "--elephant-only" in sys.argv:
         process_elephant()
     else:
         process_zookeeper()
