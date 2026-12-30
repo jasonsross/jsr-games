@@ -71,8 +71,9 @@
 | Playable | **Chameleon** | ✅ | ✅ (33-bone quad) | ✅ | ✅ | **Camo** (low crouch + shimmer stealth); Meshy `Walk`/`Run` + Blender `Idle`/`Action` |
 | Playable | **Cheetah** | ✅ | ✅ (41-bone quad) | ✅ | ✅ | **Sprint** (low full-extension turbo burst); Meshy `Walk`/`Run` + Blender `Idle`/`Action` |
 | Playable | **Penguin** | ✅ | — (Blender 7-bone) | ✅ | ✅ | **Belly Slide** (dive & glide); `check_rigging` declined bird -> Blender Rigid Head Lock + 24fps seamless |
-| Keeper | **Zookeeper (Male)** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Net Catch Lunge** + `Curious` scan; Meshy `Walk`/`Run` + healed calves + `Idle` |
-| Keeper | **Zookeeper (Female)** | ⏳ | — | — | — | Same Mixamo rig (`Idle`/`Curious`/`Action` reusable); ref ready in Drive |
+| Keeper | **Zookeeper Male 1** | ✅ | ✅ (28-bone biped) | ✅ | ✅ | **Net Catch Lunge** + `Curious` scan; Meshy `Walk`/`Run` + healed calves + `Idle` |
+| Keeper | **Zookeeper Male 2–4** | ✅ | ♻️ (0-cr rig reuse) | ✅ | ✅ | Reused Male 1's 28-bone Mixamo rig + all 5 clips via REST-pose `DATA_TRANSFER` ([`transfer_keepers_rig.py`](file:///home/antigravity/jasonsross/jsr-games/zoo-break-2/blender/characters/transfer_keepers_rig.py)) |
+| Keeper | **Zookeeper Female 1–4** | ✅ | ♻️ (0-cr rig reuse) | ✅ | ✅ | Reused Male 1's 28-bone Mixamo rig + all 5 clips + rigid head-hair lock (ponytails & Afro puffs) |
 | Exhibit | **Giraffe** | ✅ | ✅ (44-bone quad) | ✅ | ✅ | **Cheer** (tall neck-bob, sway & hoof prance); Meshy `Walk`/`Run` + `Idle` |
 | Exhibit | **Flamingo** | ✅ | — (Blender 9-bone) | ✅ | ✅ | **Cheer** (wing-flutter hop & head nods); Rigid Head Lock + `Idle`/`Walk` |
 | Exhibit | **Lion** | ✅ | ✅ (33-bone quad) | ✅ | ✅ | **Cheer** (proud rear & mane shake); healed under-ear dark spot; Meshy `Walk`/`Run` + `Idle` |
