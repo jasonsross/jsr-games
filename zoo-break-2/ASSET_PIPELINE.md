@@ -27,26 +27,20 @@
    - Download the raw `.glb` and render **1 single 4-angle studio turnaround PNG** (`Front`, `3/4`, `Side`, `Back`) in headless Blender.
    - Present to the user in a markdown artifact to catch geometry/silhouette issues (e.g., Elephant's long bent tail, Chameleon's sideways orientation) *before* rigging.
    - Back up approved raw `.glb`s to Google Drive `gamedev/zoobreak/assets/`.
-4. **Blender Cleanup & Simple Natural Rigging (`zoo-break-2/blender/characters/`):**
-   - **Transform & Material:** Straighten yaw to face `-Y` (Blender front -> `+Z` in Three.js), ground feet at `Z = 0`, center X symmetrically, weld UV-seam verts (`remove_doubles` `0.0004`, preserving loop UVs), and set `Roughness = 0.72` (avoid chalky `1.0`).
-   - **Keep Rigging Simple & Rock-Solid:**
-     - **Rigid Head Lock (mandatory):** Lock 100% of skull, eyes, cheeks, snout, and hair vertices to `Head` so facial features never bulge or distort. (For Elephant, restrict `Ear_L/R` strictly to outer ear flaps past `|x| >= 0.30`.)
-     - **Rigid Torso/Clothing Lock (mandatory for clothed bipeds):** Lock 100% of torso, shirt front/back, pockets, badges, collar, and inner shoulder vertices (`|x| < shoulder_x`) to `Chest`/`Pelvis` so arm swings NEVER pull badges, pockets, or epaulettes off the shirt.
-     - **Aligned Bone Rolls:** Set clean bone rolls (`+X` world-aligned for sagittal pitch) so arm swings move genuinely **forward in front of the body** and backward evenly, never pinned behind the back.
-     - **2-Bone Legs (Bipeds):** Use `Thigh_L/R` + `Shin_L/R` (with backward knee flexion during passing/recovery stride) so bipedal walking and running look fluid rather than stiff-legged.
-   - **Standard Animation Clips:**
-     - Playable Animals: `Idle`, `Walk`, `Run`, `Action` (distinct signature ability).
-     - Zookeepers: `Idle`, `Walk`, `Run`, `Curious`, `Action` (net catch lunge).
-     - Exhibit Spectators: `Idle` (simple 4–6 bone ambient rig).
-     - Static Foliage/Props: Unrigged (optional Blender lattice variants for tree silhouette variety).
-5. **Token-Minimal Gait & Artifact QA Gate (1 Image per Character):**
-   - Before compressing or pushing, render **1 compact 4-panel Gait QA Contact Sheet** per rigged character and visually inspect it:
-     1. **Idle Front** — relaxed arms, face/chest/clothing clean.
-     2. **Walk Side (Left Forward)** — arms clearly swing *forward* in front of chest + bent knee recovery.
-     3. **Walk 3/4 (Right Forward)** — shirt/pockets/badge stay glued to chest, zero eye/head bulge.
-     4. **Run Side (Peak Stride)** — forward lean, crisp knee & elbow flexion, zero mesh tearing.
+4. **Rigging & Animation (Hybrid Meshy Auto-Rig + Blender):**
+   - **Standard Bipeds & Quadrupeds (Preferred):** Run Meshy `check_rigging` (1 credit) + `rig_model` (5 credits — includes clean 30-bone Mixamo biped / 34-bone quadruped skeleton + mocap Walk & Run).
+   - **Species-Specific Motion & Custom Clips:**
+     - Use Meshy `animate_model` (3 credits/clip from 127 quadruped & hundreds of biped mocap clips) **OR** author species-authentic clips directly on Meshy's skeleton in Blender (e.g., [`animate_monkey_meshy.py`](file:///home/antigravity/jasonsross/jsr-games/zoo-break-2/blender/characters/animate_monkey_meshy.py) for Monkey's all-fours knuckle-walk, angled bound, crouch idle, and banana toss).
+     - **Seamless Loop Rule (mandatory for Blender clips):** Sample **every frame** (`24 fps`) from exact `2π`-periodic harmonics with **`LINEAR` interpolation** (no Bezier end-tangent velocity flattening -> `loop_pose_err = 0.00000`).
+     - **Texture Cleanup (0 credits):** If Meshy's 2K albedo has UV-seam/occlusion bleed (e.g., inner-leg reddish stripe), heal the albedo directly in Python/PIL and repack without touching Meshy's skeleton or animations.
+     - **Fallback (non-standard silhouettes like birds/chameleon):** Simple Blender rig with **Rigid Head Lock** + **Rigid Torso/Clothing Lock** + 24fps LINEAR loops.
+5. **Two-Layer QA Gate (0-Token Geometric QA + 1-Image 8-Panel Contact Sheet):**
+   - **Automated Geometric QA (0 tokens):** Verify `loop_pose_err < 0.002` and check loop velocity continuity + mesh strain across frames before exporting.
+   - **1-Image 8-Panel QA Contact Sheet (`1600×900`, 1 image token):**
+     - Top row: **4-phase side stride filmstrip** (`0%`, `25%`, `50%`, `75%`) with ground-plane reference.
+     - Bottom row: **Walk 3/4**, **Run 3/4**, **Idle Front**, and **Action Peak / artifact close-up**.
 6. **WebP Compression & Live Inspection Publish:**
-   - Run `/usr/bin/python3 zoo-break-2/blender/optimize_glbs.py` (`EXT_texture_webp`, ~80–85% size reduction: `5 MB -> ~750–850 KB`).
+   - Run `/usr/bin/python3 zoo-break-2/blender/optimize_glbs.py` (`EXT_texture_webp`, ~80–88% size reduction: `5 MB -> ~850–1050 KB`).
    - Add new models to `zoo-break-2/public/viewer.html`, verify `npm run build`, and push to the active preview PR branch so the user can orbit/zoom/play clips live in `viewer.html` and `?inspect=1`.
 
 ---
@@ -55,12 +49,12 @@
 
 | Category | Asset | Meshy T3 Raw | Rigged & QA'd | In `viewer.html` | Notes |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| Playable | **Monkey** | ✅ | ✅ | ✅ | 2-bone legs + forward arm swing + rigid head/torso lock (Gait QA passed) |
-| Playable | **Elephant** | ✅ | ✅ | ✅ | Shortened straight tail + rigid head lock |
+| Playable | **Monkey** | ✅ | ✅ | ✅ | Meshy 30-bone rig + Blender all-fours Walk, angled Run, Idle, Action (24fps seamless) |
+| Playable | **Elephant** | ✅ | ✅ | ✅ | Meshy 34-bone quadruped rig (`elephant_meshy_raw.glb`) + Blender shortened-tail version |
 | Playable | **Chameleon** | ✅ | ✅ | ✅ | Rotated forward + rigid head lock |
-| Playable | **Cheetah** | ⏳ (4-in-1 split) | ✅ | ✅ | Optional upgrade to individual T3 later |
+| Playable | **Cheetah** | ⏳ (4-in-1 split) | ✅ | ✅ | Optional upgrade to individual T3 + Meshy quadruped (`leopard` mocap) |
 | Playable | **Penguin** | ⏳ (4-in-1 split) | ✅ | ✅ | Optional upgrade to individual T3 later |
-| Keeper | **Zookeeper (Male)** | ✅ | ✅ | ✅ | Rigid torso/shirt lock (zero pocket/badge detach) + 2-bone legs + forward arm swing (Gait QA passed) |
+| Keeper | **Zookeeper (Male)** | ✅ | ✅ | ✅ | Meshy 30-bone Mixamo rig (`zookeeper_meshy_raw.glb`) + healed inner-calf albedo |
 | Keeper | **Zookeeper (Female)** | ⏳ | — | — | Ref ready in `asset_references/` |
 | Exhibit | **Giraffe, Flamingo, Lion, Panda, Otter** | ⏳ | — | — | Refs ready in `asset_references/` |
 | Foliage | **Oak Tree, Round Bush, Flowering Bush, Pond Rocks** | ⏳ | — | Blender placeholders | 4 cropped JPGs ready in Drive |
