@@ -61,9 +61,9 @@ Fix it at the earliest step we own, then rebuild. Never patch only the finished 
 npm run rebuild lion
 ```
 
-Put the character's raw files from Drive in `art/raw/` first. The command checks them, runs the character's script, compresses the textures, closes the loops, checks all models and saves before and after pictures to `art/_previews/<name>_compare.png`. If a step fails, it puts the live model back. If Blender isn't in your default Python, set `ZB2_PYTHON`.
+Put the character's raw files from Drive in `art/raw/` first. The command checks them, runs the character's script, compresses the textures, closes the loops, checks the model and saves before and after pictures to `art/_previews/<name>_compare.png`. If a step fails, it puts the live model back. If Blender isn't in your default Python, set `ZB2_PYTHON`.
 
-The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`, so rebuild Zookeeper Male 1 first.
+The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`, so rebuild Zookeeper Male 1 first, then all of them. That includes the net and its motions (`keeper_motions.py`). Run `npm run assets` at the end.
 
 **Fingerprints:** `art/raw.sha256` holds a code for every raw file. If a Drive file is changed or mixed up, the rebuild stops. To check everything in `art/raw/`, run `npm run rebuild -- --check-raw`. After approving a new raw file, run `sha256sum <file>` in `art/raw/` and add or replace its line.
 

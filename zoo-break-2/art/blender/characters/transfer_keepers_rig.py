@@ -1,4 +1,4 @@
-"""Transfer the finished Zookeeper 28-bone Mixamo rig + all 5 animations (Idle, Walk, Run, Curious, Action)
+"""Transfer the finished Zookeeper rig, net and all animations
 onto all 7 newly generated Meshy T3 keeper meshes via Blender Data Transfer + rigid head-hair lock.
 
 Also supports `--turnarounds-only` to render 4-angle raw T3 turnarounds before rigging.
@@ -117,10 +117,13 @@ def transfer_rig_for_keeper(stem: str, label: str) -> None:
     raw_glb = SCRATCH / f"{stem}_t3.glb"
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    # 1. Import finished reference Zookeeper (28-bone Mixamo armature + 5 baked NLA clips)
+    # 1. Import finished reference Zookeeper (armature, all clips, net)
+    bpy.context.scene.render.fps = 30  # as the clips were made, so frames stay whole
     bpy.ops.import_scene.gltf(filepath=str(REF_ZK_GLB))
     arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
     ref_mesh = max([o for o in bpy.data.objects if o.type == "MESH"], key=lambda o: len(o.data.vertices))
+
+    net = bpy.data.objects["net"]
 
     # Put armature in exact REST pose during alignment & Data Transfer!
     # Clear imported active action (glTF importer assigns Walk as active action, overriding NLA tracks!)
@@ -243,13 +246,14 @@ def transfer_rig_for_keeper(stem: str, label: str) -> None:
     arm.data.pose_position = "POSE"
     ref_span_x = max(ref_xs) - min(ref_xs)
 
-    # 7. Unmute all 5 NLA tracks & export canonical GLB
+    # 7. Unmute all NLA tracks & export canonical GLB
     for t in arm.animation_data.nla_tracks:
         t.mute = False
 
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     new_mesh.select_set(True)
+    net.select_set(True)
     bpy.context.view_layer.objects.active = arm
     out_glb = OUT_DIR / f"{stem}.glb"
     bpy.ops.export_scene.gltf(
@@ -267,7 +271,7 @@ def transfer_rig_for_keeper(stem: str, label: str) -> None:
     )
     print(f"Exported {out_glb.name} ({out_glb.stat().st_size / 1024:.1f} KB)")
 
-    # 8. Render 8-panel QA Contact Sheet (Idle, Walk, Run, Curious, Action + Face Close-Up)
+    # 8. Render 8-panel QA Contact Sheet (Idle, Walk, Run, Curious, net + Face Close-Up)
     bpy.context.view_layer.update()
     span = max(ref_span_x, aligned_max_z)
     mid_z = 0.5 * aligned_max_z
@@ -279,8 +283,8 @@ def transfer_rig_for_keeper(stem: str, label: str) -> None:
         ("walk_s",  "Walk",    12, Vector((d, -0.05, mid_z + span * 0.06)),             "3. Walk Side"),
         ("run_34",  "Run",     6,  Vector((-d * 0.72, -d * 0.72, mid_z + span * 0.10)), "4. Run 3/4"),
         ("cur_f",   "Curious", 12, Vector((0.0, -d, mid_z + span * 0.06)),              "5. Curious Front"),
-        ("act_34",  "Action",  12, Vector((-d * 0.72, -d * 0.72, mid_z + span * 0.10)), "6. Action Lunge 3/4"),
-        ("act_s",   "Action",  12, Vector((d, -0.05, mid_z + span * 0.06)),             "7. Action Side"),
+        ("act_34",  "NetSwing", 5, Vector((-d * 0.72, -d * 0.72, mid_z + span * 0.10)), "6. Net Swing 3/4"),
+        ("act_s",   "HoldNet", 1, Vector((d, -0.05, mid_z + span * 0.06)),             "7. Hold Net Side"),
         ("face_cu", "Idle",    1,  Vector((-d * 0.25, -d * 0.55, aligned_max_z * 0.78)), "8. Face & Hair CU"),
     ]
     grid = Image.new("RGB", (1612, 908), (45, 45, 50))

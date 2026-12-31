@@ -1,6 +1,6 @@
 export type AnimalId = 'monkey' | 'penguin' | 'elephant';
 
-export type KeeperState = 'patrol' | 'idle' | 'curious' | 'chase' | 'search' | 'dizzy';
+export type KeeperState = 'patrol' | 'idle' | 'curious' | 'chase' | 'search' | 'swing' | 'stagger' | 'dizzy';
 
 export type QualityTier = 'high' | 'mobile';
 

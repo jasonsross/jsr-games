@@ -19,7 +19,7 @@ Split long motions into parts (start, repeat, finish) so timing can change witho
 | Monkey | Idle, Banana Toss | Walk, Run | Caught, Celebrate |
 | Penguin | Idle, Belly Slide | Walk, Run | Swim, Caught, Celebrate |
 | Elephant | Idle, Walk, Run | Charge | Waiting for Rescue, Caught, Celebrate |
-| Keepers (one shared set) | Idle, Walk, Chase, Curious | Net Swing | Hold Net Down, Slip, Lie Dizzy, Get Up, Stagger, Lost Sight, Beaten |
+| Keepers (one shared set) | Idle, Walk, Chase, Curious. Rough versions done: Net Swing, Hold Net Down, Slip, Lie Dizzy, Get Up, Stagger | – | Lost Sight, Beaten |
 | Giraffe, Flamingo, Panda | Idle, Cheer | | |
 | Lion, Otter | Idle | Cheer | |
 
@@ -27,8 +27,8 @@ Split long motions into parts (start, repeat, finish) so timing can change witho
 
 **Notes**
 - Monkey: walks on all fours, runs in a bounding gallop, stands upright when idle. Check the toss once those are done.
-- Fixes: feet must stay on the ground. The charge, net swing, and lion and otter cheers sink today; the monkey and penguin glide.
-- Keepers: the net becomes part of the model, so it shows in the asset viewer.
+- Fixes: feet must stay on the ground. The charge, and lion and otter cheers sink today; the monkey and penguin glide.
+- Keepers: the net is part of the model, so it shows in the asset viewer. The game only opens it wider for bigger animals.
 - Exhibit animals never leave their spots, so their Walk and Run are to be removed from the finished files.
 - `Action` is to be replaced by the real names above.
 - Later parks: Cheetah, Chameleon, and a sleeping motion for the Sleepy Gate Guard.

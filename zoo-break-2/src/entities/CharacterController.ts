@@ -4,14 +4,13 @@ import {
   FOLLOWER_SCALE,
   SquadAndCatchState,
   computeFollowerTargetScale,
-  computeNetHeadScale,
-  computePinningPoleGeometry,
 } from '../game/SquadAndCatchLogic';
 import { isSightClear, KEEPER, updateChase, type ChaseMemory } from '../game/KeeperAwareness';
+import { fallClip, NET, netFor, netLandsOn, swingDistance } from '../game/KeeperNet';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
-const ASSET_VER = 'v4';
+const ASSET_VER = 'v5';
 /** Bursts of speed (m/s) come from abilities, not from ordinary movement. */
 const PENGUIN_SLIDE_SPEED = 11.3;
 const ELEPHANT_CHARGE_SPEED = 10;
@@ -22,15 +21,9 @@ export interface AnimatedRig {
   scene: THREE.Group;
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
-  currentClip: string;
+  readonly currentClip: string;
   height: number;
   radius: number;
-  rightArmBone: THREE.Object3D | null;
-  rightForeArmBone: THREE.Object3D | null;
-  rightHandBone: THREE.Object3D | null;
-  leftArmBone: THREE.Object3D | null;
-  leftForeArmBone: THREE.Object3D | null;
-  leftHandBone: THREE.Object3D | null;
   playClip: (name: string, fadeSec?: number, loopOnce?: boolean) => void;
 }
 
@@ -65,22 +58,14 @@ interface TrailPoint {
   yaw: number;
 }
 
-interface KeeperNetRig {
-  /** Root anchored to the keeper's right-hand grip! */
-  root: THREE.Group;
-  pole: THREE.Mesh;
-  ferrule: THREE.Mesh;
-  /** Carry-mode net head attached to ferrule tip during patrol/chase. */
-  netHead: THREE.Group;
-  /** Pin-mode horizontal net hoop + dome centered cleanly on the caught animal! */
-  pinnedHead: THREE.Group;
-  headScale: number;
-}
-
 interface KeeperAgent {
   id: string;
   rig: AnimatedRig;
-  net: KeeperNetRig;
+  /** The hoop's bone, and the size his current motion gives it. */
+  hoop: THREE.Object3D;
+  hoopSize: THREE.Vector3;
+  /** How far the hoop has opened up for the animal it's catching (1 = carried). */
+  hoopFit: number;
   pos: THREE.Vector3;
   startPos: THREE.Vector3;
   yaw: number;
@@ -93,9 +78,16 @@ interface KeeperAgent {
   memory: ChaseMemory;
   searchWalkTimer: number;
   searchLookTimer: number;
+  /** Time left on the ground, and time since he fell. */
   dizzyTimer: number;
-  recoverTimer: number;
-  swipeTimer: number;
+  fallen: number;
+  /** Speed he's thrown back at. */
+  knockX: number;
+  knockZ: number;
+  swingTime: number;
+  /** Time left off balance, and what he does next. */
+  staggerTimer: number;
+  afterStagger: 'patrol' | 'chase';
   waypoints: THREE.Vector2[];
   waypointIdx: number;
   startWaypointIdx: number;
@@ -111,38 +103,6 @@ interface ExhibitAnimal {
   rig: AnimatedRig;
   pos: THREE.Vector3;
   yaw: number;
-}
-
-let cachedNetTex: THREE.CanvasTexture | null = null;
-function getWovenNetTexture(): THREE.CanvasTexture {
-  if (cachedNetTex) return cachedNetTex;
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 128, 128);
-  ctx.fillStyle = 'rgba(252, 248, 236, 0.24)';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = 'rgba(244, 238, 220, 0.92)';
-  ctx.lineWidth = 3;
-  const step = 16;
-  for (let i = -128; i < 256; i += step) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 128, 128);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(i + 128, 0);
-    ctx.lineTo(i, 128);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  cachedNetTex = tex;
-  return tex;
 }
 
 function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite {
@@ -222,62 +182,13 @@ function createVisionWedgeMesh(radius: number, halfAngleRad: number): {
   return { mesh, mat };
 }
 
-/**
- * Zoo Break 1-inspired handheld wooden capture net on a pole:
- * - Pole extends along +Y from the keeper's gripped hand (with a short tail handle below y=0).
- * - `netHead` sits at the ferrule tip and smoothly scales up when pinning an animal!
- */
-function createKeeperNetRig(): KeeperNetRig {
-  const root = new THREE.Group();
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x82532a, roughness: 0.78 });
-  const ferruleMat = new THREE.MeshStandardMaterial({ color: 0xd4aa4a, roughness: 0.35, metalness: 0.65 });
-  const hoopMat = new THREE.MeshStandardMaterial({ color: 0x9a6434, roughness: 0.55 });
-
-  // Pole: handle butt extends -0.28m behind hand, shaft extends +1.18m ahead of hand
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 1.46, 8), poleMat);
-  pole.position.set(0, 0.45, 0);
-  pole.castShadow = true;
-
-  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.10, 8), ferruleMat);
-  ferrule.position.set(0, 1.18, 0);
-  ferrule.castShadow = true;
-
-  // Net hoop + woven mesh scoop pivoted cleanly at ferrule tip (y = 1.20)
-  const netHead = new THREE.Group();
-  netHead.position.set(0, 1.20, 0);
-
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 8, 22), hoopMat);
-  hoop.position.set(0, 0.28, 0);
-  hoop.castShadow = true;
-
-  const scoopGeo = new THREE.SphereGeometry(0.275, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58);
-  const scoopMat = new THREE.MeshStandardMaterial({
-    map: getWovenNetTexture(),
-    transparent: true,
-    opacity: 0.94,
-    side: THREE.DoubleSide,
-    roughness: 0.88,
-    depthWrite: false,
+/** A keeper's net is part of his model, but mustn't count towards his height. */
+function boundsWithoutNet(scene: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  scene.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh && obj.name !== 'net') box.expandByObject(obj);
   });
-  const scoop = new THREE.Mesh(scoopGeo, scoopMat);
-  scoop.rotation.x = Math.PI / 2;
-  scoop.scale.set(1.0, 1.55, 1.0);
-  scoop.position.set(0, 0.28, 0.0);
-
-  netHead.add(hoop, scoop);
-  root.add(pole, ferrule, netHead);
-
-  // Horizontal pin-mode net hoop + dome centered at (0,0,0) so it ALWAYS centers cleanly over any caught animal!
-  const pinnedHead = new THREE.Group();
-  const pinHoop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 8, 24), hoopMat);
-  pinHoop.rotation.x = Math.PI / 2;
-  pinHoop.castShadow = true;
-  const pinScoop = new THREE.Mesh(scoopGeo, scoopMat);
-  pinScoop.scale.set(1.0, 1.55, 1.0);
-  pinnedHead.add(pinHoop, pinScoop);
-  pinnedHead.visible = false;
-
-  return { root, pole, ferrule, netHead, pinnedHead, headScale: 1.0 };
+  return box;
 }
 
 /**
@@ -289,21 +200,7 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
 
-  let rightArmBone: THREE.Object3D | null = null;
-  let rightForeArmBone: THREE.Object3D | null = null;
-  let rightHandBone: THREE.Object3D | null = null;
-  let leftArmBone: THREE.Object3D | null = null;
-  let leftForeArmBone: THREE.Object3D | null = null;
-  let leftHandBone: THREE.Object3D | null = null;
-
   gltf.scene.traverse((obj) => {
-    const n = obj.name.toLowerCase();
-    if (!rightArmBone && (n.endsWith('rightarm') || n === 'right_arm')) rightArmBone = obj;
-    if (!rightForeArmBone && (n.endsWith('rightforearm') || n === 'right_forearm')) rightForeArmBone = obj;
-    if (!rightHandBone && (n.endsWith('righthand') || n === 'right_hand')) rightHandBone = obj;
-    if (!leftArmBone && (n.endsWith('leftarm') || n === 'left_arm')) leftArmBone = obj;
-    if (!leftForeArmBone && (n.endsWith('leftforearm') || n === 'left_forearm')) leftForeArmBone = obj;
-    if (!leftHandBone && (n.endsWith('lefthand') || n === 'left_hand')) leftHandBone = obj;
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
       mesh.castShadow = true;
@@ -313,13 +210,13 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
   });
 
   gltf.scene.updateMatrixWorld(true);
-  const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+  const rawBox = boundsWithoutNet(gltf.scene);
   const rawH = Math.max(0.05, rawBox.max.y - rawBox.min.y);
   const uniformScale = targetHeight / rawH;
   gltf.scene.scale.setScalar(uniformScale);
 
   gltf.scene.updateMatrixWorld(true);
-  const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+  const scaledBox = boundsWithoutNet(gltf.scene);
   if (Number.isFinite(scaledBox.min.y)) {
     gltf.scene.position.y -= scaledBox.min.y;
   }
@@ -359,15 +256,11 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
     scene: gltf.scene,
     mixer,
     actions,
-    currentClip,
+    get currentClip() {
+      return currentClip;
+    },
     height: size.y,
     radius: horizRadius,
-    rightArmBone,
-    rightForeArmBone,
-    rightHandBone,
-    leftArmBone,
-    leftForeArmBone,
-    leftHandBone,
     playClip,
   };
 }
@@ -390,105 +283,6 @@ export interface GameplayCallbacks {
   onAbilityTriggered: (id: AnimalId) => void;
   onKeeperSlipped: () => void;
   onWin: () => void;
-}
-
-const TMP_HAND_WORLD = new THREE.Vector3();
-const TMP_HAND_LOCAL = new THREE.Vector3();
-const TMP_TARGET_WORLD = new THREE.Vector3();
-const TMP_DIR = new THREE.Vector3();
-const TMP_X = new THREE.Vector3();
-const TMP_Z = new THREE.Vector3();
-const TMP_MAT = new THREE.Matrix4();
-const UP_AXIS = new THREE.Vector3(0, 1, 0);
-const TMP_QUAT = new THREE.Quaternion();
-
-function setPoleBasisQuaternion(poleDir: THREE.Vector3, outQuat: THREE.Quaternion): void {
-  // Y = poleDir (hand -> net tip), X = normalize(Y x worldUp), Z = X x Y (points upward so dome caps over animal!)
-  TMP_X.crossVectors(poleDir, UP_AXIS);
-  if (TMP_X.lengthSq() < 1e-5) {
-    TMP_X.set(1, 0, 0);
-  } else {
-    TMP_X.normalize();
-  }
-  TMP_Z.crossVectors(TMP_X, poleDir).normalize();
-  TMP_MAT.makeBasis(TMP_X, poleDir, TMP_Z);
-  outQuat.setFromRotationMatrix(TMP_MAT);
-}
-
-const IK_S = new THREE.Vector3();
-const IK_E = new THREE.Vector3();
-const IK_H = new THREE.Vector3();
-const IK_DIR = new THREE.Vector3();
-const IK_BEND = new THREE.Vector3();
-const IK_E_TARGET = new THREE.Vector3();
-const IK_CUR = new THREE.Vector3();
-const IK_DES = new THREE.Vector3();
-const IK_DELTA_W = new THREE.Quaternion();
-const IK_PARENT_Q = new THREE.Quaternion();
-const IK_PARENT_INV = new THREE.Quaternion();
-
-/**
- * Analytical 2-bone arm IK in world space: rotates upper arm & forearm so `handBone`
- * lands directly on `targetWorld` (the wooden net pole) with natural outward elbow bend!
- */
-function solveTwoBoneArmIK(
-  armBone: THREE.Object3D | null,
-  foreArmBone: THREE.Object3D | null,
-  handBone: THREE.Object3D | null,
-  targetWorld: THREE.Vector3,
-  elbowHintWorld: THREE.Vector3
-): void {
-  if (!armBone || !foreArmBone || !handBone || !armBone.parent || !foreArmBone.parent) return;
-
-  armBone.getWorldPosition(IK_S);
-  foreArmBone.getWorldPosition(IK_E);
-  handBone.getWorldPosition(IK_H);
-
-  const l1 = IK_S.distanceTo(IK_E);
-  const l2 = IK_E.distanceTo(IK_H);
-  if (l1 < 1e-4 || l2 < 1e-4) return;
-
-  IK_DIR.subVectors(targetWorld, IK_S);
-  const rawD = IK_DIR.length();
-  if (rawD < 1e-4) return;
-  IK_DIR.divideScalar(rawD);
-
-  const d = THREE.MathUtils.clamp(rawD, Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.992);
-  const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
-  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-
-  // Project elbow hint perpendicular to shoulder->target axis
-  IK_BEND.subVectors(elbowHintWorld, IK_S);
-  IK_BEND.addScaledVector(IK_DIR, -IK_BEND.dot(IK_DIR));
-  if (IK_BEND.lengthSq() < 1e-5) {
-    IK_BEND.set(0, -1, 0);
-  } else {
-    IK_BEND.normalize();
-  }
-
-  IK_E_TARGET.copy(IK_S)
-    .addScaledVector(IK_DIR, l1 * cosA)
-    .addScaledVector(IK_BEND, l1 * sinA);
-
-  // 1. Rotate upper arm so elbow moves to IK_E_TARGET
-  IK_CUR.subVectors(IK_E, IK_S).normalize();
-  IK_DES.subVectors(IK_E_TARGET, IK_S).normalize();
-  IK_DELTA_W.setFromUnitVectors(IK_CUR, IK_DES);
-  armBone.parent.getWorldQuaternion(IK_PARENT_Q);
-  IK_PARENT_INV.copy(IK_PARENT_Q).invert();
-  armBone.quaternion.premultiply(IK_PARENT_Q).premultiply(IK_DELTA_W).premultiply(IK_PARENT_INV).normalize();
-  armBone.updateMatrixWorld(true);
-
-  // 2. Rotate forearm so hand lands squarely on targetWorld
-  foreArmBone.getWorldPosition(IK_E);
-  handBone.getWorldPosition(IK_H);
-  IK_CUR.subVectors(IK_H, IK_E).normalize();
-  IK_DES.subVectors(targetWorld, IK_E).normalize();
-  IK_DELTA_W.setFromUnitVectors(IK_CUR, IK_DES);
-  foreArmBone.parent.getWorldQuaternion(IK_PARENT_Q);
-  IK_PARENT_INV.copy(IK_PARENT_Q).invert();
-  foreArmBone.quaternion.premultiply(IK_PARENT_Q).premultiply(IK_DELTA_W).premultiply(IK_PARENT_INV).normalize();
-  foreArmBone.updateMatrixWorld(true);
 }
 
 export class Phase0Entities {
@@ -569,8 +363,8 @@ export class Phase0Entities {
     this.group.add(this.activeRing);
 
     for (const kCfg of keeperRigs) {
-      const net = createKeeperNetRig();
-      this.group.add(net.root, net.pinnedHead);
+      const hoop = kCfg.rig.scene.getObjectByName('NetHead');
+      if (!hoop) throw new Error(`${kCfg.id} has no net`);
 
       const wedge = createVisionWedgeMesh(this.visionRadius, this.visionHalfAngle);
       const badgeCurious = createBadgeSprite('?', '#f6b93b', '#3a2208');
@@ -584,7 +378,9 @@ export class Phase0Entities {
       this.keepers.push({
         id: kCfg.id,
         rig: kCfg.rig,
-        net,
+        hoop,
+        hoopSize: hoop.scale.clone(),
+        hoopFit: 1,
         pos: kCfg.startPos.clone(),
         startPos: kCfg.startPos.clone(),
         yaw: kCfg.startYaw,
@@ -597,8 +393,12 @@ export class Phase0Entities {
         searchWalkTimer: 0,
         searchLookTimer: 0,
         dizzyTimer: 0,
-        recoverTimer: 0,
-        swipeTimer: 0,
+        fallen: 0,
+        knockX: 0,
+        knockZ: 0,
+        swingTime: 0,
+        staggerTimer: 0,
+        afterStagger: 'patrol',
         waypoints: kCfg.waypoints,
         waypointIdx: 1,
         startWaypointIdx: 1,
@@ -802,8 +602,7 @@ export class Phase0Entities {
       k.pos.copy(k.startPos);
       k.yaw = k.startYaw;
       k.pitch = 0;
-      k.swipeTimer = 0;
-      k.net.headScale = 1.0;
+      k.hoopFit = 1;
       k.waypointIdx = k.startWaypointIdx;
       k.idleTimer = 0;
       k.curiousTimer = 0;
@@ -811,7 +610,7 @@ export class Phase0Entities {
       k.searchWalkTimer = 0;
       k.searchLookTimer = 0;
       k.dizzyTimer = 0;
-      k.recoverTimer = 0;
+      k.staggerTimer = 0;
       k.state = 'idle';
       this.setKeeperState(k, 'patrol');
     }
@@ -877,9 +676,7 @@ export class Phase0Entities {
       this.trappedByKeeper = null;
 
       if (catcher) {
-        catcher.recoverTimer = 1.9;
-        catcher.dizzyTimer = 1.6;
-        this.setKeeperState(catcher, 'dizzy');
+        this.staggerKeeper(catcher, NET.breakFreeRecovery, 'patrol');
       }
 
       if (res.needsSoftReset) {
@@ -969,9 +766,9 @@ export class Phase0Entities {
     if (k.state === next) return;
     k.state = next;
     k.badgeCurious.visible = next === 'curious' || next === 'search';
-    k.badgeChase.visible = next === 'chase';
+    k.badgeChase.visible = next === 'chase' || next === 'swing';
     k.badgeDizzy.visible = next === 'dizzy';
-    k.visionMesh.visible = next !== 'dizzy';
+    k.visionMesh.visible = next !== 'dizzy' && next !== 'stagger';
 
     if (next === 'patrol') {
       k.visionMat.color.setHex(0xffe07d);
@@ -996,9 +793,30 @@ export class Phase0Entities {
       k.visionMat.opacity = 0.82;
       k.rig.playClip('Run', 0.12);
     } else if (next === 'dizzy') {
-      k.rig.playClip('Action', 0.10);
+      k.rig.playClip('Slip', 0.08, true);
+    } else if (next === 'swing') {
+      k.rig.playClip('NetSwing', 0.08, true);
+    } else if (next === 'stagger') {
+      k.rig.playClip('Stagger', 0.08, true);
     }
     this.cb.onKeeperStateChange(next);
+  }
+
+  /** Slips on a peel, or is thrown back by a charge (`knockX`, `knockZ` in m/s). */
+  private knockDown(k: KeeperAgent, seconds: number, knockX = 0, knockZ = 0): void {
+    k.dizzyTimer = seconds;
+    k.fallen = 0;
+    k.knockX = knockX;
+    k.knockZ = knockZ;
+    // Falls away from whatever hit him.
+    if (knockX || knockZ) k.yaw = Math.atan2(-knockX, -knockZ);
+    this.setKeeperState(k, 'dizzy');
+  }
+
+  private staggerKeeper(k: KeeperAgent, seconds: number, next: 'patrol' | 'chase'): void {
+    k.staggerTimer = seconds;
+    k.afterStagger = next;
+    this.setKeeperState(k, 'stagger');
   }
 
   private spawnBurst(x: number, y: number, z: number, colorHex: number, count: number): void {
@@ -1086,122 +904,16 @@ export class Phase0Entities {
     );
   }
 
-  /**
-   * Anchors every keeper's wooden net pole directly to their hands:
-   * - During patrol/chase: carried naturally forward in their right hand (bobbing with stride).
-   * - During capture & pinning: BOTH hands grip the wooden pole via 2-bone analytical IK
-   *   (`RightHand` back grip + `LeftHand` front grip), aiming the pole straight into the near
-   *   edge of the horizontal `pinnedHead` hoop centered 100% cleanly around the caught animal!
-   */
-  private updateKeeperNetTransform(k: KeeperAgent, elapsed: number, dt: number): void {
-    const isPinning = this.logic.isTrapped && this.trappedByKeeper === k;
-    k.rig.root.updateMatrixWorld(true);
-
-    let targetHeadScale = 1.0;
-
-    if (isPinning) {
-      const rattleX = Math.sin(elapsed * 48) * this.trapWiggle * 0.07;
-      const rattleZ = Math.cos(elapsed * 43) * this.trapWiggle * 0.07;
-      const animalCenter = {
-        x: this.playerPos.x + rattleX,
-        y: this.playerPos.y,
-        z: this.playerPos.z + rattleZ,
-      };
-      const geom = computePinningPoleGeometry(k.pos, k.yaw, animalCenter, this.activeAnimal);
-      targetHeadScale = computeNetHeadScale(this.activeAnimal);
-
-      // 1. Two-handed analytical IK: BOTH RightHand & LeftHand physically grip the wooden pole!
-      const fwdX = Math.sin(k.yaw);
-      const fwdZ = Math.cos(k.yaw);
-      const rightX = -Math.cos(k.yaw);
-      const rightZ = Math.sin(k.yaw);
-
-      const rightGripV = new THREE.Vector3(geom.rightHandGrip.x, geom.rightHandGrip.y, geom.rightHandGrip.z);
-      const leftGripV = new THREE.Vector3(geom.leftHandGrip.x, geom.leftHandGrip.y, geom.leftHandGrip.z);
-      const rightElbowHint = new THREE.Vector3(
-        k.pos.x + rightX * 0.75 - fwdX * 0.15,
-        k.pos.y + 1.15,
-        k.pos.z + rightZ * 0.75 - fwdZ * 0.15
-      );
-      const leftElbowHint = new THREE.Vector3(
-        k.pos.x - rightX * 0.75 - fwdX * 0.15,
-        k.pos.y + 1.15,
-        k.pos.z - rightZ * 0.75 - fwdZ * 0.15
-      );
-
-      solveTwoBoneArmIK(
-        k.rig.rightArmBone,
-        k.rig.rightForeArmBone,
-        k.rig.rightHandBone,
-        rightGripV,
-        rightElbowHint
-      );
-      solveTwoBoneArmIK(
-        k.rig.leftArmBone,
-        k.rig.leftForeArmBone,
-        k.rig.leftHandBone,
-        leftGripV,
-        leftElbowHint
-      );
-
-      // 2. Run the wooden pole + brass ferrule straight from rightHandGrip -> leftHandGrip -> hoop rim!
-      this.group.worldToLocal(TMP_HAND_LOCAL.copy(rightGripV));
-      k.net.root.position.copy(TMP_HAND_LOCAL);
-
-      TMP_TARGET_WORLD.set(geom.rimAttachPoint.x, geom.rimAttachPoint.y, geom.rimAttachPoint.z);
-      TMP_DIR.subVectors(TMP_TARGET_WORLD, rightGripV);
-      const poleDist = Math.max(0.45, TMP_DIR.length());
-      TMP_DIR.divideScalar(poleDist);
-      setPoleBasisQuaternion(TMP_DIR, TMP_QUAT);
-      k.net.root.quaternion.copy(TMP_QUAT);
-
-      k.net.ferrule.position.y = poleDist;
-      k.net.pole.scale.y = Math.max(0.55, (poleDist + 0.28) / 1.46);
-      k.net.pole.position.y = poleDist * 0.5 - 0.14;
-
-      // 3. Center the horizontal woven hoop + dome 100% cleanly around the caught animal!
-      k.net.netHead.visible = false;
-      k.net.pinnedHead.visible = true;
-      k.net.headScale += (targetHeadScale - k.net.headScale) * Math.min(1, dt * 16);
-      k.net.pinnedHead.position.set(geom.hoopCenter.x, geom.hoopCenter.y, geom.hoopCenter.z);
-      k.net.pinnedHead.scale.set(k.net.headScale, k.net.headScale * 0.92, k.net.headScale);
-      k.net.pinnedHead.rotation.set(
-        Math.sin(elapsed * 42) * this.trapWiggle * 0.08,
-        0,
-        Math.cos(elapsed * 37) * this.trapWiggle * 0.08
-      );
-    } else {
-      // Carry mode: pole gripped in RightHand, angled naturally forward (never floating!)
-      if (k.rig.rightHandBone) {
-        k.rig.rightHandBone.getWorldPosition(TMP_HAND_WORLD);
-      } else {
-        TMP_HAND_WORLD.set(
-          k.pos.x + Math.cos(k.yaw) * 0.36,
-          k.pos.y + 1.12,
-          k.pos.z - Math.sin(k.yaw) * 0.36
-        );
-      }
-      this.group.worldToLocal(TMP_HAND_LOCAL.copy(TMP_HAND_WORLD));
-      k.net.root.position.copy(TMP_HAND_LOCAL);
-
-      const fwdX = Math.sin(k.yaw);
-      const fwdZ = Math.cos(k.yaw);
-      const carryPitchY = k.state === 'chase' ? 0.42 : k.state === 'dizzy' ? 0.95 : 0.58;
-      const carryBob = k.state === 'chase' ? Math.sin(elapsed * 12) * 0.12 : Math.sin(elapsed * 4) * 0.04;
-      TMP_DIR.set(fwdX * 0.85, carryPitchY + carryBob, fwdZ * 0.85).normalize();
-      setPoleBasisQuaternion(TMP_DIR, TMP_QUAT);
-      k.net.root.quaternion.slerp(TMP_QUAT, Math.min(1, dt * 12));
-
-      k.net.ferrule.position.y += (1.18 - k.net.ferrule.position.y) * Math.min(1, dt * 12);
-      k.net.netHead.position.y = k.net.ferrule.position.y + 0.02;
-      k.net.pole.scale.y += (1.0 - k.net.pole.scale.y) * Math.min(1, dt * 12);
-      k.net.pole.position.y += (0.45 - k.net.pole.position.y) * Math.min(1, dt * 12);
-
-      k.net.pinnedHead.visible = false;
-      k.net.netHead.visible = true;
-      k.net.headScale += (1.0 - k.net.headScale) * Math.min(1, dt * 14);
-      k.net.netHead.scale.set(k.net.headScale, k.net.headScale * 0.94, k.net.headScale);
-    }
+  /** Moves the keeper's animation on, and opens the net to fit the animal he's swinging at. */
+  private animateKeeper(k: KeeperAgent, dt: number): void {
+    const pinning = this.trappedByKeeper === k;
+    const fit = pinning || k.state === 'swing' ? netFor(this.activeAnimal, k.rig.scene.scale.y).fit : 1;
+    k.hoopFit += (fit - k.hoopFit) * Math.min(1, dt * 14);
+    // The mixer skips values that haven't changed, so give it back its own size first.
+    k.hoop.scale.copy(k.hoopSize);
+    k.rig.mixer.update(dt);
+    k.hoopSize.copy(k.hoop.scale);
+    k.hoop.scale.multiplyScalar(k.hoopFit);
   }
 
   private syncTransforms(elapsed: number, dt: number): void {
@@ -1241,7 +953,6 @@ export class Phase0Entities {
       k.rig.root.rotation.set(-k.pitch, k.yaw, 0);
 
       // Update bone-tracked net pole + dynamic resizing net head!
-      this.updateKeeperNetTransform(k, elapsed, dt);
 
       k.visionMesh.position.set(k.pos.x, ky + 0.03, k.pos.z);
       k.visionMesh.rotation.y = k.yaw;
@@ -1324,8 +1035,7 @@ export class Phase0Entities {
         }
         for (const k of this.keepers) {
           if (k.state !== 'dizzy' && Math.hypot(k.pos.x - this.playerPos.x, k.pos.z - this.playerPos.z) < 1.65) {
-            k.dizzyTimer = 3.5;
-            this.setKeeperState(k, 'dizzy');
+            this.knockDown(k, 3.5, this.chargeDir.x * 6, this.chargeDir.y * 6);
             this.spawnBurst(k.pos.x, k.pos.y + 1.8, k.pos.z, 0xffe066, 16);
             this.triggerExhibitCheer(3.0);
             this.cb.onKeeperSlipped();
@@ -1484,10 +1194,9 @@ export class Phase0Entities {
         continue;
       }
       for (const k of this.keepers) {
-        if (k.state !== 'dizzy' && Math.hypot(k.pos.x - peel.x, k.pos.z - peel.z) < 0.96) {
+        if (k.state !== 'dizzy' && k !== this.trappedByKeeper && Math.hypot(k.pos.x - peel.x, k.pos.z - peel.z) < 0.96) {
           peel.used = true;
-          k.dizzyTimer = 3.2;
-          this.setKeeperState(k, 'dizzy');
+          this.knockDown(k, 3.2);
           this.spawnBurst(k.pos.x, k.pos.y + 1.8, k.pos.z, 0xffe066, 14);
           this.triggerExhibitCheer(2.6);
           this.cb.onKeeperSlipped();
@@ -1498,15 +1207,13 @@ export class Phase0Entities {
 
     // --- 6. Update Both Zookeepers ---
     for (const k of this.keepers) {
-      k.swipeTimer = Math.max(0, k.swipeTimer - safeDt);
       this.updateKeeperAI(k, safeDt);
     }
 
-    // Tick animation mixers FIRST, then sync transforms + bone-tracked net poles!
     this.members.monkey.rig.mixer.update(safeDt);
     this.members.penguin.rig.mixer.update(safeDt);
     this.members.elephant.rig.mixer.update(safeDt);
-    for (const k of this.keepers) k.rig.mixer.update(safeDt);
+    for (const k of this.keepers) this.animateKeeper(k, safeDt);
     for (const ex of this.exhibits) ex.rig.mixer.update(safeDt);
     this.syncTransforms(elapsed, safeDt);
   }
@@ -1545,37 +1252,44 @@ export class Phase0Entities {
       const dz = this.playerPos.z - k.pos.z;
       const dist = Math.hypot(dx, dz);
       k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 10);
-      // Stand cleanly outside the dynamically resized hoop rim so both hands hold the pole at a natural angle
-      const hoopR = 0.28 * computeNetHeadScale(this.activeAnimal);
-      const idealDist = hoopR + 1.05;
-      if (dist > 0.05 && Math.abs(dist - idealDist) > 0.08) {
+      // Keep the hoop over the animal
+      const idealDist = netFor(this.activeAnimal, k.rig.scene.scale.y).reach;
+      if (dist > 0.05 && Math.abs(dist - idealDist) > 0.02) {
         const moveAmt = THREE.MathUtils.clamp(dist - idealDist, -2.4 * dt, 2.4 * dt);
         k.pos.x += (dx / dist) * moveAmt;
         k.pos.z += (dz / dist) * moveAmt;
       }
-      k.rig.playClip('Idle', 0.16);
-      return;
-    }
-
-    if (k.recoverTimer > 0) {
-      k.recoverTimer = Math.max(0, k.recoverTimer - dt);
-      if (k.state === 'dizzy') {
-        k.yaw += dt * 4.5;
-        if (k.recoverTimer <= 0) {
-          this.setKeeperState(k, 'patrol');
-        }
-      } else if (k.recoverTimer < 0.85) {
-        k.rig.playClip('Idle', 0.18);
-      }
+      k.swingTime += dt;
+      if (k.swingTime >= NET.swingEnds) k.rig.playClip('HoldNet', 0.1);
       return;
     }
 
     if (k.state === 'dizzy') {
       k.dizzyTimer -= dt;
-      k.yaw += dt * 4.8;
-      if (k.dizzyTimer <= 0) {
-        this.setKeeperState(k, 'patrol');
+      k.fallen += dt;
+      const slow = Math.exp(-4 * dt);
+      k.pos.x += k.knockX * dt;
+      k.pos.z += k.knockZ * dt;
+      k.knockX *= slow;
+      k.knockZ *= slow;
+      const clip = fallClip(k.fallen, k.dizzyTimer);
+      if (clip !== 'Slip') k.rig.playClip(clip, 0.08, clip === 'GetUp' && k.rig.currentClip !== 'GetUp');
+      if (k.dizzyTimer <= 0) this.setKeeperState(k, 'patrol');
+      this.resolveCollisions(k.pos, 0.55, false, false);
+      return;
+    }
+
+    if (k.state === 'stagger') {
+      k.staggerTimer -= dt;
+      if (k.staggerTimer <= 0) {
+        if (k.afterStagger === 'chase' && !this.logic.isTrapped) this.startChase(k);
+        else this.setKeeperState(k, 'patrol');
       }
+      return;
+    }
+
+    if (k.state === 'swing') {
+      this.updateSwing(k, dt);
       return;
     }
 
@@ -1658,18 +1372,9 @@ export class Phase0Entities {
       }
       this.stepKeeperTowards(k, k.memory, KEEPER.chaseSpeed, dt);
 
-      // Natural net-pole reach catch!
-      const catchDist = 1.45 + ANIMAL_ROSTER[this.activeAnimal].radius * 0.45;
-      if (inTheOpen && dist < catchDist && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0) {
-        this.logic.startTrap();
-        this.trappedByKeeper = k;
-        this.trapWiggle = 1.0;
-        this.velX = 0;
-        this.velZ = 0;
-        k.swipeTimer = 0.24;
-        k.rig.playClip('Action', 0.08, true);
-        this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.8, this.playerPos.z, 0xffffff, 12);
-        this.cb.onTrappedChange(true, 0, this.logic.trapTarget);
+      if (inTheOpen && dist < swingDistance(this.activeAnimal) && this.canBeNetted()) {
+        k.swingTime = 0;
+        this.setKeeperState(k, 'swing');
       }
     }
 
@@ -1677,6 +1382,44 @@ export class Phase0Entities {
     const kSlope = this.world.getGroundSlope(k.pos.x, k.pos.z, Math.sin(k.yaw), Math.cos(k.yaw));
     const kTargetPitch = THREE.MathUtils.clamp(Math.atan(kSlope), -0.32, 0.32);
     k.pitch += (kTargetPitch - k.pitch) * Math.min(1, dt * 10);
+  }
+
+  private canBeNetted(): boolean {
+    return !this.logic.isTrapped && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0;
+  }
+
+  /** He steers briefly, commits, and the net comes down: on the animal, or on the ground where it was. */
+  private updateSwing(k: KeeperAgent, dt: number): void {
+    const before = k.swingTime;
+    k.swingTime += dt;
+    const net = netFor(this.activeAnimal, k.rig.scene.scale.y);
+    const dx = this.playerPos.x - k.pos.x;
+    const dz = this.playerPos.z - k.pos.z;
+    if (before < NET.commits) k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 14);
+    if (before < NET.lands) {
+      // Lunges far enough to reach you, but no further.
+      const short = dx * Math.sin(k.yaw) + dz * Math.cos(k.yaw) - net.reach;
+      const step = THREE.MathUtils.clamp(short, 0, KEEPER.chaseSpeed * dt);
+      k.pos.x += Math.sin(k.yaw) * step;
+      k.pos.z += Math.cos(k.yaw) * step;
+      this.resolveCollisions(k.pos, 0.55, false, false);
+    }
+    if (before < NET.lands && k.swingTime >= NET.lands) {
+      if (this.canBeNetted() && this.isPlayerInTheOpen(k) && netLandsOn(k.pos, k.yaw, this.playerPos, net)) {
+        this.logic.startTrap();
+        this.trappedByKeeper = k;
+        this.trapWiggle = 1.0;
+        this.velX = 0;
+        this.velZ = 0;
+        this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.8, this.playerPos.z, 0xffffff, 12);
+        this.cb.onTrappedChange(true, 0, this.logic.trapTarget);
+        return;
+      }
+      const x = k.pos.x + Math.sin(k.yaw) * net.reach;
+      const z = k.pos.z + Math.cos(k.yaw) * net.reach;
+      this.spawnBurst(x, this.world.getGroundHeight(x, z) + 0.1, z, 0xd8c49a, 8);
+    }
+    if (k.swingTime >= NET.swingEnds) this.staggerKeeper(k, NET.missRecovery, 'chase');
   }
 
   /** Show Monkey, Penguin, Elephant, both Zookeepers, and Exhibit Animals at true human-relative scale for ?inspect=1. */
@@ -1715,7 +1458,6 @@ export class Phase0Entities {
       k.rig.playClip('Idle', 0);
       k.visionMesh.position.set(k.pos.x, 0.06, k.pos.z);
       k.visionMesh.rotation.y = k.yaw;
-      this.updateKeeperNetTransform(k, 0, 1);
     }
 
     for (const ex of this.exhibits) {
@@ -1728,8 +1470,7 @@ export class Phase0Entities {
     this.members.penguin.rig.mixer.update(dt);
     this.members.elephant.rig.mixer.update(dt);
     for (const k of this.keepers) {
-      k.rig.mixer.update(dt);
-      this.updateKeeperNetTransform(k, 0, dt);
+      this.animateKeeper(k, dt);
     }
     for (const ex of this.exhibits) ex.rig.mixer.update(dt);
   }

@@ -1,6 +1,7 @@
-"""Add Blender-authored Idle / Curious / Action clips directly onto Meshy's auto-rigged
+"""Add Blender-authored clips directly onto Meshy's auto-rigged
 Zookeeper (28-bone Mixamo) and Elephant (32-bone Quadruped) skeletons while keeping
-Meshy's original Walk and Run mocap clips 100% intact.
+Meshy's original Walk and Run mocap clips. The keeper also gets his net and the motions
+that use it (keeper_motions.py); his right arm holds it in every clip.
 
 All Blender-authored clips are baked every frame at 24fps from exact 2π-periodic
 harmonics with LINEAR interpolation (zero Bezier end-tangent velocity drop ->
@@ -20,6 +21,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
 from bpy_compat import action_fcurves
+import keeper_motions
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -64,10 +66,10 @@ def set_bone_world_loc(arm: bpy.types.Object, bone_name: str, dx: float, dy: flo
     pb.location = rest_m.transposed() @ Vector((dx, dy, dz))
 
 
-def import_meshy_walk_and_run(walk_path: pathlib.Path, run_path: pathlib.Path):
+def import_meshy_walk_and_run(walk_path: pathlib.Path, run_path: pathlib.Path, fps: int = 24):
     """Import walk.glb as base armature+mesh and pull run.glb's action onto the same armature."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.render.fps = 24
+    bpy.context.scene.render.fps = fps
 
     # Import Run first just to capture its action cleanly
     bpy.ops.import_scene.gltf(filepath=str(run_path))
@@ -215,12 +217,13 @@ def run_loop_qa(arm: bpy.types.Object, mesh: bpy.types.Object, clip_names_and_fr
         )
 
 
-def export_glb(arm: bpy.types.Object, mesh: bpy.types.Object, out_path: pathlib.Path) -> None:
+def export_glb(arm: bpy.types.Object, mesh: bpy.types.Object, out_path: pathlib.Path, *others) -> None:
     for t in arm.animation_data.nla_tracks:
         t.mute = False
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
-    mesh.select_set(True)
+    for o in (mesh, *others):
+        o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(
         filepath=str(out_path),
@@ -309,16 +312,6 @@ def render_8panel(arm: bpy.types.Object, stem: str, target: Vector, shots, out_p
 # =============================================================================
 # 1. ZOOKEEPER (28-bone Mixamo + Healed Albedo + Meshy Walk/Run + Idle/Curious/Action)
 # =============================================================================
-def zk_set_arm(arm, side: int, drop_deg: float, swing_fwd_deg: float, splay_out_deg: float = 0.0, elbow_deg: float = 16.0, roll_in_deg: float = 0.0):
-    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    net_drop = drop_deg - splay_out_deg
-    q_drop = Quaternion((0.0, -1.0, 0.0), math.radians(-side * net_drop))
-    q_swing = Quaternion((1.0, 0.0, 0.0), math.radians(-swing_fwd_deg))
-    q_yaw = Quaternion((0.0, 0.0, 1.0), math.radians(side * roll_in_deg))
-    set_world_delta_quat(arm, f"{prefix}Arm", q_yaw @ q_swing @ q_drop, keep_world_orientation=True)
-    set_world_delta_quat(arm, f"{prefix}ForeArm", Quaternion((1.0, 0.0, 0.0), math.radians(-elbow_deg)), keep_world_orientation=False)
-
-
 def zk_set_leg(arm, side: int, thigh_fwd_deg: float, knee_bend_deg: float, splay_out_deg: float = 2.0):
     prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
     q_splay = Quaternion((0.0, -1.0, 0.0), math.radians(side * splay_out_deg))
@@ -406,7 +399,7 @@ def zk_set_hand_on_chin_ik(arm, side: int, breath: float = 0.0):
 
 
 def zk_pose_idle(arm, phase: float):
-    """Watchful, relaxed park-guard Idle: 2-bone IK hands on hips, gentle breathing & friendly glance."""
+    """Watchful, relaxed park-guard Idle: left hand on hip, gentle breathing & friendly glance."""
     breath = math.sin(phase)
     sway = math.sin(phase)
     glance = 12.0 * math.sin(phase) + 4.0 * math.sin(2.0 * phase)
@@ -417,15 +410,14 @@ def zk_pose_idle(arm, phase: float):
     set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=1.0 + 1.2 * breath))
     set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=1.5 * breath, roll_deg=2.0 * math.cos(phase), yaw_deg=glance), keep_world_orientation=True)
 
-    # 2-bone IK hands anchored cleanly to hip/belt surface
+    # Left hand on his hip; the right holds the net (keeper_motions.py)
     zk_set_hand_on_hip_ik(arm, +1, breath)
-    zk_set_hand_on_hip_ik(arm, -1, breath)
     zk_set_leg(arm, +1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
     zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
 
 
 def zk_pose_curious(arm, phase: float):
-    """Curious '?' telegraph: 2-bone IK right hand tracking chin ('hmmm...'), left hand on hip, head tilted scanning."""
+    """Curious '?' telegraph: 2-bone IK left hand tracking chin ('hmmm...'), head tilted scanning."""
     scan = math.sin(phase)
     breath = math.sin(2.0 * phase)
 
@@ -436,39 +428,27 @@ def zk_pose_curious(arm, phase: float):
     # Expressive curious head tilt + gentle 'hmmm' scan
     set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=2.0 + 3.0 * breath, roll_deg=8.0 + 3.0 * scan, yaw_deg=14.0 * scan), keep_world_orientation=True)
 
-    # Right hand tracks posed chin via 2-bone IK; left hand stays planted on left hip!
-    zk_set_hand_on_chin_ik(arm, -1, breath)
-    zk_set_hand_on_hip_ik(arm, +1, breath)
+    # Left hand tracks posed chin via 2-bone IK; the right holds the net (keeper_motions.py)
+    zk_set_hand_on_chin_ik(arm, +1, breath)
     zk_set_leg(arm, +1, thigh_fwd_deg=6.0, knee_bend_deg=10.0, splay_out_deg=4.0)
     zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=8.0, splay_out_deg=4.0)
 
 
-def zk_pose_action_lunge(arm, phase: float):
-    """Energetic catch / net lunge: crouch wind-up -> forward reach lunge -> smooth recovery."""
-    lunge = math.sin(phase)          # +1 = forward catch lunge, -1 = coiled wind-up
-    crouch = max(0.0, -lunge)
-    reach = max(0.0, lunge)
-
-    set_bone_world_loc(arm, "mixamorig:Hips", 0.0, -0.055 * reach + 0.020 * crouch, -0.040 - 0.030 * crouch - 0.020 * reach)
-    set_world_delta_quat(arm, "mixamorig:Hips", q_euler_w(pitch_fwd_deg=10.0 + 18.0 * reach, roll_deg=-3.0 * lunge, yaw_deg=-14.0 * lunge))
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=6.0 + 8.0 * reach, yaw_deg=-6.0 * lunge))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=6.0 + 6.0 * reach, yaw_deg=-6.0 * lunge))
-    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=4.0, yaw_deg=4.0 * lunge), keep_world_orientation=True)
-
-    # Both arms reach eagerly forward on the catch lunge, coil back on wind-up
-    r_swing = 28.0 + 64.0 * lunge
-    l_swing = 16.0 + 52.0 * lunge
-    zk_set_arm(arm, -1, drop_deg=34.0 - 10.0 * reach, swing_fwd_deg=r_swing, splay_out_deg=6.0, elbow_deg=36.0 - 20.0 * reach, roll_in_deg=-10.0 * reach)
-    zk_set_arm(arm, +1, drop_deg=36.0 - 8.0 * reach, swing_fwd_deg=l_swing, splay_out_deg=6.0, elbow_deg=38.0 - 18.0 * reach, roll_in_deg=-8.0 * reach)
-
-    # Athletic lunge stance: left leg steps forward, right leg drives back
-    zk_set_leg(arm, +1, thigh_fwd_deg=18.0 + 26.0 * reach, knee_bend_deg=26.0 + 24.0 * reach + 15.0 * crouch, splay_out_deg=4.0)
-    zk_set_leg(arm, -1, thigh_fwd_deg=6.0 - 22.0 * reach, knee_bend_deg=18.0 + 20.0 * crouch + 12.0 * reach, splay_out_deg=4.0)
+def posed_reader(arm, frames: int, pose_fn):
+    """Poses of one of the hand-made motions above."""
+    def at(f):
+        for pb in arm.pose.bones:
+            pb.rotation_mode = "QUATERNION"
+            pb.location, pb.scale = (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
+            pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0, 0.0))
+        pose_fn(arm, (f % frames) / frames * math.tau)
+        return keeper_motions.read_pose(arm)
+    return at
 
 
 def process_zookeeper() -> None:
     print("\n================ ZOOKEEPER (MESHY RIG + FULL CLIPS) ================")
-    arm, mesh = import_meshy_walk_and_run(SCRATCH / "zookeeper_walk.glb", SCRATCH / "zookeeper_run.glb")
+    arm, mesh = import_meshy_walk_and_run(SCRATCH / "zookeeper_walk.glb", SCRATCH / "zookeeper_run.glb", keeper_motions.FPS)
 
     # Swap albedo with the repaired inner-calf texture (art/fixes)
     healed_png = paths.FIXES / "zookeeper_albedo.webp"
@@ -481,16 +461,32 @@ def process_zookeeper() -> None:
                     n.image = healed_img
                     print("Applied healed v4 inner-calf albedo texture!")
 
-    new_clips = [
-        ("Idle",    48, zk_pose_idle),
-        ("Curious", 48, zk_pose_curious),
-        ("Action",  32, zk_pose_action_lunge),
-    ]
-    for cname, nf, fn in new_clips:
-        build_seamless_clip(arm, cname, nf, fn)
+    meshy = {}
+    for track in list(arm.animation_data.nla_tracks):
+        action = track.strips[0].action
+        first, last = action.frame_range
+        meshy[track.name] = (action, int(round(last - first)) + 1)
+        action.name += " (Meshy)"
+        arm.animation_data.nla_tracks.remove(track)
 
-    run_loop_qa(arm, mesh, [(c, n) for c, n, _ in new_clips])
-    export_glb(arm, mesh, OUT_DIR / "zookeeper.glb")
+    net = keeper_motions.add_net(arm)
+    off_duty, ready = keeper_motions.shoulder_carry, keeper_motions.ready_carry
+    for name, fn in (("Idle", zk_pose_idle), ("Curious", zk_pose_curious)):
+        frames = 2 * keeper_motions.FPS
+        keeper_motions.bake_with_net(arm, name, frames, posed_reader(arm, frames, fn), off_duty, 1.0)
+    for name, carry, bob in (("Walk", off_duty, 1.5), ("Run", ready, 5.0)):
+        action, period = meshy[name]
+        keeper_motions.bake_with_net(arm, name, period, keeper_motions.clip_reader(arm, action, period), carry, bob)
+    for name in keeper_motions.MOTIONS:
+        keeper_motions.bake_motion(arm, name)
+    for action, _ in meshy.values():
+        bpy.data.actions.remove(action)
+    for action in bpy.data.actions:
+        for fc in action_fcurves(action):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+
+    export_glb(arm, mesh, OUT_DIR / "zookeeper.glb", net)
 
     target = Vector((0.0, 0.0, 0.50))
     shots = [

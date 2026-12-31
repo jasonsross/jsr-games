@@ -68,6 +68,6 @@ run('Build in Blender', python, [path.join('art/blender', asset.source), '--', n
 if (fs.statSync(live).mtimeMs < started - 1000) stop(`${asset.source} didn't write ${asset.file}`);
 run('Compress textures', python, ['art/blender/optimize_glbs.py', live]);
 run('Close loops', process.execPath, ['tools/close-loops.mjs', `${name}.glb`]);
-run('Check all models', process.execPath, ['tools/check-assets.mjs']);
+run('Check the model', process.execPath, ['tools/check-assets.mjs', name]);
 run('Compare pictures', python, ['art/blender/compare.py', before, live, picture]);
 console.log(`Done. Look at ${path.relative(root, picture)} (top: before, bottom: after) before you commit.`);

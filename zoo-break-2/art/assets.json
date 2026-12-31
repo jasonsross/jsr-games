@@ -91,8 +91,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ]
   },
   {
@@ -107,8 +112,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -124,8 +134,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -141,8 +156,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -158,8 +178,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -175,8 +200,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -192,8 +222,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },
@@ -209,8 +244,13 @@
       "Idle",
       "Walk",
       "Run",
-      "Action",
-      "Curious"
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
     ],
     "note": "Shares the rig and clips of Male 1"
   },

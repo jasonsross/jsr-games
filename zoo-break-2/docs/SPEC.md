@@ -34,7 +34,7 @@ A stealth-puzzle adventure for the browser. It should be playable by a 4-year-ol
 - **Chase (`!`):** runs after you. Trees, walls and the fountain hide you, even up close.
 - **Search (`?`):** when he loses you, walks to where he last saw you, looks around, then goes back to patrol.
 - **Speeds (m/s):** patrol 2.6, chase 4.15, every animal 4.4. You can stay ahead of a chase, but cover or an ability is what ends it. Tuning is in `src/game/KeeperAwareness.ts` and `src/types.ts`.
-- **Net swing:** a short wind-up (about 0.3 s) before it lands, so the player can dodge. Planned; today the catch is instant.
+- **Net swing:** a short wind-up (about 0.3 s) before it lands, so Monkey and Penguin can dodge by turning sharply as he swings; running straight on doesn't work. Elephant is too big to dodge and has the charge instead. A miss leaves him off balance for a second. Tuning is in `src/game/KeeperNet.ts`.
 - Being caught costs a net escape (3 as standard, 4 for Elephant) and keeps keys and rescues.
 - Later types: Sleepy Gate Guard, Flashlight Keeper for twilight levels.
 

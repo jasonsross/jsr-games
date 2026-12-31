@@ -19,14 +19,14 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Zookeeper Male 1 | `zookeeper.glb` | Keep | 14,469 | 987 | zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male.jpg |  |
-| Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 14,512 | 936 | zookeeper_male_2_t3.glb | char-zookeeper-male-2.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 14,462 | 1,010 | zookeeper_male_3_t3.glb | char-zookeeper-male-3.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 14,191 | 963 | zookeeper_male_4_t3.glb | char-zookeeper-male-4.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Female 1 | `zookeeper_female.glb` | Keep | 14,449 | 1,008 | zookeeper_female_t3.glb | char-zookeeper-female.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Female 2 | `zookeeper_female_2.glb` | Keep | 14,851 | 1,070 | zookeeper_female_2_t3.glb | char-zookeeper-female-2.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Female 3 | `zookeeper_female_3.glb` | Keep | 13,967 | 1,003 | zookeeper_female_3_t3.glb | char-zookeeper-female-3.jpg | Shares the rig and clips of Male 1 |
-| Zookeeper Female 4 | `zookeeper_female_4.glb` | Keep | 14,160 | 991 | zookeeper_female_4_t3.glb | char-zookeeper-female-4.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Male 1 | `zookeeper.glb` | Keep | 15,625 | 1,159 | zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male.jpg |  |
+| Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 15,668 | 1,137 | zookeeper_male_2_t3.glb | char-zookeeper-male-2.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 15,618 | 1,210 | zookeeper_male_3_t3.glb | char-zookeeper-male-3.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 15,347 | 1,164 | zookeeper_male_4_t3.glb | char-zookeeper-male-4.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 1 | `zookeeper_female.glb` | Keep | 15,605 | 1,209 | zookeeper_female_t3.glb | char-zookeeper-female.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 2 | `zookeeper_female_2.glb` | Keep | 16,007 | 1,272 | zookeeper_female_2_t3.glb | char-zookeeper-female-2.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 3 | `zookeeper_female_3.glb` | Keep | 15,123 | 1,203 | zookeeper_female_3_t3.glb | char-zookeeper-female-3.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 4 | `zookeeper_female_4.glb` | Keep | 15,316 | 1,191 | zookeeper_female_4_t3.glb | char-zookeeper-female-4.jpg | Shares the rig and clips of Male 1 |
 
 ## Exhibit animals
 

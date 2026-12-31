@@ -3,8 +3,6 @@ import { ANIMAL_ROSTER } from '../types';
 import {
   SquadAndCatchState,
   computeFollowerTargetScale,
-  computeNetHeadScale,
-  computePinningPoleGeometry,
 } from './SquadAndCatchLogic';
 
 describe('SquadAndCatchLogic — Squad Trail, Rescue & Reordering', () => {
@@ -121,48 +119,6 @@ describe('SquadAndCatchLogic — Net Swipe Pinning & Tap-to-Escape', () => {
         expect(s.elephantRescued).toBe(true);
         expect(s.squadOrder).toContain('elephant');
       }
-    }
-  });
-
-  it('scales keeper net head dynamically to match caught animal size', () => {
-    const monkeyNet = computeNetHeadScale('monkey');
-    const penguinNet = computeNetHeadScale('penguin');
-    const elephantNet = computeNetHeadScale('elephant');
-    expect(elephantNet).toBeGreaterThan(monkeyNet);
-    expect(monkeyNet).toBeGreaterThanOrEqual(penguinNet);
-    expect(elephantNet).toBeGreaterThanOrEqual(2.5);
-  });
-
-  it('centers the pinning hoop directly over the animal and keeps both hands collinear on the pole from any angle', () => {
-    const animalPos = { x: 2.5, y: 0.4, z: -1.5 };
-    for (const yaw of [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.75]) {
-      const keeperPos = {
-        x: animalPos.x - Math.sin(yaw) * 1.75,
-        y: animalPos.y,
-        z: animalPos.z - Math.cos(yaw) * 1.75,
-      };
-      const geom = computePinningPoleGeometry(keeperPos, yaw, animalPos, 'monkey');
-
-      // Hoop center is ALWAYS directly on animalPos XZ!
-      expect(geom.hoopCenter.x).toBeCloseTo(animalPos.x, 5);
-      expect(geom.hoopCenter.z).toBeCloseTo(animalPos.z, 5);
-
-      // Rim attach point sits at exact hoopRadius from hoopCenter!
-      const rimDist = Math.hypot(
-        geom.rimAttachPoint.x - geom.hoopCenter.x,
-        geom.rimAttachPoint.z - geom.hoopCenter.z
-      );
-      expect(rimDist).toBeCloseTo(geom.hoopRadius, 5);
-
-      // Left hand grip lies collinearly along the pole from rightHandGrip -> rimAttachPoint!
-      const ax = geom.leftHandGrip.x - geom.rightHandGrip.x;
-      const ay = geom.leftHandGrip.y - geom.rightHandGrip.y;
-      const az = geom.leftHandGrip.z - geom.rightHandGrip.z;
-      const bx = geom.rimAttachPoint.x - geom.rightHandGrip.x;
-      const by = geom.rimAttachPoint.y - geom.rightHandGrip.y;
-      const bz = geom.rimAttachPoint.z - geom.rightHandGrip.z;
-      const crossMag = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-      expect(crossMag).toBeLessThan(1e-4);
     }
   });
 });

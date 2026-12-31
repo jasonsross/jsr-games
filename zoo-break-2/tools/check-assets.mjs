@@ -9,6 +9,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const models = path.join(root, 'public/models');
 const LIMITS = { triangles: 20_000, texture: 2048, kilobytes: 1700, loopDegrees: 2 };
 
+// Name one model to check just that one, without rewriting the list.
+const only = process.argv[2];
 const assets = JSON.parse(fs.readFileSync(path.join(root, 'art/assets.json'), 'utf8'));
 const problems = [];
 const listed = new Set(assets.map((a) => a.file));
@@ -17,7 +19,7 @@ for (const file of fs.readdirSync(models, { recursive: true }).map((f) => f.repl
 }
 
 const rows = [];
-for (const a of assets) {
+for (const a of assets.filter((a) => !only || path.basename(a.file, '.glb') === only)) {
   const file = path.join(models, a.file);
   if (!fs.existsSync(file)) {
     problems.push(`${a.file}: listed but missing`);
@@ -37,7 +39,7 @@ for (const a of assets) {
   if (kb > LIMITS.kilobytes) say(`${kb} KB (limit ${LIMITS.kilobytes})`);
   const clips = json.animations ?? [];
   for (const need of a.clips ?? []) if (!clips.some((c) => c.name === need)) say(`missing clip ${need}`);
-  for (const clip of clips.filter((c) => ['Idle', 'Walk', 'Run'].includes(c.name))) {
+  for (const clip of clips.filter((c) => ['Idle', 'Walk', 'Run', 'Curious', 'HoldNet', 'Dizzy'].includes(c.name))) {
     const gap = loopGap(glb, clip);
     if (gap > LIMITS.loopDegrees) say(`${clip.name} loop jumps ${gap.toFixed(1)}° (run tools/close-loops.mjs)`);
   }
@@ -58,10 +60,10 @@ for (const [group, title] of [['playable', 'Playable animals'], ['keeper', 'Zook
     doc += `| ${r.name} | \`${path.basename(r.file)}\` | ${r.status === 'keep' ? 'Keep' : '**Rebuild**'} | ${n(r.triangles)} | ${n(r.kb)} | ${r.raw ?? 'made in Blender'} | ${r.reference ?? '–'} | ${r.note ?? ''} |\n`;
   }
 }
-fs.writeFileSync(path.join(root, 'docs/ASSETS.md'), doc);
+if (!only) fs.writeFileSync(path.join(root, 'docs/ASSETS.md'), doc);
 
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log(`${rows.length} models OK, ${(rows.reduce((s, r) => s + r.kb, 0) / 1024).toFixed(1)} MB. docs/ASSETS.md updated.`);
+console.log(`${rows.length} models OK, ${(rows.reduce((s, r) => s + r.kb, 0) / 1024).toFixed(1)} MB.${only ? '' : ' docs/ASSETS.md updated.'}`);
