@@ -30,17 +30,18 @@
           <span id="hud-key-text">0 / 1</span>
         </div>
         <div class="pill nets-pill" id="hud-nets" title="Net Escapes Remaining">
-          <span class="heart" data-idx="0">🛡️</span>
-          <span class="heart" data-idx="1">🛡️</span>
-          <span class="heart" data-idx="2">🛡️</span>
-          <span class="heart hidden" data-idx="3">🛡️</span>
+          <span class="pill-label">Escapes</span>
+          <span class="heart" data-idx="0">🥅</span>
+          <span class="heart" data-idx="1">🥅</span>
+          <span class="heart" data-idx="2">🥅</span>
+          <span class="heart hidden" data-idx="3">🥅</span>
         </div>
       </div>
 
       <div class="hud-center">
         <div class="pill goal-pill" id="hud-goal">
           <span id="hud-goal-icon">🗝️</span>
-          <span id="hud-goal-text">Grab the Golden Key! (Rescue 🐘 across bridge)</span>
+          <span id="hud-goal-text">Grab the Golden Key! (Free 🐘 across bridge)</span>
         </div>
       </div>
 
@@ -50,6 +51,19 @@
         </button>
       </div>
     </header>
+
+    <!-- Celebratory Squad Toast Banner -->
+    <div id="toast-banner" class="toast-banner hidden" aria-live="polite"></div>
+
+    <!-- Big Kid-Friendly Tap-to-Escape Net Prompt -->
+    <div id="escape-prompt" class="escape-prompt hidden" role="dialog" aria-label="Escape the net">
+      <button id="btn-escape-tap" class="escape-tap-btn" type="button">
+        <span class="escape-icon">🥅</span>
+        <strong>TAP TO ESCAPE!</strong>
+        <small>Tap fast or press Space</small>
+        <div class="escape-bar"><div id="escape-fill"></div></div>
+      </button>
+    </div>
 
     <!-- Desktop Bottom Squad Bar (hidden on narrow touch devices where touch buttons live) -->
     <div id="squad-bar" class="squad-bar hidden">
@@ -61,7 +75,7 @@
         <span class="emoji">🐧</span>
         <span class="meta"><strong>Penguin</strong><small>❄️ Slide</small></span>
       </button>
-      <button class="squad-btn locked" id="btn-elephant" type="button" title="Rescue Elephant across the bridge! (3)" disabled>
+      <button class="squad-btn locked" id="btn-elephant" type="button" title="Free Elephant across the bridge! (3)" disabled>
         <span class="emoji">🐘</span>
         <span class="meta"><strong>Elephant</strong><small id="elephant-sub">🔒 Bridge</small></span>
       </button>

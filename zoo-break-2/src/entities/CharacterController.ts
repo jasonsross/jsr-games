@@ -3,11 +3,18 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
+const ASSET_VER = 'v2';
+const FOLLOWER_SCALE = 0.66;
+const KEEPER_HEIGHT_M = 2.10;
+const TRAP_TAPS_REQUIRED = 6;
+
 export interface AnimatedRig {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
   currentClip: string;
+  height: number;
+  radius: number;
   playClip: (name: string, fadeSec?: number, loopOnce?: boolean) => void;
 }
 
@@ -26,9 +33,27 @@ export interface SparkleParticle {
   life: number;
 }
 
+interface SquadMember {
+  id: AnimalId;
+  rig: AnimatedRig;
+  pos: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  currentScale: number;
+  hopTimer: number;
+}
+
+interface TrailPoint {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
 interface KeeperAgent {
   id: string;
   rig: AnimatedRig;
+  netPole: THREE.Group;
+  netSwipeTimer: number;
   pos: THREE.Vector3;
   startPos: THREE.Vector3;
   yaw: number;
@@ -64,7 +89,6 @@ function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite 
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 128, 128);
 
-  // Soft storybook speech bubble badge
   ctx.fillStyle = bg;
   ctx.beginPath();
   ctx.arc(64, 58, 44, 0, Math.PI * 2);
@@ -83,7 +107,7 @@ function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite 
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.88, 0.88, 1);
+  sprite.scale.set(0.95, 0.95, 1);
   return sprite;
 }
 
@@ -109,7 +133,6 @@ function createVisionWedgeMesh(radius: number, halfAngleRad: number): {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
 
-  // Radial soft gradient texture so the vision cone feels crisp at base and soft at far rim
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 128;
@@ -136,11 +159,86 @@ function createVisionWedgeMesh(radius: number, halfAngleRad: number): {
   return { mesh, mat };
 }
 
-async function loadRig(loader: GLTFLoader, path: string, scale: number): Promise<AnimatedRig> {
-  const gltf = await loader.loadAsync(path);
+/** Zookeeper's handheld wooden capture net on a pole (swings forward on catch!). */
+function createKeeperNetPole(): THREE.Group {
+  const pivot = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x8d5b32, roughness: 0.78 });
+  const hoopMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.38, metalness: 0.65 });
+  const netMat = new THREE.MeshStandardMaterial({
+    color: 0xf7f5eb,
+    roughness: 0.9,
+    transparent: true,
+    opacity: 0.72,
+    wireframe: false,
+    side: THREE.DoubleSide,
+  });
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.85, 8), poleMat);
+  pole.position.set(0, 0.92, 0);
+  pole.castShadow = true;
+  pivot.add(pole);
+
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.024, 8, 20), hoopMat);
+  hoop.position.set(0, 2.15, 0.02);
+  hoop.rotation.x = Math.PI * 0.42;
+  hoop.castShadow = true;
+  pivot.add(hoop);
+
+  const bag = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.62, 14, 1, true), netMat);
+  bag.position.set(0, 2.12, -0.26);
+  bag.rotation.x = -Math.PI * 0.56;
+  pivot.add(bag);
+
+  // Subtle crisscross rope grid over the net bag
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0xd9d2be, wireframe: true, transparent: true, opacity: 0.65 });
+  const bagWire = new THREE.Mesh(new THREE.ConeGeometry(0.355, 0.62, 10, 4, true), wireMat);
+  bagWire.position.copy(bag.position);
+  bagWire.rotation.copy(bag.rotation);
+  pivot.add(bagWire);
+
+  return pivot;
+}
+
+/** Translucent capture net dome dropped over a caught animal — dynamically scales to the animal's size! */
+function createCaptureNetDome(): THREE.Group {
+  const g = new THREE.Group();
+  const domeGeo = new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  const clothMat = new THREE.MeshStandardMaterial({
+    color: 0xfbf8ee,
+    transparent: true,
+    opacity: 0.44,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0xded5be,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const cloth = new THREE.Mesh(domeGeo, clothMat);
+  const wire = new THREE.Mesh(new THREE.SphereGeometry(1.015, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), wireMat);
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.98, 0.045, 8, 24),
+    new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.4, metalness: 0.6 })
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.06;
+  g.add(cloth, wire, rim);
+  g.visible = false;
+  return g;
+}
+
+/**
+ * Load a rigged GLB, normalize it to exact human-relative targetHeight (meters),
+ * and auto-ground its rest-pose Box3 min.y cleanly onto y = 0.
+ */
+async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): Promise<AnimatedRig> {
+  const gltf = await loader.loadAsync(`${path}?v=${ASSET_VER}`);
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
-  gltf.scene.scale.setScalar(scale);
+
   gltf.scene.traverse((obj) => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -149,11 +247,22 @@ async function loadRig(loader: GLTFLoader, path: string, scale: number): Promise
       mesh.frustumCulled = false;
     }
   });
+
   gltf.scene.updateMatrixWorld(true);
-  const restBox = new THREE.Box3().setFromObject(gltf.scene);
-  if (Number.isFinite(restBox.min.y) && Math.abs(restBox.min.y) > 0.005) {
-    gltf.scene.position.y -= restBox.min.y;
+  const rawBox = new THREE.Box3().setFromObject(gltf.scene);
+  const rawH = Math.max(0.05, rawBox.max.y - rawBox.min.y);
+  const uniformScale = targetHeight / rawH;
+  gltf.scene.scale.setScalar(uniformScale);
+
+  gltf.scene.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(gltf.scene);
+  if (Number.isFinite(scaledBox.min.y)) {
+    gltf.scene.position.y -= scaledBox.min.y;
   }
+  const size = new THREE.Vector3();
+  scaledBox.getSize(size);
+  const horizRadius = Math.max(size.x, size.z) * 0.5;
+
   root.add(gltf.scene);
 
   const mixer = new THREE.AnimationMixer(gltf.scene);
@@ -181,7 +290,7 @@ async function loadRig(loader: GLTFLoader, path: string, scale: number): Promise
   };
 
   playClip('Idle', 0);
-  return { root, mixer, actions, currentClip, playClip };
+  return { root, mixer, actions, currentClip, height: size.y, radius: horizRadius, playClip };
 }
 
 function segmentHitsCircle(
@@ -216,6 +325,8 @@ export interface GameplayCallbacks {
   onAnimalRescued: (id: AnimalId) => void;
   onKeeperStateChange: (state: KeeperState) => void;
   onNetEscapesChanged: (remaining: number, maxEscapes: number) => void;
+  onTrappedChange: (trapped: boolean, taps: number, target: number) => void;
+  onEscapeTap: (taps: number, target: number) => void;
   onAbilityTriggered: (id: AnimalId) => void;
   onKeeperSlipped: () => void;
   onWin: () => void;
@@ -223,25 +334,32 @@ export interface GameplayCallbacks {
 
 export class Phase0Entities {
   readonly group = new THREE.Group();
-  readonly monkeyRig: AnimatedRig;
-  readonly penguinRig: AnimatedRig;
-  readonly elephantRig: AnimatedRig;
+  readonly members: Record<AnimalId, SquadMember>;
   readonly keepers: KeeperAgent[] = [];
   readonly exhibits: ExhibitAnimal[] = [];
 
-  activeAnimal: AnimalId = 'monkey';
-  unlockedAnimals: AnimalId[] = ['monkey', 'penguin'];
+  /** Active leader is always squadOrder[0]; followers trail behind in snake order! */
+  squadOrder: AnimalId[] = ['monkey', 'penguin'];
   elephantRescued = false;
 
   playerPos = new THREE.Vector3(-4.6, 0, 4.9);
   playerYaw = 0.72;
-  private playerPitch = 0;
   private velX = 0;
   private velZ = 0;
+
+  // Breadcrumb snake trail behind the leader
+  private trail: TrailPoint[] = [];
 
   hasKey = false;
   maxNetEscapes = 3;
   netEscapes = 3;
+
+  // Net-trap & tap-to-escape state
+  isTrapped = false;
+  private trappedByKeeper: KeeperAgent | null = null;
+  private trapTaps = 0;
+  private trapWiggle = 0;
+  private readonly captureNetMesh: THREE.Group;
 
   // Cooldowns & timers
   abilityCooldowns: Record<AnimalId, number> = { monkey: 0, penguin: 0, elephant: 0 };
@@ -250,16 +368,15 @@ export class Phase0Entities {
   chargeTimer = 0;
   chargeDir = new THREE.Vector2(0, 1);
   invulnTimer = 0;
-  switchHopTimer = 0;
   private exhibitCheerTimer = 0;
 
-  private readonly visionRadius = 5.2;
+  private readonly visionRadius = 5.4;
   private readonly visionHalfAngle = (33 * Math.PI) / 180;
   private readonly activeRing: THREE.Mesh;
 
   private readonly peels: DroppedPeel[] = [];
   private readonly particles: SparkleParticle[] = [];
-  private readonly particleGeo = new THREE.SphereGeometry(0.09, 6, 5);
+  private readonly particleGeo = new THREE.SphereGeometry(0.10, 6, 5);
   private readonly world: CourtyardWorld;
   private readonly cb: GameplayCallbacks;
   private won = false;
@@ -273,9 +390,11 @@ export class Phase0Entities {
     world: CourtyardWorld,
     cb: GameplayCallbacks
   ) {
-    this.monkeyRig = monkeyRig;
-    this.penguinRig = penguinRig;
-    this.elephantRig = elephantRig;
+    this.members = {
+      monkey: { id: 'monkey', rig: monkeyRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: 1, hopTimer: 0 },
+      penguin: { id: 'penguin', rig: penguinRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: FOLLOWER_SCALE, hopTimer: 0 },
+      elephant: { id: 'elephant', rig: elephantRig, pos: new THREE.Vector3(), yaw: -2.2, pitch: 0, currentScale: 0.85, hopTimer: 0 },
+    };
     this.exhibits = exhibits;
     this.world = world;
     this.cb = cb;
@@ -289,20 +408,29 @@ export class Phase0Entities {
       this.group.add(ex.rig.root);
     }
 
-    // Subtle soft glowing hero ring under active animal
+    // Soft glowing gold ring under the active leader
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xfff0a0,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    this.activeRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28), ringMat);
+    this.activeRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 28), ringMat);
     this.activeRing.rotation.x = -Math.PI / 2;
     this.group.add(this.activeRing);
 
-    // Build both diverse Zookeepers with their own vision wedges & badges
+    // Translucent capture net dome (dynamically resized to whichever animal is caught!)
+    this.captureNetMesh = createCaptureNetDome();
+    this.group.add(this.captureNetMesh);
+
+    // Build both diverse Zookeepers with handheld nets on poles, vision wedges & badges
     for (const kCfg of keeperRigs) {
+      const netPole = createKeeperNetPole();
+      netPole.position.set(0.44, 0.68, 0.22);
+      netPole.rotation.set(0.28, 0, -0.14);
+      kCfg.rig.root.add(netPole);
+
       const wedge = createVisionWedgeMesh(this.visionRadius, this.visionHalfAngle);
       const badgeCurious = createBadgeSprite('?', '#f6b93b', '#3a2208');
       const badgeChase = createBadgeSprite('!', '#e55039', '#ffffff');
@@ -315,6 +443,8 @@ export class Phase0Entities {
       this.keepers.push({
         id: kCfg.id,
         rig: kCfg.rig,
+        netPole,
+        netSwipeTimer: 0,
         pos: kCfg.startPos.clone(),
         startPos: kCfg.startPos.clone(),
         yaw: kCfg.startYaw,
@@ -357,19 +487,18 @@ export class Phase0Entities {
       otterRig,
       flamingoRig,
     ] = await Promise.all([
-      loadRig(loader, './models/characters/monkey.glb', ANIMAL_ROSTER.monkey.scale),
-      loadRig(loader, './models/characters/penguin.glb', ANIMAL_ROSTER.penguin.scale),
-      loadRig(loader, './models/characters/elephant.glb', ANIMAL_ROSTER.elephant.scale),
-      loadRig(loader, './models/characters/zookeeper.glb', 1.14),
-      loadRig(loader, './models/characters/zookeeper_female_2.glb', 1.12),
-      loadRig(loader, './models/characters/giraffe.glb', 1.48),
-      loadRig(loader, './models/characters/lion.glb', 1.18),
-      loadRig(loader, './models/characters/panda.glb', 1.14),
-      loadRig(loader, './models/characters/otter.glb', 0.96),
-      loadRig(loader, './models/characters/flamingo.glb', 1.06),
+      loadRig(loader, './models/characters/monkey.glb', ANIMAL_ROSTER.monkey.targetHeight),
+      loadRig(loader, './models/characters/penguin.glb', ANIMAL_ROSTER.penguin.targetHeight),
+      loadRig(loader, './models/characters/elephant.glb', ANIMAL_ROSTER.elephant.targetHeight),
+      loadRig(loader, './models/characters/zookeeper.glb', KEEPER_HEIGHT_M),
+      loadRig(loader, './models/characters/zookeeper_female_2.glb', KEEPER_HEIGHT_M * 0.96),
+      loadRig(loader, './models/characters/giraffe.glb', 3.20),
+      loadRig(loader, './models/characters/lion.glb', 1.25),
+      loadRig(loader, './models/characters/panda.glb', 1.20),
+      loadRig(loader, './models/characters/otter.glb', 0.80),
+      loadRig(loader, './models/characters/flamingo.glb', 1.30),
     ]);
 
-    // Stagger exhibit animal idle cycles so they breathe naturally out of phase
     const exhibitSpecs: ExhibitAnimal[] = [
       { id: 'giraffe', rig: giraffeRig, pos: new THREE.Vector3(-13.8, 0, -4.8), yaw: 1.25 },
       { id: 'lion', rig: lionRig, pos: new THREE.Vector3(-12.2, 0, -2.3), yaw: 1.10 },
@@ -421,6 +550,14 @@ export class Phase0Entities {
     );
   }
 
+  get activeAnimal(): AnimalId {
+    return this.squadOrder[0];
+  }
+
+  get unlockedAnimals(): AnimalId[] {
+    return this.squadOrder;
+  }
+
   get keeperState(): KeeperState {
     if (this.keepers.some((k) => k.state === 'chase')) return 'chase';
     if (this.keepers.some((k) => k.state === 'curious')) return 'curious';
@@ -429,26 +566,82 @@ export class Phase0Entities {
     return 'idle';
   }
 
-  private getRig(id: AnimalId): AnimatedRig {
-    if (id === 'monkey') return this.monkeyRig;
-    if (id === 'penguin') return this.penguinRig;
-    return this.elephantRig;
+  private getLeader(): SquadMember {
+    return this.members[this.squadOrder[0]];
   }
 
-  private getActiveRig(): AnimatedRig {
-    return this.getRig(this.activeAnimal);
+  private seedTrailBehind(x: number, z: number, yaw: number): void {
+    this.trail = [];
+    const bx = Math.sin(yaw);
+    const bz = Math.cos(yaw);
+    for (let i = 0; i < 40; i++) {
+      this.trail.push({ x: x - bx * i * 0.14, z: z - bz * i * 0.14, yaw });
+    }
+  }
+
+  private sampleTrailAtDistance(distMeters: number): TrailPoint {
+    if (this.trail.length === 0) {
+      return { x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw };
+    }
+    let accum = 0;
+    for (let i = 0; i < this.trail.length - 1; i++) {
+      const a = this.trail[i];
+      const b = this.trail[i + 1];
+      const seg = Math.hypot(b.x - a.x, b.z - a.z);
+      if (accum + seg >= distMeters && seg > 1e-4) {
+        const t = (distMeters - accum) / seg;
+        return {
+          x: a.x + (b.x - a.x) * t,
+          z: a.z + (b.z - a.z) * t,
+          yaw: a.yaw,
+        };
+      }
+      accum += seg;
+    }
+    return this.trail[this.trail.length - 1];
   }
 
   reset(): void {
     this.won = false;
-    this.activeAnimal = 'monkey';
-    this.unlockedAnimals = ['monkey', 'penguin'];
+    this.squadOrder = ['monkey', 'penguin'];
     this.elephantRescued = false;
+    this.isTrapped = false;
+    this.trappedByKeeper = null;
+    this.trapTaps = 0;
+    this.trapWiggle = 0;
+    this.captureNetMesh.visible = false;
+    this.cb.onTrappedChange(false, 0, TRAP_TAPS_REQUIRED);
+
     this.playerPos.set(-4.6, 0, 4.9);
     this.playerYaw = 0.72;
-    this.playerPitch = 0;
     this.velX = 0;
     this.velZ = 0;
+    this.seedTrailBehind(this.playerPos.x, this.playerPos.z, this.playerYaw);
+
+    this.members.monkey.pos.copy(this.playerPos);
+    this.members.monkey.yaw = this.playerYaw;
+    this.members.monkey.pitch = 0;
+    this.members.monkey.currentScale = 1.0;
+    this.members.monkey.hopTimer = 0;
+    this.members.monkey.rig.root.visible = true;
+
+    const pengSlot = this.sampleTrailAtDistance(1.35);
+    this.members.penguin.pos.set(pengSlot.x, 0, pengSlot.z);
+    this.members.penguin.yaw = this.playerYaw;
+    this.members.penguin.pitch = 0;
+    this.members.penguin.currentScale = FOLLOWER_SCALE;
+    this.members.penguin.hopTimer = 0;
+    this.members.penguin.rig.root.visible = true;
+
+    // Elephant waits inside the visible Rescue Pen across the bridge
+    this.members.elephant.pos.copy(this.world.rescuePadPos);
+    this.members.elephant.yaw = -2.15;
+    this.members.elephant.pitch = 0;
+    this.members.elephant.currentScale = 0.86;
+    this.members.elephant.hopTimer = 0;
+    this.members.elephant.rig.root.visible = true;
+    this.members.elephant.rig.playClip('Idle', 0.1);
+
     this.hasKey = false;
     this.maxNetEscapes = 3;
     this.netEscapes = 3;
@@ -458,20 +651,20 @@ export class Phase0Entities {
     this.slideTimer = 0;
     this.chargeTimer = 0;
     this.invulnTimer = 0;
-    this.switchHopTimer = 0;
     this.exhibitCheerTimer = 0;
 
     for (const k of this.keepers) {
       k.pos.copy(k.startPos);
       k.yaw = k.startYaw;
       k.pitch = 0;
+      k.netSwipeTimer = 0;
       k.waypointIdx = k.startWaypointIdx;
       k.idleTimer = 0;
       k.curiousTimer = 0;
       k.chaseLoseTimer = 0;
       k.dizzyTimer = 0;
       k.recoverTimer = 0;
-      k.state = 'idle'; // force state transition below
+      k.state = 'idle';
       this.setKeeperState(k, 'patrol');
     }
 
@@ -479,7 +672,6 @@ export class Phase0Entities {
       ex.rig.playClip('Idle', 0.12);
     }
 
-    // Clear old banana peels
     for (const p of this.peels) {
       this.group.remove(p.mesh);
     }
@@ -488,80 +680,151 @@ export class Phase0Entities {
     this.world.keyMesh.visible = true;
     this.world.rescueRingMesh.visible = true;
     this.world.setGateOpen(false);
-    this.syncVisibility();
+    this.world.setRescueGateOpen(false);
     this.syncTransforms(0);
     this.cb.onAnimalSwitched(this.activeAnimal);
     this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
   }
 
-  private syncVisibility(): void {
-    this.monkeyRig.root.visible = this.activeAnimal === 'monkey';
-    this.penguinRig.root.visible = this.activeAnimal === 'penguin';
-    // Elephant stays visible on the East Garden rescue pad until rescued!
-    this.elephantRig.root.visible = !this.elephantRescued || this.activeAnimal === 'elephant';
-  }
-
+  /** Reorders the snake squad so `target` becomes the active full-size leader! */
   switchAnimal(target?: AnimalId): boolean {
-    if (this.won) return false;
+    if (this.won || this.isTrapped) return false;
     let next: AnimalId;
     if (target) {
-      if (!this.unlockedAnimals.includes(target)) return false;
+      if (!this.squadOrder.includes(target)) return false;
       next = target;
     } else {
-      const idx = this.unlockedAnimals.indexOf(this.activeAnimal);
-      next = this.unlockedAnimals[(idx + 1) % this.unlockedAnimals.length];
+      next = this.squadOrder[1 % this.squadOrder.length];
     }
-    if (next === this.activeAnimal) return false;
+    if (next === this.squadOrder[0]) return false;
 
-    this.activeAnimal = next;
+    // Move chosen animal to index 0; previous leader becomes first follower
+    const idx = this.squadOrder.indexOf(next);
+    this.squadOrder.splice(idx, 1);
+    this.squadOrder.unshift(next);
+
+    const newLeader = this.members[next];
+    this.playerPos.copy(newLeader.pos);
+    this.playerYaw = newLeader.yaw;
+    this.velX = 0;
+    this.velZ = 0;
     this.slideTimer = 0;
     this.chargeTimer = 0;
-    this.switchHopTimer = 0.28;
-    this.syncVisibility();
-    this.getActiveRig().playClip('Idle', 0.08);
+    newLeader.hopTimer = 0.28;
+
+    // Refresh breadcrumb head at the new leader so followers smoothly curve in behind
+    this.trail.unshift({ x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw });
+    if (this.trail.length > 140) this.trail.length = 140;
+
     const burstColor = next === 'monkey' ? 0xf7b731 : next === 'penguin' ? 0x74d8f7 : 0xa5b1c2;
-    this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.55, this.playerPos.z, burstColor, 12);
+    this.spawnBurst(newLeader.pos.x, newLeader.pos.y + 0.65, newLeader.pos.z, burstColor, 12);
     this.cb.onAnimalSwitched(this.activeAnimal);
+    return true;
+  }
+
+  /** Called when the player taps the big Escape button or presses Space while under a capture net! */
+  tapEscape(): boolean {
+    if (!this.isTrapped || this.won) return false;
+    this.trapTaps += 1;
+    this.trapWiggle = 1.0;
+
+    const leader = this.getLeader();
+    this.spawnBurst(leader.pos.x, leader.pos.y + leader.rig.height * 0.55, leader.pos.z, 0xfff3a1, 6);
+    this.cb.onEscapeTap(this.trapTaps, TRAP_TAPS_REQUIRED);
+
+    if (this.trapTaps >= TRAP_TAPS_REQUIRED) {
+      // Pop free!
+      this.isTrapped = false;
+      this.captureNetMesh.visible = false;
+      this.invulnTimer = 2.6;
+
+      this.netEscapes = Math.max(0, this.netEscapes - 1);
+      this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
+      this.cb.onTrappedChange(false, TRAP_TAPS_REQUIRED, TRAP_TAPS_REQUIRED);
+
+      const catcher = this.trappedByKeeper;
+      this.trappedByKeeper = null;
+
+      if (catcher) {
+        catcher.recoverTimer = 1.8;
+        catcher.dizzyTimer = 1.5;
+        this.setKeeperState(catcher, 'dizzy');
+      }
+
+      if (this.netEscapes === 0) {
+        // Gentle reset back to SW nook while keeping Golden Key & rescued Elephant!
+        this.netEscapes = this.maxNetEscapes;
+        this.playerPos.set(-4.6, 0, 4.9);
+        this.velX = 0;
+        this.velZ = 0;
+        leader.pos.copy(this.playerPos);
+        this.seedTrailBehind(this.playerPos.x, this.playerPos.z, this.playerYaw);
+        for (let i = 1; i < this.squadOrder.length; i++) {
+          const fm = this.members[this.squadOrder[i]];
+          const pt = this.sampleTrailAtDistance(i * 1.45);
+          fm.pos.set(pt.x, 0, pt.z);
+        }
+        this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
+      } else if (catcher) {
+        // Playful pop away from the keeper
+        const dx = this.playerPos.x - catcher.pos.x;
+        const dz = this.playerPos.z - catcher.pos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        this.playerPos.x += (dx / d) * 2.1;
+        this.playerPos.z += (dz / d) * 2.1;
+        this.resolveCollisions(
+          this.playerPos,
+          ANIMAL_ROSTER[this.activeAnimal].radius,
+          this.activeAnimal === 'penguin',
+          this.hasKey
+        );
+        leader.pos.copy(this.playerPos);
+      }
+
+      this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.9, this.playerPos.z, 0x7bed9f, 18);
+    }
     return true;
   }
 
   triggerAbility(): boolean {
     if (this.won) return false;
+    if (this.isTrapped) {
+      return this.tapEscape();
+    }
+
     const id = this.activeAnimal;
     if (this.abilityCooldowns[id] > 0) return false;
 
     const stats = ANIMAL_ROSTER[id];
+    const leader = this.getLeader();
     this.abilityCooldowns[id] = stats.abilityCooldown;
 
     if (id === 'monkey') {
-      // Drop banana peel slightly behind Monkey!
-      const backX = this.playerPos.x - Math.sin(this.playerYaw) * 0.62;
-      const backZ = this.playerPos.z - Math.cos(this.playerYaw) * 0.62;
+      const backX = this.playerPos.x - Math.sin(this.playerYaw) * 0.72;
+      const backZ = this.playerPos.z - Math.cos(this.playerYaw) * 0.72;
       const mesh = this.world.bananaPeelTemplate
         ? this.world.bananaPeelTemplate.clone()
         : new THREE.Mesh(
             new THREE.ConeGeometry(0.28, 0.16, 6),
             new THREE.MeshStandardMaterial({ color: 0xffd32a })
           );
-      mesh.scale.setScalar(1.25);
+      mesh.scale.setScalar(1.35);
       mesh.position.set(backX, this.world.getGroundHeight(backX, backZ) + 0.02, backZ);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       this.group.add(mesh);
       this.peels.push({ mesh, x: backX, z: backZ, age: 0, used: false });
-      this.monkeyRig.playClip('Action', 0.08, true);
-      this.spawnBurst(backX, mesh.position.y + 0.2, backZ, 0xffe066, 8);
+      leader.rig.playClip('Action', 0.08, true);
+      this.spawnBurst(backX, mesh.position.y + 0.25, backZ, 0xffe066, 8);
     } else if (id === 'penguin') {
-      // Penguin Belly Slide dash!
       this.slideTimer = 0.72;
       this.slideDir.set(Math.sin(this.playerYaw), Math.cos(this.playerYaw)).normalize();
-      this.penguinRig.playClip('Action', 0.08, true);
+      leader.rig.playClip('Action', 0.08, true);
       this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.25, this.playerPos.z, 0xb8f2ff, 12);
     } else {
-      // Elephant Charge Stampede! Bonks keepers into dizzy stars
       this.chargeTimer = 0.85;
       this.chargeDir.set(Math.sin(this.playerYaw), Math.cos(this.playerYaw)).normalize();
-      this.elephantRig.playClip('Action', 0.08, true);
-      this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.35, this.playerPos.z, 0xf6d365, 14);
+      leader.rig.playClip('Action', 0.08, true);
+      this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.45, this.playerPos.z, 0xf6d365, 16);
     }
 
     this.cb.onAbilityTriggered(id);
@@ -664,7 +927,7 @@ export class Phase0Entities {
   }
 
   private canKeeperSeePlayer(k: KeeperAgent): boolean {
-    if (this.invulnTimer > 0 || this.won) return false;
+    if (this.invulnTimer > 0 || this.won || this.isTrapped) return false;
     const dx = this.playerPos.x - k.pos.x;
     const dz = this.playerPos.z - k.pos.z;
     const dist = Math.hypot(dx, dz);
@@ -685,50 +948,69 @@ export class Phase0Entities {
   }
 
   private syncTransforms(elapsed: number): void {
-    const hopOffset = this.switchHopTimer > 0 ? Math.sin((this.switchHopTimer / 0.28) * Math.PI) * 0.45 : 0;
-    const groundY = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
-    this.playerPos.y = groundY;
+    const leader = this.getLeader();
+    const leaderGroundY = this.world.getGroundHeight(this.playerPos.x, this.playerPos.z);
+    this.playerPos.y = leaderGroundY;
 
-    const rig = this.getActiveRig();
-    rig.root.position.set(this.playerPos.x, groundY + hopOffset, this.playerPos.z);
-    rig.root.rotation.set(-this.playerPitch, this.playerYaw, 0);
+    // Sync all squad members (leader at full 1.0x, followers smoothly scaled down to 0.66x)
+    for (const id of ['monkey', 'penguin', 'elephant'] as AnimalId[]) {
+      const m = this.members[id];
+      const gy = this.world.getGroundHeight(m.pos.x, m.pos.z);
+      m.pos.y = gy;
+      const hopOffset = m.hopTimer > 0 ? Math.sin((m.hopTimer / 0.28) * Math.PI) * 0.45 : 0;
+      m.rig.root.position.set(m.pos.x, gy + hopOffset, m.pos.z);
+      m.rig.root.rotation.set(-m.pitch, m.yaw, 0);
+      m.rig.root.scale.setScalar(m.currentScale);
 
-    // Waiting Elephant on East Garden rescue pad until rescued
-    if (!this.elephantRescued) {
-      const rp = this.world.rescuePadPos;
-      const ry = this.world.getGroundHeight(rp.x, rp.z);
-      this.elephantRig.root.position.set(rp.x, ry, rp.z);
-      this.elephantRig.root.rotation.set(0, -1.9 + Math.sin(elapsed * 1.4) * 0.14, 0);
+      if (id === this.activeAnimal && this.invulnTimer > 0) {
+        m.rig.root.visible = Math.floor(this.invulnTimer * 12) % 2 === 0;
+      } else {
+        m.rig.root.visible = true;
+      }
     }
 
-    // Gentle blink during forgiving post-catch invulnerability
-    if (this.invulnTimer > 0) {
-      rig.root.visible = Math.floor(this.invulnTimer * 12) % 2 === 0;
+    // Active gold ring under leader (sized to leader radius)
+    this.activeRing.position.set(this.playerPos.x, leaderGroundY + 0.03, this.playerPos.z);
+    const ringScale = (leader.rig.radius / 0.45) * (1.0 + Math.sin(elapsed * 4.5) * 0.06);
+    this.activeRing.scale.setScalar(THREE.MathUtils.clamp(ringScale, 0.85, 2.2));
+
+    // Dynamic-sized capture net dome over caught animal!
+    if (this.isTrapped) {
+      this.captureNetMesh.visible = true;
+      const wiggleX = Math.sin(elapsed * 42) * 0.14 * this.trapWiggle;
+      const wiggleZ = Math.cos(elapsed * 37) * 0.14 * this.trapWiggle;
+      const netR = Math.max(0.68, leader.rig.radius * 1.48);
+      const netH = Math.max(0.95, leader.rig.height * 1.18);
+      this.captureNetMesh.position.set(this.playerPos.x, leaderGroundY, this.playerPos.z);
+      this.captureNetMesh.scale.set(netR, netH, netR);
+      this.captureNetMesh.rotation.set(wiggleX, elapsed * 0.8, wiggleZ);
     } else {
-      this.syncVisibility();
+      this.captureNetMesh.visible = false;
     }
 
-    this.activeRing.position.set(this.playerPos.x, groundY + 0.03, this.playerPos.z);
-    const ringRadiusMult = this.activeAnimal === 'elephant' ? 1.25 : 1.0;
-    this.activeRing.scale.setScalar(ringRadiusMult * (1.0 + Math.sin(elapsed * 4.5) * 0.06));
-
+    // Sync both Zookeepers, their handheld net poles, vision cones, and badges
     for (const k of this.keepers) {
       const ky = this.world.getGroundHeight(k.pos.x, k.pos.z);
       k.pos.y = ky;
       k.rig.root.position.set(k.pos.x, ky, k.pos.z);
       k.rig.root.rotation.set(-k.pitch, k.yaw, 0);
 
-      k.visionMesh.position.set(k.pos.x, ky + 0.02, k.pos.z);
+      // Animate handheld net pole (swings forward cleanly during catch swipe!)
+      const swipeSwing = k.netSwipeTimer > 0 ? Math.sin((k.netSwipeTimer / 0.55) * Math.PI) * 1.25 : 0;
+      const carryBob = k.state === 'chase' ? Math.sin(elapsed * 12) * 0.14 : Math.sin(elapsed * 3) * 0.04;
+      k.netPole.rotation.x = 0.25 + swipeSwing + carryBob;
+
+      k.visionMesh.position.set(k.pos.x, ky + 0.03, k.pos.z);
       k.visionMesh.rotation.y = k.yaw;
 
       const badgeBob = Math.sin(elapsed * 7.0) * 0.10;
-      const by = ky + 2.15 + badgeBob;
+      const by = ky + KEEPER_HEIGHT_M + 0.45 + badgeBob;
       k.badgeCurious.position.set(k.pos.x, by, k.pos.z);
       k.badgeChase.position.set(k.pos.x, by, k.pos.z);
       k.badgeDizzy.position.set(
-        k.pos.x + Math.cos(elapsed * 6) * 0.28,
+        k.pos.x + Math.cos(elapsed * 6) * 0.34,
         by,
-        k.pos.z + Math.sin(elapsed * 6) * 0.28
+        k.pos.z + Math.sin(elapsed * 6) * 0.34
       );
     }
   }
@@ -741,7 +1023,20 @@ export class Phase0Entities {
     this.abilityCooldowns.penguin = Math.max(0, this.abilityCooldowns.penguin - safeDt);
     this.abilityCooldowns.elephant = Math.max(0, this.abilityCooldowns.elephant - safeDt);
     this.invulnTimer = Math.max(0, this.invulnTimer - safeDt);
-    this.switchHopTimer = Math.max(0, this.switchHopTimer - safeDt);
+    this.trapWiggle = Math.max(0, this.trapWiggle - safeDt * 3.8);
+
+    for (const id of ['monkey', 'penguin', 'elephant'] as AnimalId[]) {
+      const m = this.members[id];
+      m.hopTimer = Math.max(0, m.hopTimer - safeDt);
+      const isLeader = id === this.activeAnimal;
+      const targetScale =
+        id === 'elephant' && !this.elephantRescued
+          ? 0.86
+          : isLeader
+            ? 1.0
+            : FOLLOWER_SCALE;
+      m.currentScale += (targetScale - m.currentScale) * Math.min(1, safeDt * 9);
+    }
 
     // Exhibit animals return to Idle after cheering
     if (!this.won && this.exhibitCheerTimer > 0) {
@@ -753,7 +1048,7 @@ export class Phase0Entities {
       }
     }
 
-    // Update particles
+    // Update sparkle particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.age += safeDt;
@@ -767,13 +1062,14 @@ export class Phase0Entities {
       p.mesh.scale.setScalar(1.0 - p.age / p.life);
     }
 
-    // --- 1. Player Movement (Smooth acceleration + bridge/stair slope pitch) ---
+    // --- 1. Leader Movement ---
+    const leader = this.getLeader();
     const stats = ANIMAL_ROSTER[this.activeAnimal];
-    const rig = this.getActiveRig();
-    let targetVx = 0;
-    let targetVz = 0;
 
-    if (!this.won) {
+    if (!this.won && !this.isTrapped) {
+      let targetVx = 0;
+      let targetVz = 0;
+
       if (this.slideTimer > 0 && this.activeAnimal === 'penguin') {
         this.slideTimer = Math.max(0, this.slideTimer - safeDt);
         const pondBonus = this.world.isInPond(this.playerPos.x, this.playerPos.z) ? 1.38 : 1.0;
@@ -789,14 +1085,13 @@ export class Phase0Entities {
         this.velX = this.chargeDir.x * chargeSpeed;
         this.velZ = this.chargeDir.y * chargeSpeed;
         if (Math.random() < 0.5) {
-          this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.2, this.playerPos.z, 0xf6d365, 1);
+          this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.25, this.playerPos.z, 0xf6d365, 1);
         }
-        // Elephant Charge bonks keepers into dizzy stars!
         for (const k of this.keepers) {
-          if (k.state !== 'dizzy' && Math.hypot(k.pos.x - this.playerPos.x, k.pos.z - this.playerPos.z) < 1.45) {
+          if (k.state !== 'dizzy' && Math.hypot(k.pos.x - this.playerPos.x, k.pos.z - this.playerPos.z) < 1.65) {
             k.dizzyTimer = 3.5;
             this.setKeeperState(k, 'dizzy');
-            this.spawnBurst(k.pos.x, k.pos.y + 1.4, k.pos.z, 0xffe066, 16);
+            this.spawnBurst(k.pos.x, k.pos.y + 1.8, k.pos.z, 0xffe066, 16);
             this.triggerExhibitCheer(3.0);
             this.cb.onKeeperSlipped();
           }
@@ -814,18 +1109,19 @@ export class Phase0Entities {
 
           this.playerYaw = lerpAngle(this.playerYaw, Math.atan2(nx, nz), safeDt * 12);
 
-          if (!rig.currentClip || rig.currentClip === 'Idle' || rig.currentClip === 'Walk' || rig.currentClip === 'Run') {
-            rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
+          const cur = leader.rig.currentClip;
+          if (!cur || cur === 'Idle' || cur === 'Walk' || cur === 'Run') {
+            leader.rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
           } else {
-            const act = rig.actions[rig.currentClip];
+            const act = leader.rig.actions[cur];
             if (!act || !act.isRunning()) {
-              rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
+              leader.rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
             }
           }
         } else {
-          const act = rig.actions[rig.currentClip];
-          if (rig.currentClip !== 'Action' || !act || !act.isRunning()) {
-            rig.playClip('Idle', 0.18);
+          const act = leader.rig.actions[leader.rig.currentClip];
+          if (leader.rig.currentClip !== 'Action' || !act || !act.isRunning()) {
+            leader.rig.playClip('Idle', 0.18);
           }
         }
 
@@ -839,7 +1135,8 @@ export class Phase0Entities {
       this.playerPos.z += this.velZ * safeDt;
       this.resolveCollisions(this.playerPos, stats.radius, this.activeAnimal === 'penguin', this.hasKey);
 
-      // Smoothly pitch character along arched bridge & boardwalk stair slope!
+      leader.pos.copy(this.playerPos);
+      leader.yaw = this.playerYaw;
       const slope = this.world.getGroundSlope(
         this.playerPos.x,
         this.playerPos.z,
@@ -847,33 +1144,81 @@ export class Phase0Entities {
         Math.cos(this.playerYaw)
       );
       const targetPitch = THREE.MathUtils.clamp(Math.atan(slope), -0.36, 0.36);
-      this.playerPitch += (targetPitch - this.playerPitch) * Math.min(1, safeDt * 11);
+      leader.pitch += (targetPitch - leader.pitch) * Math.min(1, safeDt * 11);
+
+      // Push breadcrumb onto snake trail whenever leader advances >= 0.10m
+      const head = this.trail[0];
+      if (!head || Math.hypot(this.playerPos.x - head.x, this.playerPos.z - head.z) >= 0.10) {
+        this.trail.unshift({ x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw });
+        if (this.trail.length > 160) this.trail.length = 160;
+      }
+    } else if (this.isTrapped) {
+      leader.rig.playClip('Idle', 0.12);
     }
 
-    // --- 2. Elephant Rescue Pad Check (Across the Arched Bridge!) ---
-    if (!this.elephantRescued && !this.won) {
-      const distRescue = Math.hypot(
-        this.playerPos.x - this.world.rescuePadPos.x,
-        this.playerPos.z - this.world.rescuePadPos.z
+    // --- 2. Snake-Trail Squad Followers (cute scaled-down teammates!) ---
+    let accumSlotDist = 0;
+    for (let i = 1; i < this.squadOrder.length; i++) {
+      const prevId = this.squadOrder[i - 1];
+      const fm = this.members[this.squadOrder[i]];
+      const spacing = prevId === 'elephant' || fm.id === 'elephant' ? 1.75 : 1.35;
+      accumSlotDist += spacing;
+
+      const target = this.sampleTrailAtDistance(accumSlotDist);
+      const dx = target.x - fm.pos.x;
+      const dz = target.z - fm.pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > 0.10) {
+        const followSpd = THREE.MathUtils.clamp(dist * 5.0, 1.4, stats.speed * 1.12);
+        const step = Math.min(dist, followSpd * safeDt);
+        fm.pos.x += (dx / dist) * step;
+        fm.pos.z += (dz / dist) * step;
+        fm.yaw = lerpAngle(fm.yaw, Math.atan2(dx, dz), safeDt * 10);
+        fm.rig.playClip(dist > 1.15 ? 'Run' : 'Walk', 0.16);
+      } else {
+        fm.rig.playClip('Idle', 0.18);
+      }
+
+      const fSlope = this.world.getGroundSlope(fm.pos.x, fm.pos.z, Math.sin(fm.yaw), Math.cos(fm.yaw));
+      const fPitch = THREE.MathUtils.clamp(Math.atan(fSlope), -0.36, 0.36);
+      fm.pitch += (fPitch - fm.pitch) * Math.min(1, safeDt * 10);
+    }
+
+    // Waiting Elephant inside the Rescue Pen before rescue
+    if (!this.elephantRescued) {
+      const em = this.members.elephant;
+      em.pos.copy(this.world.rescuePadPos);
+      em.yaw = -2.15 + Math.sin(elapsed * 1.5) * 0.14;
+      em.pitch = 0;
+    }
+
+    // --- 3. Elephant Rescue Pen Latch Check (Opens Gate, Elephant Trots Out to Join Snake Trail!) ---
+    if (!this.elephantRescued && !this.won && !this.isTrapped) {
+      const distTrigger = Math.hypot(
+        this.playerPos.x - this.world.rescueTriggerPos.x,
+        this.playerPos.z - this.world.rescueTriggerPos.z
       );
-      if (distRescue < 1.85) {
+      if (distTrigger < 1.55) {
         this.elephantRescued = true;
-        this.unlockedAnimals.push('elephant');
+        this.world.setRescueGateOpen(true);
         this.world.rescueRingMesh.visible = false;
+        this.squadOrder.push('elephant');
+        this.members.elephant.hopTimer = 0.28;
+
         this.maxNetEscapes = 4;
         this.netEscapes = Math.min(4, this.netEscapes + 1);
         this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
-        this.spawnBurst(this.world.rescuePadPos.x, 1.1, this.world.rescuePadPos.z, 0x55efc4, 20);
-        this.spawnBurst(this.world.rescuePadPos.x, 1.3, this.world.rescuePadPos.z, 0xffd54f, 16);
+
+        this.spawnBurst(this.world.rescueTriggerPos.x, 1.0, this.world.rescueTriggerPos.z, 0xffd54f, 16);
+        this.spawnBurst(this.world.rescuePadPos.x, 1.4, this.world.rescuePadPos.z, 0x55efc4, 22);
         this.triggerExhibitCheer(3.8);
         this.cb.onAnimalRescued('elephant');
-        // Immediately hop into Elephant so kids feel their new buddy right away!
-        this.switchAnimal('elephant');
       }
     }
 
-    // --- 3. Collectible Golden Key & Exit Gate Win Check ---
-    if (!this.hasKey && Math.hypot(this.playerPos.x - this.world.keyPos.x, this.playerPos.z - this.world.keyPos.z) < 1.35) {
+    // --- 4. Collectible Golden Key & Exit Gate Win Check ---
+    if (!this.hasKey && !this.isTrapped && Math.hypot(this.playerPos.x - this.world.keyPos.x, this.playerPos.z - this.world.keyPos.z) < 1.35) {
       this.hasKey = true;
       this.world.keyMesh.visible = false;
       this.spawnBurst(this.world.keyPos.x, 0.8, this.world.keyPos.z, 0xffd54f, 18);
@@ -881,7 +1226,7 @@ export class Phase0Entities {
       this.cb.onKeyCollected();
     }
 
-    if (this.hasKey && !this.won) {
+    if (this.hasKey && !this.won && !this.isTrapped) {
       const distGate = Math.hypot(
         this.playerPos.x - this.world.exitGatePos.x,
         this.playerPos.z - (this.world.exitGatePos.z + 0.65)
@@ -896,7 +1241,7 @@ export class Phase0Entities {
       }
     }
 
-    // --- 4. Banana Peel Slip Checks (works on BOTH keepers!) ---
+    // --- 5. Banana Peel Slip Checks ---
     for (let i = this.peels.length - 1; i >= 0; i--) {
       const peel = this.peels[i];
       peel.age += safeDt;
@@ -906,11 +1251,11 @@ export class Phase0Entities {
         continue;
       }
       for (const k of this.keepers) {
-        if (k.state !== 'dizzy' && Math.hypot(k.pos.x - peel.x, k.pos.z - peel.z) < 0.92) {
+        if (k.state !== 'dizzy' && Math.hypot(k.pos.x - peel.x, k.pos.z - peel.z) < 0.96) {
           peel.used = true;
           k.dizzyTimer = 3.2;
           this.setKeeperState(k, 'dizzy');
-          this.spawnBurst(k.pos.x, k.pos.y + 1.4, k.pos.z, 0xffe066, 14);
+          this.spawnBurst(k.pos.x, k.pos.y + 1.8, k.pos.z, 0xffe066, 14);
           this.triggerExhibitCheer(2.6);
           this.cb.onKeeperSlipped();
           break;
@@ -918,15 +1263,16 @@ export class Phase0Entities {
       }
     }
 
-    // --- 5. Update Both Zookeepers (Patrol -> Idle Pause -> 0.85s Curious '?' -> Chase '!') ---
+    // --- 6. Update Both Zookeepers ---
     for (const k of this.keepers) {
+      k.netSwipeTimer = Math.max(0, k.netSwipeTimer - safeDt);
       this.updateKeeperAI(k, safeDt);
     }
 
     // Tick animation mixers & sync transforms
-    this.monkeyRig.mixer.update(safeDt);
-    this.penguinRig.mixer.update(safeDt);
-    this.elephantRig.mixer.update(safeDt);
+    this.members.monkey.rig.mixer.update(safeDt);
+    this.members.penguin.rig.mixer.update(safeDt);
+    this.members.elephant.rig.mixer.update(safeDt);
     for (const k of this.keepers) k.rig.mixer.update(safeDt);
     for (const ex of this.exhibits) ex.rig.mixer.update(safeDt);
     this.syncTransforms(elapsed);
@@ -942,9 +1288,25 @@ export class Phase0Entities {
       return;
     }
 
+    // If this keeper is currently holding the trapped player under their net, wait patiently!
+    if (this.isTrapped && this.trappedByKeeper === k) {
+      const dx = this.playerPos.x - k.pos.x;
+      const dz = this.playerPos.z - k.pos.z;
+      k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 8);
+      if (k.netSwipeTimer <= 0) {
+        k.rig.playClip('Idle', 0.2);
+      }
+      return;
+    }
+
     if (k.recoverTimer > 0) {
       k.recoverTimer = Math.max(0, k.recoverTimer - dt);
-      if (k.recoverTimer < 0.85) {
+      if (k.state === 'dizzy') {
+        k.yaw += dt * 4.5;
+        if (k.recoverTimer <= 0) {
+          this.setKeeperState(k, 'patrol');
+        }
+      } else if (k.recoverTimer < 0.85) {
         k.rig.playClip('Idle', 0.18);
       }
       return;
@@ -976,13 +1338,12 @@ export class Phase0Entities {
       const dist = Math.hypot(dx, dz);
       if (dist < 0.45) {
         k.waypointIdx = (k.waypointIdx + 1) % k.waypoints.length;
-        // Brief natural hands-on-hips pause at every other patrol corner!
         if (k.waypointIdx % 2 === 0) {
           k.idleTimer = 1.15;
           this.setKeeperState(k, 'idle');
         }
       } else {
-        const spd = 2.55;
+        const spd = 2.60;
         k.pos.x += (dx / dist) * spd * dt;
         k.pos.z += (dz / dist) * spd * dt;
         k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 6.5);
@@ -990,7 +1351,7 @@ export class Phase0Entities {
       }
 
       if (seesPlayer) {
-        k.curiousTimer = 0.85; // 0.85s kid-friendly '?' chin-think telegraph!
+        k.curiousTimer = 0.85;
         this.setKeeperState(k, 'curious');
       }
     } else if (k.state === 'curious') {
@@ -1007,6 +1368,11 @@ export class Phase0Entities {
         }
       }
     } else if (k.state === 'chase') {
+      if (this.isTrapped) {
+        this.setKeeperState(k, 'patrol');
+        return;
+      }
+
       const dx = this.playerPos.x - k.pos.x;
       const dz = this.playerPos.z - k.pos.z;
       const dist = Math.hypot(dx, dz);
@@ -1022,7 +1388,6 @@ export class Phase0Entities {
         return;
       }
 
-      // Fair kid-friendly chase speed (slower than all 3 animals so kids can always outmaneuver!)
       const chaseSpeed = 4.15;
       if (dist > 0.25) {
         k.pos.x += (dx / dist) * chaseSpeed * dt;
@@ -1030,64 +1395,51 @@ export class Phase0Entities {
         k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 9.0);
       }
 
-      // Forgiving net catch check (Penguin belly slide & Elephant charge dodge net swipes!)
-      if (dist < 0.95 && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0) {
-        this.netEscapes = Math.max(0, this.netEscapes - 1);
-        this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
-        this.invulnTimer = 2.4;
-        k.recoverTimer = 1.45;
-        k.rig.playClip('Action', 0.08, true); // Net-catch lunge!
-        this.setKeeperState(k, 'idle');
-
-        if (this.netEscapes === 0) {
-          // Gentle reset: place hero safely back in SW nook while KEEPING key & rescued Elephant!
-          this.netEscapes = this.maxNetEscapes;
-          this.playerPos.set(-4.6, 0, 4.9);
-          this.velX = 0;
-          this.velZ = 0;
-          this.cb.onNetEscapesChanged(this.netEscapes, this.maxNetEscapes);
-        } else {
-          // Playful bounce-away escape pop!
-          const pushX = dist > 0.05 ? dx / dist : -1;
-          const pushZ = dist > 0.05 ? dz / dist : 1;
-          this.playerPos.x += pushX * 2.2;
-          this.playerPos.z += pushZ * 2.2;
-          this.resolveCollisions(
-            this.playerPos,
-            ANIMAL_ROSTER[this.activeAnimal].radius,
-            this.activeAnimal === 'penguin',
-            this.hasKey
-          );
-        }
-        this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.7, this.playerPos.z, 0xff9f43, 14);
+      // Net-on-a-pole swipe catch! (Penguin Belly Slide & Elephant Charge dodge net swipes!)
+      const catchDist = 1.05 + ANIMAL_ROSTER[this.activeAnimal].radius * 0.45;
+      if (dist < catchDist && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0) {
+        this.isTrapped = true;
+        this.trappedByKeeper = k;
+        this.trapTaps = 0;
+        this.trapWiggle = 1.0;
+        this.velX = 0;
+        this.velZ = 0;
+        k.netSwipeTimer = 0.55;
+        k.rig.playClip('Action', 0.08, true);
+        this.spawnBurst(this.playerPos.x, this.playerPos.y + 0.8, this.playerPos.z, 0xffffff, 12);
+        this.cb.onTrappedChange(true, 0, TRAP_TAPS_REQUIRED);
       }
     }
 
-    this.resolveCollisions(k.pos, 0.50, false, false);
+    this.resolveCollisions(k.pos, 0.55, false, false);
     const kSlope = this.world.getGroundSlope(k.pos.x, k.pos.z, Math.sin(k.yaw), Math.cos(k.yaw));
     const kTargetPitch = THREE.MathUtils.clamp(Math.atan(kSlope), -0.32, 0.32);
     k.pitch += (kTargetPitch - k.pitch) * Math.min(1, dt * 10);
   }
 
-  /** Show Monkey, Penguin, Elephant, both Zookeepers, and Exhibit Animals together for ?inspect=1 review. */
+  /** Show Monkey, Penguin, Elephant, both Zookeepers, and Exhibit Animals at true human-relative scale for ?inspect=1. */
   enableInspectShowcase(): void {
-    this.monkeyRig.root.visible = true;
-    this.penguinRig.root.visible = true;
-    this.elephantRig.root.visible = true;
     this.activeRing.visible = false;
+    this.captureNetMesh.visible = false;
 
-    this.monkeyRig.root.position.set(-3.8, this.world.getGroundHeight(-3.8, 3.6), 3.6);
-    this.monkeyRig.root.rotation.set(0, 0.75, 0);
-    this.monkeyRig.playClip('Idle', 0);
+    this.members.monkey.rig.root.visible = true;
+    this.members.monkey.rig.root.scale.setScalar(1.0);
+    this.members.monkey.rig.root.position.set(-3.8, this.world.getGroundHeight(-3.8, 3.6), 3.6);
+    this.members.monkey.rig.root.rotation.set(0, 0.75, 0);
+    this.members.monkey.rig.playClip('Idle', 0);
 
-    this.penguinRig.root.position.set(-2.3, this.world.getGroundHeight(-2.3, 4.4), 4.4);
-    this.penguinRig.root.rotation.set(0, 0.55, 0);
-    this.penguinRig.playClip('Idle', 0);
+    this.members.penguin.rig.root.visible = true;
+    this.members.penguin.rig.root.scale.setScalar(1.0);
+    this.members.penguin.rig.root.position.set(-2.3, this.world.getGroundHeight(-2.3, 4.4), 4.4);
+    this.members.penguin.rig.root.rotation.set(0, 0.55, 0);
+    this.members.penguin.rig.playClip('Idle', 0);
 
     const rp = this.world.rescuePadPos;
-    this.elephantRig.root.position.set(rp.x, this.world.getGroundHeight(rp.x, rp.z), rp.z);
-    this.elephantRig.root.rotation.set(0, -1.9, 0);
-    this.elephantRig.playClip('Idle', 0);
+    this.members.elephant.rig.root.visible = true;
+    this.members.elephant.rig.root.scale.setScalar(0.86);
+    this.members.elephant.rig.root.position.set(rp.x, this.world.getGroundHeight(rp.x, rp.z), rp.z);
+    this.members.elephant.rig.root.rotation.set(0, -2.15, 0);
+    this.members.elephant.rig.playClip('Idle', 0);
 
     for (const k of this.keepers) {
       k.rig.root.visible = true;
@@ -1110,9 +1462,9 @@ export class Phase0Entities {
   }
 
   updateInspect(dt: number): void {
-    this.monkeyRig.mixer.update(dt);
-    this.penguinRig.mixer.update(dt);
-    this.elephantRig.mixer.update(dt);
+    this.members.monkey.rig.mixer.update(dt);
+    this.members.penguin.rig.mixer.update(dt);
+    this.members.elephant.rig.mixer.update(dt);
     for (const k of this.keepers) k.rig.mixer.update(dt);
     for (const ex of this.exhibits) ex.rig.mixer.update(dt);
   }

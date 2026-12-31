@@ -37,7 +37,8 @@ export interface AnimalStats {
   abilityIcon: string;
   speed: number;
   abilityCooldown: number;
-  scale: number;
+  /** Target real-world height in meters when active leader (anchored to 2.10m Zookeepers). */
+  targetHeight: number;
   radius: number;
 }
 
@@ -51,7 +52,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityIcon: '🍌',
     speed: 6.4,
     abilityCooldown: 3.4,
-    scale: 1.18,
+    targetHeight: 1.00,
     radius: 0.44,
   },
   penguin: {
@@ -63,7 +64,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityIcon: '❄️',
     speed: 5.8,
     abilityCooldown: 2.6,
-    scale: 1.16,
+    targetHeight: 0.95,
     radius: 0.45,
   },
   elephant: {
@@ -73,9 +74,9 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityName: 'Charge',
     abilityShort: 'Charge',
     abilityIcon: '💨',
-    speed: 5.2,
+    speed: 5.4,
     abilityCooldown: 4.0,
-    scale: 1.38,
-    radius: 0.56,
+    targetHeight: 2.35,
+    radius: 0.72,
   },
 };

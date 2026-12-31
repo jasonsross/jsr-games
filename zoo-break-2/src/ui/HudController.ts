@@ -3,6 +3,7 @@ import { ANIMAL_ROSTER, type AnimalId, type GameSettings, type QualityTier } fro
 export interface HudCallbacks {
   onSwitchAnimal: (target?: AnimalId) => void;
   onAbility: () => void;
+  onEscapeTap: () => void;
   onPauseToggle: () => void;
   onRestart: () => void;
   onSettingsChange: (settings: GameSettings) => void;
@@ -16,6 +17,10 @@ export class HudController {
   private readonly hudEl = document.getElementById('hud')!;
   private readonly squadBar = document.getElementById('squad-bar')!;
   private readonly touchControls = document.getElementById('touch-controls')!;
+  private readonly toastBanner = document.getElementById('toast-banner')!;
+  private readonly escapePrompt = document.getElementById('escape-prompt')!;
+  private readonly escapeTapBtn = document.getElementById('btn-escape-tap')!;
+  private readonly escapeFill = document.getElementById('escape-fill')!;
 
   private readonly keyPill = document.getElementById('hud-key')!;
   private readonly keyText = document.getElementById('hud-key-text')!;
@@ -55,6 +60,7 @@ export class HudController {
   private readonly cb: HudCallbacks;
   private unlockedAnimals: AnimalId[] = ['monkey', 'penguin'];
   private hasKey = false;
+  private toastTimer: number | null = null;
   private joyPointerId: number | null = null;
   private joyOrigin = { x: 0, y: 0 };
   private readonly joyMaxR = 46;
@@ -95,6 +101,11 @@ export class HudController {
     this.btnPenguin.addEventListener('click', () => this.cb.onSwitchAnimal('penguin'));
     this.btnElephant.addEventListener('click', () => this.cb.onSwitchAnimal('elephant'));
     this.btnAbilityDesktop.addEventListener('click', () => this.cb.onAbility());
+
+    this.escapeTapBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.cb.onEscapeTap();
+    });
 
     this.touchSwitchBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -249,5 +260,21 @@ export class HudController {
     this.desktopAbCd.classList.toggle('active', active);
     this.touchAbCd.textContent = text;
     this.touchAbCd.classList.toggle('active', active);
+  }
+
+  setTrappedState(trapped: boolean, taps: number, target: number): void {
+    this.escapePrompt.classList.toggle('hidden', !trapped);
+    const pct = target > 0 ? Math.min(100, Math.round((taps / target) * 100)) : 0;
+    this.escapeFill.style.width = `${pct}%`;
+  }
+
+  showToast(message: string, durationMs = 3200): void {
+    this.toastBanner.textContent = message;
+    this.toastBanner.classList.remove('hidden');
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toastBanner.classList.add('hidden');
+      this.toastTimer = null;
+    }, durationMs);
   }
 }

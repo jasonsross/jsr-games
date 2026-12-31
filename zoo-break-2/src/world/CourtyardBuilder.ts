@@ -15,6 +15,7 @@ export interface CourtyardWorld {
   keyMesh: THREE.Group;
   keyPos: THREE.Vector3;
   rescuePadPos: THREE.Vector3;
+  rescueTriggerPos: THREE.Vector3;
   rescueRingMesh: THREE.Mesh;
   exitGatePos: THREE.Vector3;
   bananaPeelTemplate: THREE.Object3D | null;
@@ -24,6 +25,7 @@ export interface CourtyardWorld {
   isInPond: (x: number, z: number) => boolean;
   constrainToWalkable: (pos: THREE.Vector3, radius: number, allowPond: boolean, allowExitGate: boolean) => void;
   setGateOpen: (open: boolean) => void;
+  setRescueGateOpen: (open: boolean) => void;
   setReducedMotion: (reduced: boolean) => void;
   update: (dt: number, elapsed: number) => void;
 }
@@ -376,8 +378,9 @@ export async function buildCourtyardWorld(
   addPathCurbSide(group, 3.0, 2.4, 4.7, 4.8, 1.32, 1, pathCurbGeo, curbMat);
 
   // 5. Load all 16 sculpted Blender Option C courtyard & foliage GLBs in parallel!
+  const ASSET_VER = 'v2';
   const loadModel = async (file: string): Promise<THREE.Object3D> => {
-    const gltf = await gltfLoader.loadAsync(`./models/courtyard/${file}`);
+    const gltf = await gltfLoader.loadAsync(`./models/courtyard/${file}?v=${ASSET_VER}`);
     enableShadows(gltf.scene, true, true);
     return gltf.scene;
   };
@@ -693,8 +696,8 @@ export async function buildCourtyardWorld(
     [-14.6, -1.6, 1.14, 1.7],
     [-14.4, 4.8, 1.12, 2.9],
     [-8.4, -12.4, 1.16, 4.1],
-    [11.6, 9.4, 1.22, 0.8],
-    [13.0, 2.2, 1.16, 2.2],
+    [14.8, 10.2, 1.20, 0.8],
+    [14.2, 2.2, 1.14, 2.2],
     [12.0, -6.2, 1.18, 3.5],
     [8.2, -12.6, 1.15, 5.1],
     [-2.4, -12.6, 1.12, 1.2],
@@ -757,25 +760,113 @@ export async function buildCourtyardWorld(
   keyMesh.add(keyGroundRing);
   group.add(keyMesh);
 
-  // --- East Garden Rescue Pad across the Arched Wooden Bridge (rescue Elephant!) ---
+  // --- East Garden Rescue Pen across the Arched Wooden Bridge (rescue Elephant!) ---
   const cosB = Math.cos(BRIDGE_YAW);
   const sinB = Math.sin(BRIDGE_YAW);
-  // Exact world endpoints of the arched bridge deck derived from BRIDGE_CENTER + BRIDGE_YAW + BRIDGE_HALF_LEN!
   const bridgeWestX = BRIDGE_CENTER.x - BRIDGE_HALF_LEN * cosB;
   const bridgeWestZ = BRIDGE_CENTER.z + BRIDGE_HALF_LEN * sinB;
   const bridgeEastX = BRIDGE_CENTER.x + BRIDGE_HALF_LEN * cosB;
   const bridgeEastZ = BRIDGE_CENTER.z - BRIDGE_HALF_LEN * sinB;
 
-  const rescuePadPos = new THREE.Vector3(bridgeEastX + 1.15 * cosB, 0.0, bridgeEastZ - 1.15 * sinB);
+  // Elephant waits inside a cute visible wooden-post & iron-bar pen; release latch sits right on the bridge landing
+  const rescueTriggerPos = new THREE.Vector3(bridgeEastX + 0.92 * cosB, 0.0, bridgeEastZ - 0.92 * sinB);
+  const rescuePadPos = new THREE.Vector3(bridgeEastX + 2.55 * cosB, 0.0, bridgeEastZ - 2.55 * sinB);
+
+  const penGroup = new THREE.Group();
+  penGroup.position.copy(rescuePadPos);
+  penGroup.rotation.y = BRIDGE_YAW;
+
+  const woodPostMat = new THREE.MeshStandardMaterial({ color: 0x8b5a34, roughness: 0.85 });
+  const penRailMat = new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.45, metalness: 0.62 });
+  const penFloorMat = new THREE.MeshStandardMaterial({ color: 0xd9c298, roughness: 0.92 });
+  const penFloor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 2.5), penFloorMat);
+  penFloor.position.y = 0.04;
+  penFloor.receiveShadow = true;
+  penGroup.add(penFloor);
+
+  // 4 corner timber posts
+  const penHalf = 1.22;
+  const postGeo = new THREE.BoxGeometry(0.18, 1.48, 0.18);
+  for (const sx of [-penHalf, penHalf]) {
+    for (const sz of [-penHalf, penHalf]) {
+      const post = new THREE.Mesh(postGeo, woodPostMat);
+      post.position.set(sx, 0.74, sz);
+      post.castShadow = true;
+      post.receiveShadow = true;
+      penGroup.add(post);
+    }
+  }
+
+  // 3 closed fence sides (back +X, north -Z, south +Z)
+  const addPenWall = (x: number, z: number, len: number, rotY: number) => {
+    const wGroup = new THREE.Group();
+    wGroup.position.set(x, 0, z);
+    wGroup.rotation.y = rotY;
+    for (const ry of [0.38, 1.18]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), woodPostMat);
+      rail.position.y = ry;
+      rail.castShadow = true;
+      wGroup.add(rail);
+    }
+    const barCount = 5;
+    for (let i = 0; i < barCount; i++) {
+      const bx = -len * 0.42 + (i / (barCount - 1)) * len * 0.84;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.82, 6), penRailMat);
+      bar.position.set(bx, 0.78, 0);
+      bar.castShadow = true;
+      wGroup.add(bar);
+    }
+    penGroup.add(wGroup);
+  };
+  addPenWall(penHalf, 0, penHalf * 2, Math.PI / 2); // back wall (+X)
+  addPenWall(0, -penHalf, penHalf * 2, 0); // side wall (-Z)
+  addPenWall(0, penHalf, penHalf * 2, 0); // side wall (+Z)
+
+  // Front swinging gate (-X side, facing the bridge!) pivoted at (-penHalf, 0, -penHalf)
+  const rescueGatePivot = new THREE.Group();
+  rescueGatePivot.position.set(-penHalf, 0, -penHalf);
+  const gateWidth = penHalf * 2 - 0.12;
+  for (const ry of [0.42, 1.16]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, gateWidth), woodPostMat);
+    rail.position.set(0, ry, gateWidth * 0.5 + 0.06);
+    rail.castShadow = true;
+    rescueGatePivot.add(rail);
+  }
+  for (let i = 0; i < 4; i++) {
+    const bz = 0.28 + (i / 3) * (gateWidth - 0.44);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 6), penRailMat);
+    bar.position.set(0, 0.78, bz);
+    bar.castShadow = true;
+    rescueGatePivot.add(bar);
+  }
+
+  // Bright golden padlock on the gate center so kids immediately know to unlock Elephant!
+  const rescuePadlock = new THREE.Group();
+  rescuePadlock.position.set(-0.08, 0.88, penHalf);
+  const lockBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.28, 0.26),
+    new THREE.MeshStandardMaterial({ color: 0xffd32a, roughness: 0.28, metalness: 0.65, emissive: 0x553b00 })
+  );
+  const lockShackle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.09, 0.028, 8, 16, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xdce4ec, roughness: 0.25, metalness: 0.82 })
+  );
+  lockShackle.position.y = 0.14;
+  lockShackle.rotation.y = Math.PI / 2;
+  rescuePadlock.add(lockBody, lockShackle);
+  rescueGatePivot.add(rescuePadlock);
+  penGroup.add(rescueGatePivot);
+  group.add(penGroup);
+
   const rescueRingMat = new THREE.MeshBasicMaterial({
     color: 0x55efc4,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.82,
     side: THREE.DoubleSide,
   });
-  const rescueRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.08, 32), rescueRingMat);
+  const rescueRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.96, 32), rescueRingMat);
   rescueRingMesh.rotation.x = -Math.PI / 2;
-  rescueRingMesh.position.set(rescuePadPos.x, 0.03, rescuePadPos.z);
+  rescueRingMesh.position.set(rescueTriggerPos.x, 0.04, rescueTriggerPos.z);
   group.add(rescueRingMesh);
 
   // --- Spatial Height, Bridge, Pond & Strict Walkable Pathway Constraints ---
@@ -922,6 +1013,8 @@ export async function buildCourtyardWorld(
   // --- Gate open animation state ---
   let gateTargetOpen = false;
   let gateAngle = 0;
+  let rescueGateTargetOpen = false;
+  let rescueGateAngle = 0;
   let motionScale = 1.0;
 
   return {
@@ -931,6 +1024,7 @@ export async function buildCourtyardWorld(
     keyMesh,
     keyPos,
     rescuePadPos,
+    rescueTriggerPos,
     rescueRingMesh,
     exitGatePos,
     bananaPeelTemplate: bananaPeelModel,
@@ -941,6 +1035,10 @@ export async function buildCourtyardWorld(
     constrainToWalkable,
     setGateOpen: (open: boolean) => {
       gateTargetOpen = open;
+    },
+    setRescueGateOpen: (open: boolean) => {
+      rescueGateTargetOpen = open;
+      rescuePadlock.visible = !open;
     },
     setReducedMotion: (reduced: boolean) => {
       motionScale = reduced ? 0.15 : 1.0;
@@ -963,12 +1061,17 @@ export async function buildCourtyardWorld(
       if (rescueRingMesh.visible) {
         const rp = 0.92 + Math.sin(elapsed * 3.2 * motionScale) * 0.10;
         rescueRingMesh.scale.setScalar(rp);
+        rescuePadlock.position.y = 0.88 + Math.sin(elapsed * 3.8 * motionScale) * 0.05;
       }
 
       const targetAngle = gateTargetOpen ? 1.82 : 0.0;
       gateAngle += (targetAngle - gateAngle) * Math.min(1, dt * 4.5);
       leftGatePivot.rotation.y = gateAngle;
       rightGatePivot.rotation.y = -gateAngle;
+
+      const rTarget = rescueGateTargetOpen ? -1.95 : 0.0;
+      rescueGateAngle += (rTarget - rescueGateAngle) * Math.min(1, dt * 5.2);
+      rescueGatePivot.rotation.y = rescueGateAngle;
     },
   };
 }

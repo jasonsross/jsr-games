@@ -133,6 +133,11 @@ async function bootstrap(): Promise<void> {
       if (status !== 'playing' || !entities) return;
       entities.triggerAbility();
     },
+    onEscapeTap: () => {
+      sfx.unlock();
+      if (status !== 'playing' || !entities) return;
+      entities.tapEscape();
+    },
     onPauseToggle: () => {
       if (status === 'playing') {
         status = 'paused';
@@ -184,6 +189,7 @@ async function bootstrap(): Promise<void> {
     },
     onAnimalRescued: () => {
       hud.setUnlockedAnimals(entities!.unlockedAnimals, true);
+      hud.showToast('🐘 Elephant broke free & joined your squad!');
       sfx.playKeyPickup();
     },
     onKeeperStateChange: (state) => {
@@ -194,6 +200,14 @@ async function bootstrap(): Promise<void> {
       hud.setNetEscapes(rem, maxEscapes);
       if (rem < prevNetEscapes) sfx.playNetEscape();
       prevNetEscapes = rem;
+    },
+    onTrappedChange: (trapped, taps, target) => {
+      hud.setTrappedState(trapped, taps, target);
+      if (trapped) sfx.playChase();
+    },
+    onEscapeTap: (taps, target) => {
+      hud.setTrappedState(taps < target, taps, target);
+      sfx.playSwitch();
     },
     onAbilityTriggered: (id) => {
       if (id === 'monkey') sfx.playPeelDrop();
@@ -370,9 +384,9 @@ async function bootstrap(): Promise<void> {
       entities!.update(dt, totalTime, worldMoveX, worldMoveZ);
       hud.setAbilityCooldown(entities!.abilityCooldowns[entities!.activeAnimal]);
 
-      // Smoothly follow hero while keeping the central fountain & courtyard richly framed
-      const desiredX = THREE.MathUtils.clamp(entities!.playerPos.x * 0.72, -6.2, 6.2);
-      const desiredZ = THREE.MathUtils.clamp(entities!.playerPos.z * 0.72, -5.8, 5.8);
+      // Smoothly follow hero while clearly framing the East Garden Rescue Pen across the bridge
+      const desiredX = THREE.MathUtils.clamp(entities!.playerPos.x * 0.82, -7.5, 9.6);
+      const desiredZ = THREE.MathUtils.clamp(entities!.playerPos.z * 0.82, -6.5, 7.8);
       camTarget.x += (desiredX - camTarget.x) * Math.min(1, dt * 4.5);
       camTarget.z += (desiredZ - camTarget.z) * Math.min(1, dt * 4.5);
       camTarget.y = 0.55;
