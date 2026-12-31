@@ -3,8 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ObstacleBox, ObstacleCircle } from '../types';
 import {
   createCourtyardTerrainMaterial,
+  createFountainWaterMaterial,
   createStylizedWaterMaterial,
-  type WaterUniforms,
+  createWaterStreamMaterial,
 } from './Shaders';
 
 export interface CourtyardWorld {
@@ -299,7 +300,7 @@ export async function buildCourtyardWorld(
   const group = new THREE.Group();
   const obstaclesCircle: ObstacleCircle[] = [];
   const obstaclesBox: ObstacleBox[] = [];
-  const waterUniformsList: WaterUniforms[] = [];
+  const waterUniformsList: { uTime: { value: number }; uMotionScale: { value: number } }[] = [];
 
   // 1. Load our 3D-relief Option C painterly Albedo + Tangent Normal maps
   const grassTex = loadRepeatTexture(texLoader, './textures/grass.png', true);
@@ -419,10 +420,62 @@ export async function buildCourtyardWorld(
     loadModel('pond_rocks.glb'),
   ]);
 
-  // --- Central Carved Stone Fountain (Meshy T3 sculpt has cohesive water built-in; no disconnected overlay!) ---
+  // --- Central Carved Dry Stone Fountain + Precision-Fitted Three.js Animated Water ---
   fountainModel.position.set(0, 0, 0);
   group.add(fountainModel);
   obstaclesCircle.push({ x: 0, z: 0, r: 2.30, blocksSight: true });
+
+  // Lower basin water (Blender-measured inner stone wall r≈1.75m, rim y=0.78m, floor y=0.28m)
+  const lowerBasinWater = createFountainWaterMaterial({ splashRadiusNorm: 0.74, opacity: 0.84 });
+  waterUniformsList.push(lowerBasinWater.uniforms);
+  const lowerWaterMesh = new THREE.Mesh(new THREE.CircleGeometry(1.78, 48), lowerBasinWater.material);
+  lowerWaterMesh.rotation.x = -Math.PI / 2;
+  lowerWaterMesh.position.set(0, 0.60, 0);
+  lowerWaterMesh.renderOrder = 3;
+  group.add(lowerWaterMesh);
+
+  // Upper stone dish water (Blender-measured inner dish wall r≈0.86m, rim y=2.56m, floor y=2.05m)
+  const upperBasinWater = createFountainWaterMaterial({ splashRadiusNorm: 0.62, opacity: 0.86 });
+  waterUniformsList.push(upperBasinWater.uniforms);
+  const upperWaterMesh = new THREE.Mesh(new THREE.CircleGeometry(0.87, 36), upperBasinWater.material);
+  upperWaterMesh.rotation.x = -Math.PI / 2;
+  upperWaterMesh.position.set(0, 2.41, 0);
+  upperWaterMesh.renderOrder = 3;
+  group.add(upperWaterMesh);
+
+  // Flowing parabolic water streams (scrolling aqua + foam shader)
+  const streamShader = createWaterStreamMaterial();
+  waterUniformsList.push(streamShader.uniforms);
+
+  // 4 gentle arcs from top lotus finial (y≈3.08) into upper stone dish (r=0.54, y=2.39)
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(ca * 0.14, 3.06, sa * 0.14),
+      new THREE.Vector3(ca * 0.36, 3.24, sa * 0.36),
+      new THREE.Vector3(ca * 0.54, 2.38, sa * 0.54)
+    );
+    const arcMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.026, 8, false), streamShader.material);
+    arcMesh.renderOrder = 4;
+    group.add(arcMesh);
+  }
+
+  // 6 gentle spillover arcs from upper rim (r=0.96, y=2.48) into lower basin splash ring (r=1.32, y=0.58)
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(ca * 0.94, 2.47, sa * 0.94),
+      new THREE.Vector3(ca * 1.24, 2.12, sa * 1.24),
+      new THREE.Vector3(ca * 1.32, 0.58, sa * 1.32)
+    );
+    const arcMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, 0.032, 8, false), streamShader.material);
+    arcMesh.renderOrder = 4;
+    group.add(arcMesh);
+  }
 
   // --- Sunken Rocky Pond Basin + Shimmering Water + Full-Span Arched Bridge + Sculpted Pond Rocks ---
   pondBasinModel.position.set(POND_CENTER.x, 0.0, POND_CENTER.y);
