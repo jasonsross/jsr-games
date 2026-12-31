@@ -15,6 +15,8 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
+from bpy_compat import action_fcurves
+
 
 # ---------------------------------------------------------------------------
 # Scene lifecycle
@@ -1019,7 +1021,7 @@ def add_pose_action(
                 pb.keyframe_insert(data_path="rotation_euler", frame=frame)
 
     # Smooth interpolation on all F-curves
-    for fc in action.fcurves:
+    for fc in action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.interpolation = "BEZIER"
             kp.handle_left_type = "AUTO_CLAMPED"

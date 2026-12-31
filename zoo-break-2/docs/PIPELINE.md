@@ -12,7 +12,7 @@ python art/blender/courtyard/build_courtyard_assets.py
 - Scripts find their folders through `art/blender/zb2_paths.py`, so they work from any checkout.
 - Scripts that read raw files look in `art/raw/` (not in git), or the folder in `ZB2_RAW`. Download what you need from Drive `gamedev/zoobreak/assets/`.
 - Scripts write straight to `public/models/`. Check `git diff --stat` afterwards.
-- They were written for Blender 4.0. On 5.3 the golden key and flowerbed builds work, but the character animation scripts stop with an error (`action.fcurves` was removed) and need updating.
+- They run on Blender 5.3 (`bpy` 5.3.1). Differences from the original 4.0 are handled in `art/blender/bpy_compat.py`. All character scripts were rebuilt and matched the live models. Of the courtyard scripts, only the golden key and flowerbed builds have been run.
 
 ## Where files live
 
@@ -55,19 +55,20 @@ Fix it at the earliest step we own, then rebuild. Never patch only the finished 
 
 **If Meshy makes a replacement:** save it to Drive under a new name, point `raw` and the script at it, and re-check every fix, because a repaired texture only fits the model it was made for. Delete the old Drive file once the new model is approved.
 
-**Until the character scripts run on current Blender,** the finished character files are the only complete copy of our animation work. For an urgent fix, use a small script that changes only the affected part (as `tools/close-loops.mjs` does), and record it in the model's `note` in `art/assets.json`.
+**Rebuilding a character:** put its raw files from Drive in `art/raw/`, then run its script (the `source` field in `art/assets.json`), `optimize_glbs.py` and `close-loops.mjs`, in that order. The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`, so rebuild Zookeeper Male 1 first.
 
 ## After any asset change
 
 ```
 python art/blender/optimize_glbs.py   # compress textures to WebP
+node tools/close-loops.mjs            # characters only: close Walk and Run loops
 npm run assets                        # check everything, refresh ASSETS.md
 npm run build
 ```
 
 `npm run assets` fails on unlisted or missing models, missing clips, loops that jump, or models over budget (20,000 triangles, 2048 px textures, 1.7 MB). List a new model in `art/assets.json` first.
 
-If it reports a Walk or Run loop that jumps, run `node tools/close-loops.mjs`. Meshy clips are 30 fps, and exporting at 24 fps cuts off the last part-frame; the tool puts the closing pose back without touching anything else.
+`close-loops.mjs` is needed after every character rebuild: Meshy clips are 30 fps, and exporting at 24 fps cuts off the last part-frame. The tool puts the closing pose back without touching anything else.
 
 ## Which tool for what
 

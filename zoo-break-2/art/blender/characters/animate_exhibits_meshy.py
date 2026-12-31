@@ -10,8 +10,8 @@
 import io
 import math
 import pathlib
-import bmesh
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from PIL import Image, ImageDraw, ImageFilter
@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
+from bpy_compat import action_fcurves, shade_smooth_by_angle
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -128,7 +129,7 @@ def build_seamless_clip(arm: bpy.types.Object, clip_name: str, num_frames: int, 
             pb.keyframe_insert(data_path="location", frame=f)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=f)
 
-    for fc in action.fcurves:
+    for fc in action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
 
@@ -367,7 +368,7 @@ def heal_lion_ear_dark_spot(mesh: bpy.types.Object) -> None:
     bpy.context.view_layer.objects.active = mesh
     if mesh.data.has_custom_normals:
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    bpy.ops.object.shade_smooth(use_auto_smooth=True, auto_smooth_angle=math.radians(45.0))
+    shade_smooth_by_angle(math.radians(45.0))
 
     mmat = bpy.data.materials.new("LionManePlugMat")
     mmat.use_nodes = True

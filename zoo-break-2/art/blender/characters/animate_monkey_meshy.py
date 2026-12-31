@@ -24,6 +24,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
+from bpy_compat import action_fcurves
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -333,7 +334,7 @@ def build_seamless_clip(arm: bpy.types.Object, clip_name: str, num_frames: int, 
             pb.keyframe_insert(data_path="rotation_quaternion", frame=f)
 
     # Set ALL keyframe interpolations to LINEAR (eliminates Blender's Bezier loop-wrap pause!)
-    for fc in action.fcurves:
+    for fc in action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
 
