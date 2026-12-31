@@ -266,6 +266,12 @@ export class HudController {
     this.escapePrompt.classList.toggle('hidden', !trapped);
     const pct = target > 0 ? Math.min(100, Math.round((taps / target) * 100)) : 0;
     this.escapeFill.style.width = `${pct}%`;
+    if (trapped) {
+      this.squadBar.classList.add('hidden');
+      this.touchControls.classList.add('hidden');
+    } else {
+      this.updateTouchVisibility();
+    }
   }
 
   showToast(message: string, durationMs = 3200): void {
