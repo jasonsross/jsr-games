@@ -13,9 +13,12 @@ export interface CourtyardWorld {
   obstaclesBox: ObstacleBox[];
   keyMesh: THREE.Group;
   keyPos: THREE.Vector3;
+  rescuePadPos: THREE.Vector3;
+  rescueRingMesh: THREE.Mesh;
   exitGatePos: THREE.Vector3;
   bananaPeelTemplate: THREE.Object3D | null;
   getGroundHeight: (x: number, z: number) => number;
+  getGroundSlope: (x: number, z: number, dirX: number, dirZ: number) => number;
   isOnBridge: (x: number, z: number) => boolean;
   isInPond: (x: number, z: number) => boolean;
   constrainToWalkable: (pos: THREE.Vector3, radius: number, allowPond: boolean, allowExitGate: boolean) => void;
@@ -24,15 +27,18 @@ export interface CourtyardWorld {
   update: (dt: number, elapsed: number) => void;
 }
 
-const BRIDGE_CENTER = new THREE.Vector3(6.6, 0.0, 5.7);
-const BRIDGE_YAW = -0.35; // radians around Y
-const BRIDGE_HALF_LEN = 2.35;
-const BRIDGE_HALF_WID = 1.05;
-const BRIDGE_ARCH_H = 0.58;
+// Unified Bridge + Pond geometry (single source of truth so footings sit solidly on BOTH dry banks!)
+const BRIDGE_CENTER = new THREE.Vector3(6.8, 0.0, 5.4);
+const BRIDGE_YAW = -0.35; // radians around Y (Three.js right-handed rotation)
+const BRIDGE_SCALE_X = 1.42; // 4.95m * 1.42 = 7.03m full bank-to-bank span!
+const BRIDGE_SCALE_Y = 0.92;
+const BRIDGE_SCALE_Z = 0.98;
+const BRIDGE_HALF_LEN = 2.48 * BRIDGE_SCALE_X; // 3.52m half-span
+const BRIDGE_HALF_WID = 1.02 * BRIDGE_SCALE_Z; // 1.00m walkable inner deck half-width
 
-const POND_CENTER = new THREE.Vector2(6.6, 5.7);
-const POND_RX = 4.35;
-const POND_RZ = 3.25;
+const POND_CENTER = new THREE.Vector2(6.8, 5.4);
+const POND_RX = 3.15; // 6.30m wide — bridge's 7.03m span cleanly clears both banks!
+const POND_RZ = 2.45;
 
 // Matches boardwalk_exhibit.glb exact Blender->Three.js footprint!
 const BOARDWALK = {
@@ -392,6 +398,7 @@ export async function buildCourtyardWorld(
     flowerBedModel,
     boardwalkExhibitModel,
     pondBasinModel,
+    pondRocksModel,
   ] = await Promise.all([
     loadModel('fountain.glb'),
     loadModel('bridge.glb'),
@@ -409,63 +416,17 @@ export async function buildCourtyardWorld(
     loadModel('flower_bed.glb'),
     loadModel('boardwalk_exhibit.glb'),
     loadModel('pond_basin.glb'),
+    loadModel('pond_rocks.glb'),
   ]);
 
-  // --- Central 3-Tier Carved Fountain + Shimmering Water & Animated Water Streams ---
+  // --- Central Carved Stone Fountain (Meshy T3 sculpt has cohesive water built-in; no disconnected overlay!) ---
   fountainModel.position.set(0, 0, 0);
   group.add(fountainModel);
   obstaclesCircle.push({ x: 0, z: 0, r: 2.30, blocksSight: true });
 
-  const fountainWater = createStylizedWaterMaterial({
-    shallowHex: '#7ad8dc',
-    deepHex: '#358da3',
-    opacity: 0.92,
-    rippleStrength: 0.014,
-  });
-  waterUniformsList.push(fountainWater.uniforms);
-
-  const fMainWater = new THREE.Mesh(new THREE.CircleGeometry(1.94, 32), fountainWater.material);
-  fMainWater.rotation.x = -Math.PI / 2;
-  fMainWater.position.y = 0.56;
-  group.add(fMainWater);
-
-  const fMidWater = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), fountainWater.material);
-  fMidWater.rotation.x = -Math.PI / 2;
-  fMidWater.position.y = 1.46;
-  group.add(fMidWater);
-
-  const fTopWater = new THREE.Mesh(new THREE.CircleGeometry(0.46, 20), fountainWater.material);
-  fTopWater.rotation.x = -Math.PI / 2;
-  fTopWater.position.y = 2.07;
-  group.add(fTopWater);
-
-  const streamMat = new THREE.MeshStandardMaterial({
-    color: 0xdff8fa,
-    emissive: 0x8cdbe2,
-    emissiveIntensity: 0.25,
-    transparent: true,
-    opacity: 0.62,
-    roughness: 0.15,
-  });
-  const fountainPlume = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), streamMat);
-  fountainPlume.position.set(0, 2.42, 0);
-  group.add(fountainPlume);
-
-  const waterArcs: THREE.Mesh[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(Math.cos(a) * 0.96, 1.48, Math.sin(a) * 0.96),
-      new THREE.Vector3(Math.cos(a) * 1.38, 1.32, Math.sin(a) * 1.38),
-      new THREE.Vector3(Math.cos(a) * 1.44, 0.56, Math.sin(a) * 1.44)
-    );
-    const arcMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.045, 6, false), streamMat);
-    group.add(arcMesh);
-    waterArcs.push(arcMesh);
-  }
-
-  // --- Sunken Rocky Pond Basin + Shimmering Water + Arched Wooden Bridge + Lily Pads + Cattails ---
+  // --- Sunken Rocky Pond Basin + Shimmering Water + Full-Span Arched Bridge + Sculpted Pond Rocks ---
   pondBasinModel.position.set(POND_CENTER.x, 0.0, POND_CENTER.y);
+  pondBasinModel.scale.set(0.75, 1.0, 0.78);
   group.add(pondBasinModel);
 
   const pondWater = createStylizedWaterMaterial({
@@ -483,19 +444,20 @@ export async function buildCourtyardWorld(
   pondMesh.position.set(POND_CENTER.x, -0.10, POND_CENTER.y);
   group.add(pondMesh);
 
+  // Full bank-to-bank arched wooden bridge (7.03m span cleanly anchors BOTH stone footings on dry ground!)
   bridgeModel.position.copy(BRIDGE_CENTER);
   bridgeModel.rotation.y = BRIDGE_YAW;
+  bridgeModel.scale.set(BRIDGE_SCALE_X, BRIDGE_SCALE_Y, BRIDGE_SCALE_Z);
   group.add(bridgeModel);
 
   const lilyMat = new THREE.MeshStandardMaterial({ color: 0x6ba644, roughness: 0.72 });
   const lilyPositions: [number, number, number][] = [
-    [4.4, 5.1, 0.44],
-    [4.0, 5.9, 0.34],
-    [8.5, 4.5, 0.48],
-    [9.1, 5.3, 0.36],
-    [5.5, 7.6, 0.42],
-    [6.5, 8.0, 0.32],
-    [7.8, 7.4, 0.38],
+    [5.1, 4.1, 0.38],
+    [4.6, 5.7, 0.32],
+    [8.2, 4.0, 0.42],
+    [8.7, 4.9, 0.34],
+    [6.0, 7.0, 0.38],
+    [7.4, 7.1, 0.34],
   ];
   const lilyMeshes: THREE.Mesh[] = [];
   lilyPositions.forEach(([lx, lz, lr], idx) => {
@@ -508,30 +470,19 @@ export async function buildCourtyardWorld(
     lilyMeshes.push(pad);
   });
 
-  // Cattails & reeds around the rocky shoreline
-  const reedMat = new THREE.MeshStandardMaterial({ color: 0x5c8c38, roughness: 0.8 });
-  const cattailTopMat = new THREE.MeshStandardMaterial({ color: 0x6b3f24, roughness: 0.85 });
-  const reedClusters: [number, number][] = [
-    [3.1, 6.2],
-    [8.8, 3.3],
-    [9.9, 6.7],
-    [4.9, 8.4],
+  // Sculpted Meshy T3 Pond Rocks & Cattails clusters nestled along the banks
+  const rockSpots: [number, number, number, number][] = [
+    [4.2, 6.7, 0.95, 0.6],
+    [8.8, 3.2, 1.05, 2.4],
+    [9.4, 7.2, 0.92, 4.1],
+    [5.8, 7.9, 0.88, 1.3],
   ];
-  reedClusters.forEach(([rx, rz]) => {
-    for (let k = 0; k < 5; k++) {
-      const ox = (k - 2) * 0.14;
-      const oz = ((k % 2) - 0.5) * 0.16;
-      const h = 0.90 + (k % 3) * 0.24;
-      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, h, 6), reedMat);
-      stalk.position.set(rx + ox, h * 0.46, rz + oz);
-      stalk.rotation.z = (k - 2) * 0.07;
-      group.add(stalk);
-      if (k % 2 === 0) {
-        const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.20, 4, 8), cattailTopMat);
-        head.position.set(rx + ox, h * 0.86, rz + oz);
-        group.add(head);
-      }
-    }
+  rockSpots.forEach(([rx, rz, sc, rotY]) => {
+    const r = pondRocksModel.clone();
+    r.position.set(rx, -0.04, rz);
+    r.rotation.y = rotY;
+    r.scale.setScalar(sc);
+    group.add(r);
   });
 
   // --- Sculpted NW Elevated Wooden Boardwalk + Slatted Railings + Stairs + Beveled Stone Exhibit Walls ---
@@ -753,10 +704,31 @@ export async function buildCourtyardWorld(
   keyMesh.add(keyGroundRing);
   group.add(keyMesh);
 
-  // --- Spatial Height, Bridge, Pond & Strict Walkable Pathway Constraints ---
-  const cosB = Math.cos(-BRIDGE_YAW);
-  const sinB = Math.sin(-BRIDGE_YAW);
+  // --- East Garden Rescue Pad across the Arched Wooden Bridge (rescue Elephant!) ---
+  const cosB = Math.cos(BRIDGE_YAW);
+  const sinB = Math.sin(BRIDGE_YAW);
+  // Exact world endpoints of the arched bridge deck derived from BRIDGE_CENTER + BRIDGE_YAW + BRIDGE_HALF_LEN!
+  const bridgeWestX = BRIDGE_CENTER.x - BRIDGE_HALF_LEN * cosB;
+  const bridgeWestZ = BRIDGE_CENTER.z + BRIDGE_HALF_LEN * sinB;
+  const bridgeEastX = BRIDGE_CENTER.x + BRIDGE_HALF_LEN * cosB;
+  const bridgeEastZ = BRIDGE_CENTER.z - BRIDGE_HALF_LEN * sinB;
 
+  const rescuePadPos = new THREE.Vector3(bridgeEastX + 1.15 * cosB, 0.0, bridgeEastZ - 1.15 * sinB);
+  const rescueRingMat = new THREE.MeshBasicMaterial({
+    color: 0x55efc4,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+  });
+  const rescueRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.08, 32), rescueRingMat);
+  rescueRingMesh.rotation.x = -Math.PI / 2;
+  rescueRingMesh.position.set(rescuePadPos.x, 0.03, rescuePadPos.z);
+  group.add(rescueRingMesh);
+
+  // --- Spatial Height, Bridge, Pond & Strict Walkable Pathway Constraints ---
+  // Inverse of Three.js Y-rotation by BRIDGE_YAW:
+  //   wx = lx * cos(yaw) + lz * sin(yaw), wz = -lx * sin(yaw) + lz * cos(yaw)
+  // => lx = dx * cos(yaw) - dz * sin(yaw), lz = dx * sin(yaw) + dz * cos(yaw)
   const toBridgeLocal = (x: number, z: number) => {
     const dx = x - BRIDGE_CENTER.x;
     const dz = z - BRIDGE_CENTER.z;
@@ -779,11 +751,18 @@ export async function buildCourtyardWorld(
   };
 
   const getGroundHeight = (x: number, z: number): number => {
-    // 1. Arched wooden footbridge deck
+    // 1. Arched wooden footbridge deck — matches bridge.glb's exact measured plank curve!
     const { lx, lz } = toBridgeLocal(x, z);
-    if (Math.abs(lx) <= BRIDGE_HALF_LEN + 0.25 && Math.abs(lz) <= BRIDGE_HALF_WID + 0.15) {
-      const u = Math.max(-1, Math.min(1, lx / BRIDGE_HALF_LEN));
-      return BRIDGE_ARCH_H * Math.max(0, 1 - u * u) + 0.08;
+    const rampHalf = BRIDGE_HALF_LEN + 0.35;
+    if (Math.abs(lx) <= rampHalf && Math.abs(lz) <= BRIDGE_HALF_WID + 0.18) {
+      const absL = Math.abs(lx);
+      if (absL <= BRIDGE_HALF_LEN) {
+        const u = Math.min(1, absL / BRIDGE_HALF_LEN);
+        return (0.14 + 0.80 * Math.sqrt(Math.max(0, 1 - u * u))) * BRIDGE_SCALE_Y;
+      }
+      // Smooth entry/exit stone-footing ramp down to y = 0
+      const t = 1 - (absL - BRIDGE_HALF_LEN) / 0.35;
+      return 0.14 * BRIDGE_SCALE_Y * Math.max(0, Math.min(1, t));
     }
 
     // 2. Elevated NW wooden boardwalk + wooden stairs into plaza!
@@ -809,20 +788,27 @@ export async function buildCourtyardWorld(
     return 0;
   };
 
-  // Walkable path shapes matching the exact stone curbs, boardwalk railings & arched bridge!
+  const getGroundSlope = (x: number, z: number, dirX: number, dirZ: number): number => {
+    const eps = 0.28;
+    const h0 = getGroundHeight(x - dirX * eps, z - dirZ * eps);
+    const h1 = getGroundHeight(x + dirX * eps, z + dirZ * eps);
+    return Math.atan2(h1 - h0, eps * 2);
+  };
+
+  // Walkable path shapes derived directly from the plaza, boardwalk & exact bridge endpoints!
   const baseCapsules: WalkCapsule[] = [
     // Central circular cobblestone fountain plaza
-    { ax: 0, az: 0, bx: 0, bz: 0, r: 5.05 },
+    { ax: 0, az: 0, bx: 0, bz: 0, r: 5.10 },
     // SW Entry cobblestone walkway
-    { ax: -2.8, az: 3.2, bx: -6.9, bz: 7.3, r: 1.28 },
+    { ax: -2.8, az: 3.2, bx: -6.9, bz: 7.3, r: 1.30 },
     // NE Exit Gate cobblestone walkway (up to closed wrought-iron gate)
-    { ax: 1.5, az: -4.2, bx: 3.1, bz: -8.9, r: 1.38 },
-    // SE Bridge approach walkway from plaza
-    { ax: 3.0, az: 2.4, bx: 4.5, bz: 4.9, r: 1.02 },
-    // Arched wooden bridge deck spanning the pond
-    { ax: 4.5, az: 4.9, bx: 8.7, bz: 6.5, r: 0.88 },
-    // SE garden landing past the bridge
-    { ax: 8.7, az: 6.5, bx: 10.2, bz: 7.2, r: 0.98 },
+    { ax: 1.5, az: -4.2, bx: 3.1, bz: -8.9, r: 1.40 },
+    // SE Bridge approach walkway connecting plaza cleanly to west stone footing
+    { ax: 2.8, az: 2.4, bx: bridgeWestX, bz: bridgeWestZ, r: 1.15 },
+    // Arched wooden bridge deck spanning the pond bank-to-bank
+    { ax: bridgeWestX, az: bridgeWestZ, bx: bridgeEastX, bz: bridgeEastZ, r: 0.92 },
+    // East Garden Rescue landing past the east stone footing
+    { ax: bridgeEastX, az: bridgeEastZ, bx: rescuePadPos.x + 0.5, bz: rescuePadPos.z + 0.2, r: 1.45 },
   ];
 
   const openGateCapsule: WalkCapsule = { ax: 3.1, az: -8.9, bx: 3.2, bz: -13.2, r: 1.35 };
@@ -891,9 +877,12 @@ export async function buildCourtyardWorld(
     obstaclesBox,
     keyMesh,
     keyPos,
+    rescuePadPos,
+    rescueRingMesh,
     exitGatePos,
     bananaPeelTemplate: bananaPeelModel,
     getGroundHeight,
+    getGroundSlope,
     isOnBridge,
     isInPond,
     constrainToWalkable,
@@ -907,12 +896,6 @@ export async function buildCourtyardWorld(
     update: (dt: number, elapsed: number) => {
       waterUniformsList.forEach((u) => (u.uTime.value = elapsed));
 
-      fountainPlume.scale.setScalar(0.88 + Math.sin(elapsed * 7.0 * motionScale) * 0.16);
-      waterArcs.forEach((arc, i) => {
-        const pulse = 0.92 + Math.sin(elapsed * 6.5 * motionScale + i * 1.1) * 0.12;
-        arc.scale.set(pulse, 1, pulse);
-      });
-
       lilyMeshes.forEach((pad, i) => {
         pad.position.y = -0.075 + Math.sin(elapsed * 1.8 * motionScale + i) * 0.012 * motionScale;
       });
@@ -922,6 +905,11 @@ export async function buildCourtyardWorld(
         keyModelHolder.position.y = Math.sin(elapsed * 3.0 * motionScale) * 0.14;
         const ringPulse = 0.92 + Math.sin(elapsed * 3.6 * motionScale) * 0.14;
         keyGroundRing.scale.setScalar(ringPulse);
+      }
+
+      if (rescueRingMesh.visible) {
+        const rp = 0.92 + Math.sin(elapsed * 3.2 * motionScale) * 0.10;
+        rescueRingMesh.scale.setScalar(rp);
       }
 
       const targetAngle = gateTargetOpen ? 1.82 : 0.0;

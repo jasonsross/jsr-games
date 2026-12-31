@@ -25,6 +25,8 @@ export class HudController {
 
   private readonly btnMonkey = document.getElementById('btn-monkey')!;
   private readonly btnPenguin = document.getElementById('btn-penguin')!;
+  private readonly btnElephant = document.getElementById('btn-elephant') as HTMLButtonElement;
+  private readonly elephantSub = document.getElementById('elephant-sub')!;
   private readonly btnAbilityDesktop = document.getElementById('btn-ability-desktop')!;
   private readonly desktopAbIcon = document.getElementById('desktop-ability-icon')!;
   private readonly desktopAbName = document.getElementById('desktop-ability-name')!;
@@ -51,6 +53,8 @@ export class HudController {
 
   private settings: GameSettings;
   private readonly cb: HudCallbacks;
+  private unlockedAnimals: AnimalId[] = ['monkey', 'penguin'];
+  private hasKey = false;
   private joyPointerId: number | null = null;
   private joyOrigin = { x: 0, y: 0 };
   private readonly joyMaxR = 46;
@@ -89,6 +93,7 @@ export class HudController {
 
     this.btnMonkey.addEventListener('click', () => this.cb.onSwitchAnimal('monkey'));
     this.btnPenguin.addEventListener('click', () => this.cb.onSwitchAnimal('penguin'));
+    this.btnElephant.addEventListener('click', () => this.cb.onSwitchAnimal('elephant'));
     this.btnAbilityDesktop.addEventListener('click', () => this.cb.onAbility());
 
     this.touchSwitchBtn.addEventListener('pointerdown', (e) => {
@@ -169,35 +174,70 @@ export class HudController {
     this.pauseOverlay.classList.toggle('visible', paused);
   }
 
-  setWon(won: boolean, elapsedSec = 0): void {
+  setWon(won: boolean, elapsedSec = 0, rescuedElephant = false): void {
     this.winOverlay.classList.toggle('visible', won);
     if (won) {
-      this.winStats.textContent = `Escaped in ${elapsedSec.toFixed(1)}s! Monkey & Penguin make a great team.`;
+      const team = rescuedElephant ? 'Monkey, Penguin & Elephant' : 'Monkey & Penguin';
+      this.winStats.textContent = `Escaped in ${elapsedSec.toFixed(1)}s! ${team} make an awesome squad.`;
+    }
+  }
+
+  setUnlockedAnimals(unlocked: AnimalId[], animateNew = false): void {
+    this.unlockedAnimals = [...unlocked];
+    const hasElephant = unlocked.includes('elephant');
+    this.btnElephant.disabled = !hasElephant;
+    this.btnElephant.classList.toggle('locked', !hasElephant);
+    this.btnElephant.title = hasElephant ? 'Play as Elephant (3)' : 'Rescue Elephant across the bridge! (3)';
+    this.elephantSub.textContent = hasElephant ? '💨 Charge' : '🔒 Bridge';
+    if (animateNew && hasElephant) {
+      this.btnElephant.classList.remove('just-unlocked');
+      void this.btnElephant.offsetWidth;
+      this.btnElephant.classList.add('just-unlocked');
+    }
+    this.refreshGoalBanner();
+  }
+
+  private refreshGoalBanner(): void {
+    const hasElephant = this.unlockedAnimals.includes('elephant');
+    if (this.hasKey) {
+      this.goalIcon.textContent = '🚪';
+      this.goalText.textContent = 'Unlock the Iron Gate!';
+    } else if (hasElephant) {
+      this.goalIcon.textContent = '🗝️';
+      this.goalText.textContent = 'Elephant rescued! Grab the Golden Key!';
+    } else {
+      this.goalIcon.textContent = '🗝️';
+      this.goalText.textContent = 'Grab the Golden Key! (Rescue 🐘 across bridge)';
     }
   }
 
   setActiveAnimal(id: AnimalId): void {
     const stats = ANIMAL_ROSTER[id];
-    const other = ANIMAL_ROSTER[id === 'monkey' ? 'penguin' : 'monkey'];
+    const idx = Math.max(0, this.unlockedAnimals.indexOf(id));
+    const nextId = this.unlockedAnimals[(idx + 1) % this.unlockedAnimals.length];
+    const nextStats = ANIMAL_ROSTER[nextId];
+
     this.btnMonkey.classList.toggle('active', id === 'monkey');
     this.btnPenguin.classList.toggle('active', id === 'penguin');
+    this.btnElephant.classList.toggle('active', id === 'elephant');
     this.desktopAbIcon.textContent = stats.abilityIcon;
     this.desktopAbName.textContent = stats.abilityName;
 
-    this.touchSwitchIcon.textContent = other.emoji;
+    this.touchSwitchIcon.textContent = nextStats.emoji;
     this.touchAbIcon.textContent = stats.abilityIcon;
-    this.touchAbLabel.textContent = id === 'monkey' ? 'Peel' : 'Slide';
+    this.touchAbLabel.textContent = stats.abilityShort;
   }
 
   setKeyCollected(collected: boolean): void {
+    this.hasKey = collected;
     this.keyPill.classList.toggle('collected', collected);
     this.keyText.textContent = collected ? '1 / 1' : '0 / 1';
-    this.goalIcon.textContent = collected ? '🚪' : '🗝️';
-    this.goalText.textContent = collected ? 'Unlock the Iron Gate!' : 'Grab the Golden Key!';
+    this.refreshGoalBanner();
   }
 
-  setNetEscapes(remaining: number): void {
+  setNetEscapes(remaining: number, maxEscapes = 3): void {
     this.heartEls.forEach((el, i) => {
+      el.classList.toggle('hidden', i >= maxEscapes);
       el.classList.toggle('lost', i >= remaining);
     });
   }

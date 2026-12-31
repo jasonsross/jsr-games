@@ -118,12 +118,15 @@ async function bootstrap(): Promise<void> {
   let entities: Phase0Entities | null = null;
   let worldRef: Awaited<ReturnType<typeof buildCourtyardWorld>> | null = null;
 
+  let prevNetEscapes = 3;
+
   const hud = new HudController(settings, {
     onSwitchAnimal: (target) => {
       sfx.unlock();
       if (status !== 'playing' || !entities) return;
-      entities.switchAnimal(target);
-      sfx.playSwitch();
+      if (entities.switchAnimal(target)) {
+        sfx.playSwitch();
+      }
     },
     onAbility: () => {
       sfx.unlock();
@@ -142,9 +145,11 @@ async function bootstrap(): Promise<void> {
     onRestart: () => {
       if (!entities) return;
       runElapsed = 0;
+      prevNetEscapes = 3;
       status = 'playing';
       hud.setPaused(false);
       hud.setWon(false);
+      hud.setUnlockedAnimals(['monkey', 'penguin']);
       hud.setKeyCollected(false);
       entities.reset();
     },
@@ -177,13 +182,18 @@ async function bootstrap(): Promise<void> {
     onAnimalSwitched: (id) => {
       hud.setActiveAnimal(id);
     },
+    onAnimalRescued: () => {
+      hud.setUnlockedAnimals(entities!.unlockedAnimals, true);
+      sfx.playKeyPickup();
+    },
     onKeeperStateChange: (state) => {
       if (state === 'curious') sfx.playCurious();
       else if (state === 'chase') sfx.playChase();
     },
-    onNetEscapesChanged: (rem) => {
-      hud.setNetEscapes(rem);
-      if (rem < 3) sfx.playNetEscape();
+    onNetEscapesChanged: (rem, maxEscapes) => {
+      hud.setNetEscapes(rem, maxEscapes);
+      if (rem < prevNetEscapes) sfx.playNetEscape();
+      prevNetEscapes = rem;
     },
     onAbilityTriggered: (id) => {
       if (id === 'monkey') sfx.playPeelDrop();
@@ -195,10 +205,11 @@ async function bootstrap(): Promise<void> {
     onWin: () => {
       status = 'won';
       sfx.playGateOpen();
-      setTimeout(() => hud.setWon(true, runElapsed), 900);
+      setTimeout(() => hud.setWon(true, runElapsed, entities?.elephantRescued ?? false), 900);
     },
   });
   scene.add(entities.group);
+  hud.setUnlockedAnimals(entities.unlockedAnimals);
   hud.setLoadingProgress(100);
 
   const isInspectMode = new URLSearchParams(window.location.search).get('inspect') === '1';
@@ -280,14 +291,13 @@ async function bootstrap(): Promise<void> {
       if (code === 'Space' || e.key === ' ') {
         entities.triggerAbility();
       } else if (code === 'Tab' || e.key === 'Tab' || code === 'KeyQ' || keyLower === 'q') {
-        entities.switchAnimal();
-        sfx.playSwitch();
+        if (entities.switchAnimal()) sfx.playSwitch();
       } else if (code === 'Digit1' || e.key === '1') {
-        entities.switchAnimal('monkey');
-        sfx.playSwitch();
+        if (entities.switchAnimal('monkey')) sfx.playSwitch();
       } else if (code === 'Digit2' || e.key === '2') {
-        entities.switchAnimal('penguin');
-        sfx.playSwitch();
+        if (entities.switchAnimal('penguin')) sfx.playSwitch();
+      } else if (code === 'Digit3' || e.key === '3') {
+        if (entities.switchAnimal('elephant')) sfx.playSwitch();
       }
     }
     keys.add(code);
@@ -302,11 +312,13 @@ async function bootstrap(): Promise<void> {
     getState: () => ({
       status: isInspectMode ? 'inspect' : status,
       activeAnimal: entities?.activeAnimal,
+      unlockedAnimals: entities?.unlockedAnimals,
+      elephantRescued: entities?.elephantRescued,
       hasKey: entities?.hasKey,
       keeperState: entities?.keeperState,
       playerPos: entities ? { x: entities.playerPos.x, y: entities.playerPos.y, z: entities.playerPos.z } : null,
     }),
-    switchAnimal: (id: 'monkey' | 'penguin') => entities?.switchAnimal(id),
+    switchAnimal: (id: 'monkey' | 'penguin' | 'elephant') => entities?.switchAnimal(id),
     triggerAbility: () => entities?.triggerAbility(),
   };
 
