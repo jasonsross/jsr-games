@@ -1,13 +1,14 @@
 """Author species-authentic all-fours monkey animations directly on Meshy's 30-bone Mixamo skeleton.
 
-Keeps 100% of Meshy's clean auto-rigged skeleton and skin weights, replaces the human-like
-Walk/Run with species-authentic primate locomotion + Idle + Action:
+Keeps Meshy's skeleton but repairs two faults in how the skin is attached: the tail was tied to
+the left shin (it now has six bones of its own), and the lower face was partly tied to the neck
+and shoulders (which turned his smile into a frown). Replaces the human Walk/Run:
   - Idle:   Playful crouched monkey stance, subtle breathing & curious head look-around
-  - Walk:   All-fours primate knuckle-walk (diagonal gait, bent elbows/knees, gentle swagger)
-  - Run:    Angled all-fours monkey bound/gallop (~13° playful body yaw, asymmetric bounding stride)
+  - Walk:   On all fours, hands and feet planted (monkey_gaits.py)
+  - Run:    Bounding gallop made for 4.4 m/s in the game (monkey_gaits.py)
   - Action: Playful banana-peel toss & celebratory mini-hop
 
-All clips are sampled every frame at 24fps from exact 2π-periodic harmonics with LINEAR
+All clips are sampled every frame at 60 fps (the run is too quick for 24). Idle and Action come from exact 2π-periodic harmonics with LINEAR
 interpolation (zero Bezier end-tangent velocity drop -> mathematically seamless loops).
 
 Includes automated 0-token Geometric QA (loop pose/velocity continuity + edge strain)
@@ -25,6 +26,9 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
 from bpy_compat import action_fcurves
+import monkey_gaits
+
+FPS = 60
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -174,103 +178,6 @@ def pose_idle(arm: bpy.types.Object, phase: float) -> None:
     set_leg_world(arm, -1, thigh_fwd_deg=22.0, knee_bend_deg=36.0, splay_out_deg=8.0, ankle_flex_deg=14.0)
 
 
-def pose_walk_all_fours(arm: bpy.types.Object, phase: float) -> None:
-    """Authentic all-fours monkey knuckle-walk (diagonal quadruped stride + primate swagger)."""
-    s = math.sin(phase)
-    c = math.cos(phase)
-    bob = abs(math.sin(phase))  # 2 bounces per cycle (each step)
-    s_double = math.sin(2.0 * phase)
-
-    # Lower hips into quadrupedal stance and pitch torso forward ~56°
-    set_hips_offset(arm, 0.018 * s, 0.0, -0.120 + 0.020 * bob)
-    set_world_delta_quat(
-        arm, "mixamorig:Hips",
-        q_euler_w(pitch_fwd_deg=26.0 + 3.0 * s_double, roll_deg=5.5 * s, yaw_deg=-7.0 * s),
-    )
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=15.0, yaw_deg=4.0 * s))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=13.0, yaw_deg=5.0 * s))
-    set_world_delta_quat(arm, "mixamorig:Spine2", q_euler_w(pitch_fwd_deg=8.0, yaw_deg=4.0 * s))
-    # Head stays level and looking straight forward along path
-    set_world_delta_quat(
-        arm, "mixamorig:Head",
-        q_euler_w(pitch_fwd_deg=10.0 + 2.5 * bob, roll_deg=-2.5 * s, yaw_deg=2.0 * s),
-        keep_world_orientation=True,
-    )
-
-    # Diagonal primate gait: LeftArm moves with RightLeg, RightArm with LeftLeg!
-    # Arms reach down-forward to touch ground, push back, lift slightly on forward swing.
-    l_arm_swing = 6.0 + 26.0 * (-s)   # swings from -20° (push back) to +32° (reach forward)
-    r_arm_swing = 6.0 + 26.0 * (+s)
-    l_elbow = 14.0 + 18.0 * max(0.0, -c)  # bends on forward lift/swing-through, straighter on ground support
-    r_elbow = 14.0 + 18.0 * max(0.0, +c)
-    set_arm_world(arm, +1, drop_deg=46.0, swing_fwd_deg=l_arm_swing, splay_out_deg=4.0, elbow_bend_deg=l_elbow, wrist_ext_deg=35.0)
-    set_arm_world(arm, -1, drop_deg=46.0, swing_fwd_deg=r_arm_swing, splay_out_deg=4.0, elbow_bend_deg=r_elbow, wrist_ext_deg=35.0)
-
-    # Hind legs tucked in primate crouch-walk: thigh cycles forward/back with strong knee flex
-    l_thigh = 28.0 + 26.0 * (+s)
-    r_thigh = 28.0 + 26.0 * (-s)
-    l_knee = 44.0 + 28.0 * max(0.0, +c)
-    r_knee = 44.0 + 28.0 * max(0.0, -c)
-    set_leg_world(arm, +1, thigh_fwd_deg=l_thigh, knee_bend_deg=l_knee, splay_out_deg=11.0, ankle_flex_deg=18.0)
-    set_leg_world(arm, -1, thigh_fwd_deg=r_thigh, knee_bend_deg=r_knee, splay_out_deg=11.0, ankle_flex_deg=18.0)
-
-
-def pose_run_angled_bound(arm: bpy.types.Object, phase: float) -> None:
-    """Signature angled all-fours monkey bound/gallop!
-
-    Real monkeys & chimps bound on all fours with a characteristic ~13° angled torso yaw
-    (crab-like asymmetric gallop): front arms reach forward nearly together (slightly staggered
-    by 0.55 rad) to catch the ground, while hind legs tuck tightly underneath and launch!
-    """
-    # Bounding spine extension/flexion wave
-    bound = math.sin(phase)        # +1 = airborne/extended reach, -1 = tucked/gathered
-    push = math.cos(phase)         # +1 = front catch, -1 = hind push-off
-
-    # Characteristic playful angled primate lope (~13° yaw offset!)
-    lope_yaw = 13.0 + 4.5 * push
-
-    # Hips bounce up on launch, dip low on all-fours gather
-    hip_z = -0.132 + 0.052 * (0.5 + 0.5 * bound)
-    hip_y = -0.025 * push
-    set_hips_offset(arm, 0.014 * push, hip_y, hip_z)
-
-    # Spine flexes and extends dynamically with the bound!
-    spine_flex = 8.0 * (-bound)  # arches slightly when tucked, flattens when extended
-    set_world_delta_quat(
-        arm, "mixamorig:Hips",
-        q_euler_w(pitch_fwd_deg=32.0 + spine_flex, roll_deg=4.5 * push, yaw_deg=lope_yaw),
-    )
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=15.0 + 0.5 * spine_flex))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=13.0 + 0.4 * spine_flex))
-    set_world_delta_quat(arm, "mixamorig:Spine2", q_euler_w(pitch_fwd_deg=8.0, yaw_deg=-4.0))
-    # Head stays aimed straight ahead (-Y) despite the 13° angled torso!
-    set_world_delta_quat(
-        arm, "mixamorig:Head",
-        q_euler_w(pitch_fwd_deg=10.0 + 3.0 * (-bound), roll_deg=-3.0 * push, yaw_deg=-3.0),
-        keep_world_orientation=True,
-    )
-
-    # Asymmetric front arms (staggered by 0.55 rad like a real primate gallop!)
-    p_la = phase + 0.28
-    p_ra = phase - 0.28
-    l_arm_swing = 16.0 + 38.0 * math.sin(p_la)   # reaches way forward (+54°) then pushes back (-22°)
-    r_arm_swing = 16.0 + 38.0 * math.sin(p_ra)
-    l_elbow = 20.0 + 28.0 * max(0.0, -math.cos(p_la))
-    r_elbow = 20.0 + 28.0 * max(0.0, -math.cos(p_ra))
-    set_arm_world(arm, +1, drop_deg=44.0, swing_fwd_deg=l_arm_swing, splay_out_deg=7.0, elbow_bend_deg=l_elbow, wrist_ext_deg=40.0)
-    set_arm_world(arm, -1, drop_deg=44.0, swing_fwd_deg=r_arm_swing, splay_out_deg=7.0, elbow_bend_deg=r_elbow, wrist_ext_deg=40.0)
-
-    # Asymmetric hind legs (opposite phase to front arms: tuck forward when front arms push back!)
-    p_ll = phase + math.pi + 0.22
-    p_rl = phase + math.pi - 0.22
-    l_thigh = 28.0 + 38.0 * math.sin(p_ll)   # tucks up to +66°, kicks back to -10°
-    r_thigh = 28.0 + 38.0 * math.sin(p_rl)
-    l_knee = 32.0 + 48.0 * max(0.0, math.sin(p_ll + 0.4))
-    r_knee = 32.0 + 48.0 * max(0.0, math.sin(p_rl + 0.4))
-    set_leg_world(arm, +1, thigh_fwd_deg=l_thigh, knee_bend_deg=l_knee, splay_out_deg=14.0, ankle_flex_deg=22.0)
-    set_leg_world(arm, -1, thigh_fwd_deg=r_thigh, knee_bend_deg=r_knee, splay_out_deg=14.0, ankle_flex_deg=22.0)
-
-
 def pose_action_banana_toss(arm: bpy.types.Object, phase: float) -> None:
     """Playful Banana-Peel Toss & Mini-Hop (seamless periodic cycle)."""
     # Smooth periodic envelope using sin/cos harmonics so frame 1 == frame end in pos & vel
@@ -308,6 +215,10 @@ def pose_action_banana_toss(arm: bpy.types.Object, phase: float) -> None:
 
 def build_seamless_clip(arm: bpy.types.Object, clip_name: str, num_frames: int, pose_fn) -> None:
     """Bake EVERY frame (1..num_frames+1) with LINEAR interpolation -> 100% seamless loop!"""
+    if clip_name in ("Walk", "Run"):
+        action, num_frames = monkey_gaits.bake(arm, bpy.data.objects["model"], clip_name, pose_fn[0], pose_fn[1], FPS)
+        finish_clip(arm, action, num_frames)
+        return
     action = bpy.data.actions.new(name=clip_name)
     if not arm.animation_data:
         arm.animation_data_create()
@@ -333,15 +244,19 @@ def build_seamless_clip(arm: bpy.types.Object, clip_name: str, num_frames: int, 
             pb.keyframe_insert(data_path="location", frame=f)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=f)
 
+    bpy.ops.object.mode_set(mode="OBJECT")
+    finish_clip(arm, action, num_frames)
+
+
+def finish_clip(arm, action, num_frames):
     # Set ALL keyframe interpolations to LINEAR (eliminates Blender's Bezier loop-wrap pause!)
     for fc in action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
 
-    bpy.ops.object.mode_set(mode="OBJECT")
     track = arm.animation_data.nla_tracks.new()
-    track.name = clip_name
-    strip = track.strips.new(clip_name, 1, action)
+    track.name = action.name
+    strip = track.strips.new(action.name, 1, action)
     strip.action_frame_start = 1
     strip.action_frame_end = num_frames + 1
     arm.animation_data.action = None
@@ -467,10 +382,10 @@ def render_8panel_qa_sheet(arm: bpy.types.Object, out_path: pathlib.Path) -> Non
         ("run_25", "Run",    7,  Vector((1.95, -0.10, 0.46)), "2. Run Side 25%"),
         ("run_50", "Run",    13, Vector((1.95, -0.10, 0.46)), "3. Run Side 50%"),
         ("run_75", "Run",    19, Vector((1.95, -0.10, 0.46)), "4. Run Side 75%"),
-        ("walk34", "Walk",   9,  Vector((-1.35, -1.45, 0.62)), "5. Walk All-4s 3/4"),
+        ("walk34", "Walk",   10, Vector((-1.35, -1.45, 0.62)), "5. Walk All-4s 3/4"),
         ("run34",  "Run",    7,  Vector((-1.15, -1.55, 0.58)), "6. Run Angled Lope"),
-        ("idle",   "Idle",   13, Vector((0.0, -1.85, 0.52)),  "7. Idle Crouch"),
-        ("action", "Action", 10, Vector((-0.95, -1.65, 0.65)), "8. Action Toss"),
+        ("idle",   "Idle",   31, Vector((0.0, -1.85, 0.52)),  "7. Idle Crouch"),
+        ("action", "Action", 24, Vector((-0.95, -1.65, 0.65)), "8. Action Toss"),
     ]
 
     for sname, clip, frame, cpos, _ in shots:
@@ -520,15 +435,19 @@ def main() -> None:
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
 
-    # Set clean 24fps scene
-    bpy.context.scene.render.fps = 24
+    # Repair how the skin is attached
+    monkey_gaits.add_tail(arm, mesh)
+    monkey_gaits.free_face(mesh)
+
+    # Set the frame rate
+    bpy.context.scene.render.fps = FPS
 
     # Build 4 species-authentic seamless clips directly on Meshy's 30-bone Mixamo skeleton!
     clip_specs = [
-        ("Idle",   48, pose_idle),
-        ("Walk",   32, pose_walk_all_fours),
-        ("Run",    24, pose_run_angled_bound),
-        ("Action", 36, pose_action_banana_toss),
+        ("Idle",   120, pose_idle),
+        ("Walk",   round(monkey_gaits.WALK["seconds"] * FPS), (monkey_gaits.walk, monkey_gaits.WALK)),
+        ("Run",    round(monkey_gaits.RUN["seconds"] * FPS), (monkey_gaits.run, monkey_gaits.RUN)),
+        ("Action", 90, pose_action_banana_toss),
     ]
     for cname, nframes, fn in clip_specs:
         build_seamless_clip(arm, cname, nframes, fn)

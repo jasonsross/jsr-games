@@ -9,7 +9,7 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Monkey | `monkey.glb` | Keep | 15,228 | 912 | monkey_walk.glb | char-monkey.jpg | Playable. Banana Peel |
+| Monkey | `monkey.glb` | Keep | 15,228 | 960 | monkey_walk.glb | char-monkey.jpg | Playable. Banana Peel |
 | Penguin | `penguin.glb` | Keep | 14,773 | 682 | penguin_t3.glb | char-penguin.jpg | Playable. Belly Slide; hand-made 7-bone rig |
 | Elephant | `elephant.glb` | Keep | 14,821 | 814 | elephant_walk.glb, elephant_run.glb | char-elephant.jpg | Playable after rescue. Charge |
 | Cheetah | `cheetah.glb` | Keep | 14,958 | 955 | cheetah_walk.glb, cheetah_run.glb | char-cheetah.jpg | Modelled, not in the game yet. Sprint |

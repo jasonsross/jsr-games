@@ -1,4 +1,8 @@
-// Repair Walk/Run clips whose last pose doesn't return to the first.
+// Repair clips that don't loop smoothly.
+//
+// 1. Blender's clips start at frame 1, which leaves an empty frame at the front: the
+//    character freezes for a moment on every loop. This moves each clip back to zero.
+// 2. Walk and Run clips whose last pose doesn't return to the first:
 //
 // Meshy's clips are 30 fps; exporting them at 24 fps cut off the final part-frame,
 // so the loop jumped. This adds the first pose back as a closing key at the clip's
@@ -19,6 +23,17 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.glb'))) {
   const glb = readGlb(path.join(dir, name));
   const fixed = [];
   for (const anim of glb.json.animations ?? []) {
+    const lead = Math.min(...anim.samplers.map((s) => readRows(glb, s.input)[0][0]));
+    if (lead > 1e-4) {
+      const moved = new Map();
+      for (const s of anim.samplers) {
+        if (!moved.has(s.input)) {
+          moved.set(s.input, addRows(glb, readRows(glb, s.input).map(([t]) => [t - lead]), 'SCALAR'));
+        }
+        s.input = moved.get(s.input);
+      }
+      fixed.push(`${anim.name} starts ${lead.toFixed(3)}s sooner`);
+    }
     if (!['Walk', 'Run'].includes(anim.name) || loopGap(glb, anim) < 2) continue;
     const before = loopGap(glb, anim);
     const end = Math.max(...anim.samplers.map((s) => readRows(glb, s.input).at(-1)[0]));

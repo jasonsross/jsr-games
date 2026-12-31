@@ -10,7 +10,7 @@ import {
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
-const ASSET_VER = 'v3';
+const ASSET_VER = 'v4';
 const KEEPER_HEIGHT_M = 2.10;
 
 export interface AnimatedRig {

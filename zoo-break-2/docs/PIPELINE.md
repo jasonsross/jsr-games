@@ -71,14 +71,14 @@ The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`
 
 ```
 python art/blender/optimize_glbs.py   # compress textures to WebP
-node tools/close-loops.mjs            # characters only: close Walk and Run loops
+node tools/close-loops.mjs            # characters only: make clips loop smoothly
 npm run assets                        # check everything, refresh ASSETS.md
 npm run build
 ```
 
 `npm run assets` fails on unlisted or missing models, missing clips, loops that jump, or models over budget (20,000 triangles, 2048 px textures, 1.7 MB). List a new model in `art/assets.json` first.
 
-`close-loops.mjs` is needed after every character rebuild: Meshy clips are 30 fps, and exporting at 24 fps cuts off the last part-frame. The tool puts the closing pose back without touching anything else.
+`close-loops.mjs` is needed after every character rebuild: Meshy clips are 30 fps, and exporting at 24 fps cuts off the last part-frame. The tool puts the closing pose back, and removes the empty first frame Blender leaves (a tiny freeze on every loop), without touching anything else.
 
 ## Which tool for what
 
