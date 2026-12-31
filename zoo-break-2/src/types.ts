@@ -52,8 +52,8 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityIcon: '🍌',
     speed: 6.4,
     abilityCooldown: 3.4,
-    targetHeight: 1.00,
-    radius: 0.44,
+    targetHeight: 1.28,
+    radius: 0.46,
   },
   penguin: {
     id: 'penguin',
@@ -64,8 +64,8 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityIcon: '❄️',
     speed: 5.8,
     abilityCooldown: 2.6,
-    targetHeight: 0.95,
-    radius: 0.45,
+    targetHeight: 1.10,
+    radius: 0.46,
   },
   elephant: {
     id: 'elephant',
@@ -76,7 +76,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityIcon: '💨',
     speed: 5.4,
     abilityCooldown: 4.0,
-    targetHeight: 2.35,
-    radius: 0.72,
+    targetHeight: 1.85,
+    radius: 0.64,
   },
 };

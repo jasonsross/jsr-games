@@ -5,6 +5,7 @@ import {
   SquadAndCatchState,
   computeFollowerTargetScale,
   computeNetHeadScale,
+  computePinningPoleGeometry,
 } from '../game/SquadAndCatchLogic';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
@@ -20,8 +21,12 @@ export interface AnimatedRig {
   currentClip: string;
   height: number;
   radius: number;
-  rightHandBone: THREE.Object3D | null;
   rightArmBone: THREE.Object3D | null;
+  rightForeArmBone: THREE.Object3D | null;
+  rightHandBone: THREE.Object3D | null;
+  leftArmBone: THREE.Object3D | null;
+  leftForeArmBone: THREE.Object3D | null;
+  leftHandBone: THREE.Object3D | null;
   playClip: (name: string, fadeSec?: number, loopOnce?: boolean) => void;
 }
 
@@ -57,12 +62,14 @@ interface TrailPoint {
 }
 
 interface KeeperNetRig {
-  /** Root anchored every frame to the keeper's mixamorig:RightHand world position! */
+  /** Root anchored to the keeper's right-hand grip! */
   root: THREE.Group;
   pole: THREE.Mesh;
   ferrule: THREE.Mesh;
-  /** Hoop + woven scoop pivoted at the ferrule tip; dynamically scales to fit the caught animal. */
+  /** Carry-mode net head attached to ferrule tip during patrol/chase. */
   netHead: THREE.Group;
+  /** Pin-mode horizontal net hoop + dome centered cleanly on the caught animal! */
+  pinnedHead: THREE.Group;
   headScale: number;
 }
 
@@ -253,7 +260,17 @@ function createKeeperNetRig(): KeeperNetRig {
   netHead.add(hoop, scoop);
   root.add(pole, ferrule, netHead);
 
-  return { root, pole, ferrule, netHead, headScale: 1.0 };
+  // Horizontal pin-mode net hoop + dome centered at (0,0,0) so it ALWAYS centers cleanly over any caught animal!
+  const pinnedHead = new THREE.Group();
+  const pinHoop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 8, 24), hoopMat);
+  pinHoop.rotation.x = Math.PI / 2;
+  pinHoop.castShadow = true;
+  const pinScoop = new THREE.Mesh(scoopGeo, scoopMat);
+  pinScoop.scale.set(1.0, 1.55, 1.0);
+  pinnedHead.add(pinHoop, pinScoop);
+  pinnedHead.visible = false;
+
+  return { root, pole, ferrule, netHead, pinnedHead, headScale: 1.0 };
 }
 
 /**
@@ -265,17 +282,21 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
 
-  let rightHandBone: THREE.Object3D | null = null;
   let rightArmBone: THREE.Object3D | null = null;
+  let rightForeArmBone: THREE.Object3D | null = null;
+  let rightHandBone: THREE.Object3D | null = null;
+  let leftArmBone: THREE.Object3D | null = null;
+  let leftForeArmBone: THREE.Object3D | null = null;
+  let leftHandBone: THREE.Object3D | null = null;
 
   gltf.scene.traverse((obj) => {
     const n = obj.name.toLowerCase();
-    if (!rightHandBone && (n.endsWith('righthand') || n === 'right_hand')) {
-      rightHandBone = obj;
-    }
-    if (!rightArmBone && (n.endsWith('rightarm') || n === 'right_arm')) {
-      rightArmBone = obj;
-    }
+    if (!rightArmBone && (n.endsWith('rightarm') || n === 'right_arm')) rightArmBone = obj;
+    if (!rightForeArmBone && (n.endsWith('rightforearm') || n === 'right_forearm')) rightForeArmBone = obj;
+    if (!rightHandBone && (n.endsWith('righthand') || n === 'right_hand')) rightHandBone = obj;
+    if (!leftArmBone && (n.endsWith('leftarm') || n === 'left_arm')) leftArmBone = obj;
+    if (!leftForeArmBone && (n.endsWith('leftforearm') || n === 'left_forearm')) leftForeArmBone = obj;
+    if (!leftHandBone && (n.endsWith('lefthand') || n === 'left_hand')) leftHandBone = obj;
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
       mesh.castShadow = true;
@@ -334,8 +355,12 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
     currentClip,
     height: size.y,
     radius: horizRadius,
-    rightHandBone,
     rightArmBone,
+    rightForeArmBone,
+    rightHandBone,
+    leftArmBone,
+    leftForeArmBone,
+    leftHandBone,
     playClip,
   };
 }
@@ -400,6 +425,82 @@ function setPoleBasisQuaternion(poleDir: THREE.Vector3, outQuat: THREE.Quaternio
   TMP_Z.crossVectors(TMP_X, poleDir).normalize();
   TMP_MAT.makeBasis(TMP_X, poleDir, TMP_Z);
   outQuat.setFromRotationMatrix(TMP_MAT);
+}
+
+const IK_S = new THREE.Vector3();
+const IK_E = new THREE.Vector3();
+const IK_H = new THREE.Vector3();
+const IK_DIR = new THREE.Vector3();
+const IK_BEND = new THREE.Vector3();
+const IK_E_TARGET = new THREE.Vector3();
+const IK_CUR = new THREE.Vector3();
+const IK_DES = new THREE.Vector3();
+const IK_DELTA_W = new THREE.Quaternion();
+const IK_PARENT_Q = new THREE.Quaternion();
+const IK_PARENT_INV = new THREE.Quaternion();
+
+/**
+ * Analytical 2-bone arm IK in world space: rotates upper arm & forearm so `handBone`
+ * lands directly on `targetWorld` (the wooden net pole) with natural outward elbow bend!
+ */
+function solveTwoBoneArmIK(
+  armBone: THREE.Object3D | null,
+  foreArmBone: THREE.Object3D | null,
+  handBone: THREE.Object3D | null,
+  targetWorld: THREE.Vector3,
+  elbowHintWorld: THREE.Vector3
+): void {
+  if (!armBone || !foreArmBone || !handBone || !armBone.parent || !foreArmBone.parent) return;
+
+  armBone.getWorldPosition(IK_S);
+  foreArmBone.getWorldPosition(IK_E);
+  handBone.getWorldPosition(IK_H);
+
+  const l1 = IK_S.distanceTo(IK_E);
+  const l2 = IK_E.distanceTo(IK_H);
+  if (l1 < 1e-4 || l2 < 1e-4) return;
+
+  IK_DIR.subVectors(targetWorld, IK_S);
+  const rawD = IK_DIR.length();
+  if (rawD < 1e-4) return;
+  IK_DIR.divideScalar(rawD);
+
+  const d = THREE.MathUtils.clamp(rawD, Math.abs(l1 - l2) + 0.01, (l1 + l2) * 0.992);
+  const cosA = THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+
+  // Project elbow hint perpendicular to shoulder->target axis
+  IK_BEND.subVectors(elbowHintWorld, IK_S);
+  IK_BEND.addScaledVector(IK_DIR, -IK_BEND.dot(IK_DIR));
+  if (IK_BEND.lengthSq() < 1e-5) {
+    IK_BEND.set(0, -1, 0);
+  } else {
+    IK_BEND.normalize();
+  }
+
+  IK_E_TARGET.copy(IK_S)
+    .addScaledVector(IK_DIR, l1 * cosA)
+    .addScaledVector(IK_BEND, l1 * sinA);
+
+  // 1. Rotate upper arm so elbow moves to IK_E_TARGET
+  IK_CUR.subVectors(IK_E, IK_S).normalize();
+  IK_DES.subVectors(IK_E_TARGET, IK_S).normalize();
+  IK_DELTA_W.setFromUnitVectors(IK_CUR, IK_DES);
+  armBone.parent.getWorldQuaternion(IK_PARENT_Q);
+  IK_PARENT_INV.copy(IK_PARENT_Q).invert();
+  armBone.quaternion.premultiply(IK_PARENT_Q).premultiply(IK_DELTA_W).premultiply(IK_PARENT_INV).normalize();
+  armBone.updateMatrixWorld(true);
+
+  // 2. Rotate forearm so hand lands squarely on targetWorld
+  foreArmBone.getWorldPosition(IK_E);
+  handBone.getWorldPosition(IK_H);
+  IK_CUR.subVectors(IK_H, IK_E).normalize();
+  IK_DES.subVectors(targetWorld, IK_E).normalize();
+  IK_DELTA_W.setFromUnitVectors(IK_CUR, IK_DES);
+  foreArmBone.parent.getWorldQuaternion(IK_PARENT_Q);
+  IK_PARENT_INV.copy(IK_PARENT_Q).invert();
+  foreArmBone.quaternion.premultiply(IK_PARENT_Q).premultiply(IK_DELTA_W).premultiply(IK_PARENT_INV).normalize();
+  foreArmBone.updateMatrixWorld(true);
 }
 
 export class Phase0Entities {
@@ -481,8 +582,7 @@ export class Phase0Entities {
 
     for (const kCfg of keeperRigs) {
       const net = createKeeperNetRig();
-      // Keep net in world-space group so its orientation can cleanly aim from RightHand -> caught animal!
-      this.group.add(net.root);
+      this.group.add(net.root, net.pinnedHead);
 
       const wedge = createVisionWedgeMesh(this.visionRadius, this.visionHalfAngle);
       const badgeCurious = createBadgeSprite('?', '#f6b93b', '#3a2208');
@@ -546,8 +646,8 @@ export class Phase0Entities {
       loadRig(loader, './models/characters/zookeeper.glb', KEEPER_HEIGHT_M),
       loadRig(loader, './models/characters/zookeeper_female_2.glb', KEEPER_HEIGHT_M * 0.96),
       loadRig(loader, './models/characters/giraffe.glb', 3.20),
-      loadRig(loader, './models/characters/lion.glb', 1.25),
-      loadRig(loader, './models/characters/panda.glb', 1.20),
+      loadRig(loader, './models/characters/lion.glb', 1.65),
+      loadRig(loader, './models/characters/panda.glb', 1.25),
       loadRig(loader, './models/characters/otter.glb', 0.80),
       loadRig(loader, './models/characters/flamingo.glb', 1.30),
     ]);
@@ -982,64 +1082,103 @@ export class Phase0Entities {
   }
 
   /**
-   * Anchors every keeper's wooden net pole directly to their `mixamorig:RightHand` bone!
+   * Anchors every keeper's wooden net pole directly to their hands:
    * - During patrol/chase: carried naturally forward in their right hand (bobbing with stride).
-   * - During swipe & pinning: aims straight from the keeper's hand DOWN onto the caught animal,
-   *   scaling the woven net head to enclose the animal and rattling with every escape tap!
+   * - During capture & pinning: BOTH hands grip the wooden pole via 2-bone analytical IK
+   *   (`RightHand` back grip + `LeftHand` front grip), aiming the pole straight into the near
+   *   edge of the horizontal `pinnedHead` hoop centered 100% cleanly around the caught animal!
    */
   private updateKeeperNetTransform(k: KeeperAgent, elapsed: number, dt: number): void {
     const isPinning = this.logic.isTrapped && this.trappedByKeeper === k;
-
-    // Ensure skeleton world matrices are up-to-date after mixer.update()
     k.rig.root.updateMatrixWorld(true);
-
-    if (k.rig.rightHandBone) {
-      k.rig.rightHandBone.getWorldPosition(TMP_HAND_WORLD);
-    } else {
-      TMP_HAND_WORLD.set(
-        k.pos.x + Math.cos(k.yaw) * 0.36,
-        k.pos.y + 1.12,
-        k.pos.z - Math.sin(k.yaw) * 0.36
-      );
-    }
-
-    // Convert to our entities group local space (which is identity in world)
-    this.group.worldToLocal(TMP_HAND_LOCAL.copy(TMP_HAND_WORLD));
-    k.net.root.position.copy(TMP_HAND_LOCAL);
 
     let targetHeadScale = 1.0;
 
     if (isPinning) {
-      // Keeper holds the net pole angled DOWN over the caught animal!
-      const leader = this.getLeader();
-      const rattleX = Math.sin(elapsed * 48) * this.trapWiggle * 0.08;
-      const rattleZ = Math.cos(elapsed * 43) * this.trapWiggle * 0.08;
-      TMP_TARGET_WORLD.set(
-        this.playerPos.x + rattleX,
-        this.playerPos.y + Math.min(0.45, leader.rig.height * 0.28),
-        this.playerPos.z + rattleZ
+      const rattleX = Math.sin(elapsed * 48) * this.trapWiggle * 0.07;
+      const rattleZ = Math.cos(elapsed * 43) * this.trapWiggle * 0.07;
+      const animalCenter = {
+        x: this.playerPos.x + rattleX,
+        y: this.playerPos.y,
+        z: this.playerPos.z + rattleZ,
+      };
+      const geom = computePinningPoleGeometry(k.pos, k.yaw, animalCenter, this.activeAnimal);
+      targetHeadScale = computeNetHeadScale(this.activeAnimal);
+
+      // 1. Two-handed analytical IK: BOTH RightHand & LeftHand physically grip the wooden pole!
+      const fwdX = Math.sin(k.yaw);
+      const fwdZ = Math.cos(k.yaw);
+      const rightX = -Math.cos(k.yaw);
+      const rightZ = Math.sin(k.yaw);
+
+      const rightGripV = new THREE.Vector3(geom.rightHandGrip.x, geom.rightHandGrip.y, geom.rightHandGrip.z);
+      const leftGripV = new THREE.Vector3(geom.leftHandGrip.x, geom.leftHandGrip.y, geom.leftHandGrip.z);
+      const rightElbowHint = new THREE.Vector3(
+        k.pos.x + rightX * 0.75 - fwdX * 0.15,
+        k.pos.y + 1.15,
+        k.pos.z + rightZ * 0.75 - fwdZ * 0.15
+      );
+      const leftElbowHint = new THREE.Vector3(
+        k.pos.x - rightX * 0.75 - fwdX * 0.15,
+        k.pos.y + 1.15,
+        k.pos.z - rightZ * 0.75 - fwdZ * 0.15
       );
 
-      TMP_DIR.subVectors(TMP_TARGET_WORLD, TMP_HAND_WORLD);
-      const dist = TMP_DIR.length();
-      if (dist > 0.05) {
-        TMP_DIR.normalize();
-        // Smooth swipe-down interpolation during the first 0.22s of catch
-        const swipeFrac = k.swipeTimer > 0 ? 1 - k.swipeTimer / 0.24 : 1;
-        setPoleBasisQuaternion(TMP_DIR, TMP_QUAT);
-        k.net.root.quaternion.slerp(TMP_QUAT, Math.min(1, dt * (18 + swipeFrac * 18)));
+      solveTwoBoneArmIK(
+        k.rig.rightArmBone,
+        k.rig.rightForeArmBone,
+        k.rig.rightHandBone,
+        rightGripV,
+        rightElbowHint
+      );
+      solveTwoBoneArmIK(
+        k.rig.leftArmBone,
+        k.rig.leftForeArmBone,
+        k.rig.leftHandBone,
+        leftGripV,
+        leftElbowHint
+      );
 
-        // Position ferrule + netHead right over the animal at the end of the pole!
-        const poleTipY = THREE.MathUtils.clamp(dist - 0.12, 0.72, 1.85);
-        k.net.ferrule.position.y = poleTipY;
-        k.net.netHead.position.y = poleTipY + 0.02;
-        k.net.pole.scale.y = Math.max(0.65, (poleTipY + 0.28) / 1.46);
-        k.net.pole.position.y = poleTipY * 0.5 - 0.12;
-      }
+      // 2. Run the wooden pole + brass ferrule straight from rightHandGrip -> leftHandGrip -> hoop rim!
+      this.group.worldToLocal(TMP_HAND_LOCAL.copy(rightGripV));
+      k.net.root.position.copy(TMP_HAND_LOCAL);
 
-      targetHeadScale = computeNetHeadScale(this.activeAnimal);
+      TMP_TARGET_WORLD.set(geom.rimAttachPoint.x, geom.rimAttachPoint.y, geom.rimAttachPoint.z);
+      TMP_DIR.subVectors(TMP_TARGET_WORLD, rightGripV);
+      const poleDist = Math.max(0.45, TMP_DIR.length());
+      TMP_DIR.divideScalar(poleDist);
+      setPoleBasisQuaternion(TMP_DIR, TMP_QUAT);
+      k.net.root.quaternion.copy(TMP_QUAT);
+
+      k.net.ferrule.position.y = poleDist;
+      k.net.pole.scale.y = Math.max(0.55, (poleDist + 0.28) / 1.46);
+      k.net.pole.position.y = poleDist * 0.5 - 0.14;
+
+      // 3. Center the horizontal woven hoop + dome 100% cleanly around the caught animal!
+      k.net.netHead.visible = false;
+      k.net.pinnedHead.visible = true;
+      k.net.headScale += (targetHeadScale - k.net.headScale) * Math.min(1, dt * 16);
+      k.net.pinnedHead.position.set(geom.hoopCenter.x, geom.hoopCenter.y, geom.hoopCenter.z);
+      k.net.pinnedHead.scale.set(k.net.headScale, k.net.headScale * 0.92, k.net.headScale);
+      k.net.pinnedHead.rotation.set(
+        Math.sin(elapsed * 42) * this.trapWiggle * 0.08,
+        0,
+        Math.cos(elapsed * 37) * this.trapWiggle * 0.08
+      );
     } else {
-      // Natural forward carry pose gripped in the keeper's right hand (NOT pointing straight up!)
+      // Carry mode: pole gripped in RightHand, angled naturally forward (never floating!)
+      if (k.rig.rightHandBone) {
+        k.rig.rightHandBone.getWorldPosition(TMP_HAND_WORLD);
+      } else {
+        TMP_HAND_WORLD.set(
+          k.pos.x + Math.cos(k.yaw) * 0.36,
+          k.pos.y + 1.12,
+          k.pos.z - Math.sin(k.yaw) * 0.36
+        );
+      }
+      this.group.worldToLocal(TMP_HAND_LOCAL.copy(TMP_HAND_WORLD));
+      k.net.root.position.copy(TMP_HAND_LOCAL);
+
       const fwdX = Math.sin(k.yaw);
       const fwdZ = Math.cos(k.yaw);
       const carryPitchY = k.state === 'chase' ? 0.42 : k.state === 'dizzy' ? 0.95 : 0.58;
@@ -1048,15 +1187,16 @@ export class Phase0Entities {
       setPoleBasisQuaternion(TMP_DIR, TMP_QUAT);
       k.net.root.quaternion.slerp(TMP_QUAT, Math.min(1, dt * 12));
 
-      // Reset standard pole length
       k.net.ferrule.position.y += (1.18 - k.net.ferrule.position.y) * Math.min(1, dt * 12);
       k.net.netHead.position.y = k.net.ferrule.position.y + 0.02;
       k.net.pole.scale.y += (1.0 - k.net.pole.scale.y) * Math.min(1, dt * 12);
       k.net.pole.position.y += (0.45 - k.net.pole.position.y) * Math.min(1, dt * 12);
-    }
 
-    k.net.headScale += (targetHeadScale - k.net.headScale) * Math.min(1, dt * 14);
-    k.net.netHead.scale.set(k.net.headScale, k.net.headScale * 0.94, k.net.headScale);
+      k.net.pinnedHead.visible = false;
+      k.net.netHead.visible = true;
+      k.net.headScale += (1.0 - k.net.headScale) * Math.min(1, dt * 14);
+      k.net.netHead.scale.set(k.net.headScale, k.net.headScale * 0.94, k.net.headScale);
+    }
   }
 
   private syncTransforms(elapsed: number, dt: number): void {
@@ -1382,16 +1522,15 @@ export class Phase0Entities {
       const dz = this.playerPos.z - k.pos.z;
       const dist = Math.hypot(dx, dz);
       k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 10);
-      // Maintain ideal pinning stance ~1.35m back from the caught animal so pole reaches down cleanly
-      const idealDist = 1.35 + ANIMAL_ROSTER[this.activeAnimal].radius * 0.4;
+      // Stand cleanly outside the dynamically resized hoop rim so both hands hold the pole at a natural angle
+      const hoopR = 0.28 * computeNetHeadScale(this.activeAnimal);
+      const idealDist = hoopR + 1.05;
       if (dist > 0.05 && Math.abs(dist - idealDist) > 0.08) {
-        const moveAmt = THREE.MathUtils.clamp(dist - idealDist, -1.8 * dt, 1.8 * dt);
+        const moveAmt = THREE.MathUtils.clamp(dist - idealDist, -2.4 * dt, 2.4 * dt);
         k.pos.x += (dx / dist) * moveAmt;
         k.pos.z += (dz / dist) * moveAmt;
       }
-      if (k.swipeTimer <= 0) {
-        k.rig.playClip('Idle', 0.2);
-      }
+      k.rig.playClip('Idle', 0.16);
       return;
     }
 
