@@ -34,7 +34,7 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 |---|---|---|---:|---:|---|---|---|
 | Giraffe | `giraffe.glb` | Keep | 15,129 | 1,006 | giraffe_walk.glb, giraffe_run.glb | char-giraffe.jpg | Action is a cheer |
 | Flamingo | `flamingo.glb` | Keep | 16,361 | 816 | flamingo_t3.glb | char-flamingo.jpg | Action is a cheer |
-| Lion | `lion.glb` | Keep | 15,925 | 1,026 | lion_walk.glb, lion_run.glb | char-lion.jpg | Action is a cheer |
+| Lion | `lion.glb` | Keep | 15,880 | 941 | lion_walk.glb, lion_run.glb | char-lion.jpg | Action is a cheer |
 | Giant Panda | `panda.glb` | Keep | 15,622 | 938 | panda_walk.glb, panda_run.glb | char-panda.jpg | Action is a cheer |
 | Otter | `otter.glb` | Keep | 16,058 | 962 | otter_walk.glb, otter_run.glb | char-otter.jpg | Action is a cheer |
 

@@ -12,13 +12,3 @@ def action_fcurves(action):
         for bag in strip.channelbags
         for fc in bag.fcurves
     ]
-
-
-def shade_smooth_by_angle(angle):
-    """Smooth-shade the selected objects, keeping edges sharper than `angle` radians."""
-    import bpy
-
-    if bpy.app.version >= (4, 1, 0):
-        bpy.ops.object.shade_smooth_by_angle(angle=angle)
-    else:
-        bpy.ops.object.shade_smooth(use_auto_smooth=True, auto_smooth_angle=angle)

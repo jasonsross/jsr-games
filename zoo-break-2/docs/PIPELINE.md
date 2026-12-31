@@ -42,22 +42,32 @@ Fix it at the earliest step we own, then rebuild. Never patch only the finished 
 
 | Problem | Where the fix goes |
 |---|---|
-| Texture flaw (stray line, dark spot) | In the model's script if a rule can find it, as with the lion's ear. Otherwise a repaired full-size texture in `art/fixes/<name>_albedo.webp`, which the script swaps in, as with the keeper's inner legs |
+| Texture flaw (stray line, dark spot) | A repaired full-size texture in `art/fixes/<name>_albedo.webp`, which the script swaps in, as with the keeper's inner legs. Avoid recolouring by rule: an old rule for the lion's ear also muddied his eye and nose |
 | Pose, timing or a new clip | The model's script in `art/blender/characters/` |
-| Body parts bending badly, small shape changes | The model's script |
+| Body parts bending badly, small shape changes, holes | The model's script, as with the gaps behind the lion's ears |
 | Rig or clips shared by all keepers | Zookeeper Male 1's script, then run `transfer_keepers_rig.py`. Texture fixes don't carry over; each keeper has its own texture |
 | Size, speed or behaviour in the game | Game code |
 | Wrong design, or a bad shape throughout | A new Meshy model. Ask first: it costs credits |
 
 1. Make the fix in the place above.
-2. Rebuild that one model and follow "After any asset change".
-3. Compare before and after pictures, then commit the fix and the finished model together, saying what was wrong. Git keeps the old versions, so no `_v2` or `_final` names.
+2. Rebuild that one model.
+3. Look at the before and after pictures, including the face, then commit the fix and the finished model together, saying what was wrong. Git keeps the old versions, so no `_v2` or `_final` names.
 
 **If Meshy makes a replacement:** save it to Drive under a new name, point `raw` and the script at it, and re-check every fix, because a repaired texture only fits the model it was made for. Delete the old Drive file once the new model is approved.
 
-**Rebuilding a character:** put its raw files from Drive in `art/raw/`, then run its script (the `source` field in `art/assets.json`), `optimize_glbs.py` and `close-loops.mjs`, in that order. The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`, so rebuild Zookeeper Male 1 first.
+## Rebuilding a character
 
-## After any asset change
+```
+npm run rebuild lion
+```
+
+Put the character's raw files from Drive in `art/raw/` first. The command checks them, runs the character's script, compresses the textures, closes the loops, checks all models and saves before and after pictures to `art/_previews/<name>_compare.png`. If a step fails, it puts the live model back. If Blender isn't in your default Python, set `ZB2_PYTHON`.
+
+The other 7 keepers copy their rig from `public/models/characters/zookeeper.glb`, so rebuild Zookeeper Male 1 first.
+
+**Fingerprints:** `art/raw.sha256` holds a code for every raw file. If a Drive file is changed or mixed up, the rebuild stops. To check everything in `art/raw/`, run `npm run rebuild -- --check-raw`. After approving a new raw file, run `sha256sum <file>` in `art/raw/` and add or replace its line.
+
+## After any other asset change
 
 ```
 python art/blender/optimize_glbs.py   # compress textures to WebP

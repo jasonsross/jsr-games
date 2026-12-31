@@ -634,14 +634,11 @@ def process_elephant() -> None:
 
 
 def main() -> None:
-    import sys
-    if "--zookeeper-only" in sys.argv:
-        process_zookeeper()
-    elif "--elephant-only" in sys.argv:
-        process_elephant()
-    else:
-        process_zookeeper()
-        process_elephant()
+    """Build both, or only those named after `--`."""
+    builders = {"zookeeper": process_zookeeper, "elephant": process_elephant}
+    names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else list(builders)
+    for name in names:
+        builders[name]()
 
 
 if __name__ == "__main__":

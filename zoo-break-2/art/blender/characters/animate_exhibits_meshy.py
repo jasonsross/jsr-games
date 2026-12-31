@@ -1,7 +1,7 @@
 """Process all 4 Meshy-rigged Exhibit Animals (Giraffe, Lion, Giant Panda, Otter):
   - Preserves Meshy's quadruped Walk & Run clips intact
   - Rotates sideways rigs (Giraffe, Otter) +90° around Z so all face -Y (Three.js +Z)
-  - Heals Lion's tiny dark shadow spot under his right ear
+  - Closes the two holes behind Lion's ears
   - Removes Otter's stray head/snout whisker spikes and adds 3 clean symmetrical cheek whiskers per side
   - Authors 24fps LINEAR seamless Idle + Action (Cheer) clips (loop_pose_err = 0.00000)
   - Runs Loop QA and renders 1-image 8-panel QA Contact Sheets for all 4
@@ -14,12 +14,12 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
-from bpy_compat import action_fcurves, shade_smooth_by_angle
+from bpy_compat import action_fcurves
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -297,114 +297,91 @@ def process_giraffe():
 
 
 # =============================================================================
-# 2. LION (33 bones, faces -Y -> heal dark spot under right ear + Cheer)
+# 2. LION (33 bones, faces -Y -> close gaps behind ears + Cheer)
 # =============================================================================
-def heal_lion_ear_dark_spot(mesh: bpy.types.Object) -> None:
-    """Heal the small near-black shadow crease right under Lion's right ear on the 2K albedo."""
-    albedo = None
-    for mat in mesh.data.materials:
-        if mat and mat.use_nodes:
-            for n in mat.node_tree.nodes:
-                if n.type == "TEX_IMAGE" and n.image:
-                    albedo = n.image
-                    break
-    if not albedo:
-        return
+def fill_lion_ear_gaps(mesh: bpy.types.Object) -> None:
+    """Close the two holes Meshy left in the mane behind the lion's ears.
+
+    The patch reuses the hole's own rim positions and bone weights, so it bends with the
+    mane, and takes its colour from one mane pixel. The texture itself isn't touched.
+    """
+    me = mesh.data
+    albedo = next(n.image for m in me.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image)
     w, h = albedo.size
-    # Save original image to PNG in scratch, edit cleanly in sRGB with PIL, reload & pack!
-    tmp_orig = SCRATCH / "lion_albedo_orig.png"
-    albedo.filepath_raw = str(tmp_orig)
-    albedo.file_format = "PNG"
-    albedo.save()
-    pil = Image.open(tmp_orig).convert("RGB")
-    arr = np.array(pil, dtype=np.uint8)
+    px = np.empty(w * h * 4, dtype=np.float32)
+    albedo.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
 
-    uv_layer = mesh.data.uv_layers.active.data
-    ear_mask = Image.new("L", (w, h), 0)
-    draw_ear = ImageDraw.Draw(ear_mask)
-    mane_samples = []
+    # Meshy splits vertices along texture seams; weld a copy to find the real holes.
+    welded = bmesh.new()
+    welded.from_mesh(me)
+    src = welded.verts.layers.int.new("src")
+    for v in welded.verts:
+        v[src] = v.index
+    bmesh.ops.remove_doubles(welded, verts=welded.verts, dist=1e-5)
+    rims, seen = [], set()
+    for start in welded.edges:
+        if not start.is_boundary or start in seen:
+            continue
+        rim, todo = [], [start]
+        seen.add(start)
+        while todo:
+            e = todo.pop()
+            rim.append(e)
+            for e2 in (x for v in e.verts for x in v.link_edges):
+                if e2.is_boundary and e2 not in seen:
+                    seen.add(e2)
+                    todo.append(e2)
+        co = [v.co for e in rim for v in e.verts]
+        # Behind the ears: well above the eyes and mouth, which are open on purpose.
+        if min(c.z for c in co) > 0.17:
+            rims.append(rim)
+    if len(rims) != 2:
+        raise RuntimeError(f"expected 2 ear gaps, found {len(rims)}; has the raw lion changed?")
 
-    # Lion faces -Y; right/left ear & upper mane sides are at abs(c.x) > 0.075, c.y < -0.14, c.z > 0.06
-    # (strictly outside the eyes/nose/mouth which sit at abs(c.x) < 0.065)
-    for poly in mesh.data.polygons:
-        c = poly.center
-        if c.y < -0.14 and c.z > 0.06 and abs(c.x) > 0.075:
-            pts = [(uv_layer[li].uv[0] * w, (1.0 - uv_layer[li].uv[1]) * h) for li in poly.loop_indices]
-            draw_ear.polygon(pts, fill=255)
-            for ux, uy in pts:
-                ix, iy = min(w - 1, max(0, int(ux))), min(h - 1, max(0, int(uy)))
-                r, g, b = int(arr[iy, ix, 0]), int(arr[iy, ix, 1]), int(arr[iy, ix, 2])
-                if 115 < r < 210 and 60 < g < 140 and 28 < b < 95:
-                    mane_samples.append((r, g, b))
+    uv_of = {}
+    for loop in me.loops:
+        uv_of.setdefault(loop.vertex_index, me.uv_layers.active.data[loop.index].uv.copy())
+    mane = np.array([143.0, 77.0, 39.0]) / 255.0
 
-    mane_rgb = np.median(mane_samples, axis=0) if mane_samples else np.array([152.0, 86.0, 46.0])
-    mask_arr = np.array(ear_mask.filter(ImageFilter.MaxFilter(11))) > 128
+    def mane_distance(vi):
+        u = uv_of[vi]
+        return float(np.abs(px[min(h - 1, int(u.y * h)), min(w - 1, int(u.x * w)), :3] - mane).sum())
 
-    arr_f = arr.astype(np.float32)
-    R, G, B = arr_f[:, :, 0], arr_f[:, :, 1], arr_f[:, :, 2]
-    # Catch ALL dark/black shadow crease pixels right under the ear (R < 105 & G < 75 & B < 60)
-    is_dark = mask_arr & (R < 105) & (G < 75) & (B < 60)
-    print(f"Lion under-ear dark spot pixels healed: {int(is_dark.sum())} -> mane RGB {mane_rgb}")
-    if is_dark.sum() > 0:
-        d_img = Image.fromarray((is_dark.astype(np.uint8) * 255), mode="L").filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(radius=6.0))
-        alpha = (np.array(d_img, dtype=np.float32) / 255.0)[:, :, None] * mask_arr.astype(np.float32)[:, :, None]
-        target = np.broadcast_to(mane_rgb[None, None, :], arr_f.shape)
-        healed = np.clip(arr_f * (1.0 - alpha) + target * alpha, 0, 255).astype(np.uint8)
-        tmp_healed = SCRATCH / "lion_albedo_healed.png"
-        Image.fromarray(healed, mode="RGB").save(tmp_healed)
-        new_img = bpy.data.images.load(str(tmp_healed))
-        new_img.pack()
-        for mat in mesh.data.materials:
-            if mat and mat.use_nodes:
-                for n in mat.node_tree.nodes:
-                    if n.type == "TEX_IMAGE" and n.image == albedo:
-                        n.image = new_img
+    patches = []
+    for rim in rims:
+        rim_ids = {v[src] for e in rim for v in e.verts}
+        colour_uv = uv_of[min(rim_ids, key=mane_distance)]
+        faces = bmesh.ops.holes_fill(welded, edges=rim, sides=0)["faces"]
+        faces = bmesh.ops.triangulate(welded, faces=faces)["faces"]
+        patches += [([v[src] for v in f.verts], colour_uv) for f in faces]
+    welded.free()
 
-    # Clear corrupted custom split normals and tuck a small warm mane-colored matte plug sphere
-    # right behind the tiny open gap under Lion's right ear at (-0.100, -0.382, 0.232) (weighted to `head`)
-    # so no black hollow interior void can ever show through!
-    bpy.ops.object.select_all(action="DESELECT")
-    mesh.select_set(True)
-    bpy.context.view_layer.objects.active = mesh
-    if mesh.data.has_custom_normals:
-        bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    shade_smooth_by_angle(math.radians(45.0))
-
-    mmat = bpy.data.materials.new("LionManePlugMat")
-    mmat.use_nodes = True
-    bsdf = mmat.node_tree.nodes["Principled BSDF"]
-    lin = [((c / 255.0) ** 2.2) for c in mane_rgb]
-    bsdf.inputs["Base Color"].default_value = (lin[0], lin[1], lin[2], 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.90
-    mesh.data.materials.append(mmat)
-    mmat_idx = len(mesh.data.materials) - 1
-
-    bm_plug = bmesh.new()
-    bm_plug.from_mesh(mesh.data)
-    orig_vc = len(bm_plug.verts)
-    ret = bmesh.ops.create_icosphere(
-        bm_plug,
-        subdivisions=2,
-        radius=0.036,
-        matrix=Matrix.Translation(Vector((-0.108, -0.394, 0.226))),
-    )
-    plug_verts = set(ret["verts"])
-    for f in bm_plug.faces:
-        if all(v in plug_verts for v in f.verts):
-            f.material_index = mmat_idx
-    bm_plug.to_mesh(mesh.data)
-    bm_plug.free()
-    mesh.data.update()
-
-    vg_head = mesh.vertex_groups.get("head")
-    if vg_head:
-        vg_head.add(list(range(orig_vc, len(mesh.data.vertices))), 1.0, "REPLACE")
-        print("Added warm mane-colored plug right at Lion's under-ear gap (-0.100, -0.384, 0.230)")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    uv_layer = bm.loops.layers.uv.active
+    copies = {}
+    for ids, colour_uv in patches:
+        verts = []
+        for vi in ids:
+            if vi not in copies:
+                copies[vi] = bm.verts.new(bm.verts[vi].co, bm.verts[vi])  # copies weights too
+                bm.verts.ensure_lookup_table()
+            verts.append(copies[vi])
+        face = bm.faces.new(verts)
+        face.smooth = True
+        for loop in face.loops:
+            loop[uv_layer].uv = colour_uv
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    print(f"Closed 2 gaps behind the lion's ears with {len(patches)} triangles")
 
 
 def process_lion():
     arm, mesh = import_walk_run("lion", rotate_z_90=False)
-    heal_lion_ear_dark_spot(mesh)
+    fill_lion_ear_gaps(mesh)
 
     def idle_fn(a, ph):
         b = math.sin(ph)
@@ -606,17 +583,11 @@ def process_otter():
 
 
 def main() -> None:
-    import sys
-    if "--lion-only" in sys.argv:
-        process_lion()
-    elif "--lion-otter-only" in sys.argv:
-        process_lion()
-        process_otter()
-    else:
-        process_giraffe()
-        process_lion()
-        process_panda()
-        process_otter()
+    """Build every exhibit, or only those named after `--`."""
+    builders = {"giraffe": process_giraffe, "lion": process_lion, "panda": process_panda, "otter": process_otter}
+    names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else list(builders)
+    for name in names:
+        builders[name]()
 
 
 if __name__ == "__main__":
