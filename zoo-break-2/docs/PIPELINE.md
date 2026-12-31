@@ -14,11 +14,13 @@ python art/blender/courtyard/build_courtyard_assets.py
 - Scripts write straight to `public/models/`. Check `git diff --stat` afterwards.
 - They were written for Blender 4.0. On 5.3, all of them load, and the golden key and flowerbed builds were run; expect small fixes elsewhere.
 
-**Missing inputs.** These files were only ever on the original machine and aren't in Drive:
-- `<character>_walk.glb` and `<character>_run.glb`, the rigged Meshy downloads
-- `zookeeper_albedo_healed_v4.png`
+**Rigged downloads.** The rigged Meshy files, `<character>_walk.glb` and `<character>_run.glb`, are in the Drive `assets` folder for the elephant, monkey, chameleon, cheetah, giraffe, lion, otter, panda and zookeeper. Copy the ones you need into `art/raw/` before running an `animate_*_meshy.py` script.
 
-Without them, the `animate_*_meshy.py` scripts can't be rerun. Until they're recovered, **the GLBs in `public/models/characters/` are the rig masters**: edit those, and don't delete them.
+**Still missing:** `zookeeper_albedo_healed_v4.png`, the keeper's repaired leg texture. It was made after Meshy, so Meshy doesn't have it. The zookeeper half of `animate_zookeeper_and_elephant_meshy.py` can't run without it. A compressed copy of the texture is inside `public/models/characters/zookeeper.glb`.
+
+The GLBs in `public/models/characters/` hold work done after Meshy, so don't delete them or overwrite them without comparing first.
+
+**Save Meshy results the same day.** Meshy's docs say it keeps API results for only 3 days. Download every model, rig and animation as soon as it finishes, and put it in the Drive `assets` folder.
 
 ## After any asset change
 
