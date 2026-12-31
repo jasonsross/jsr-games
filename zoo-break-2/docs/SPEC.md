@@ -1,9 +1,9 @@
 # Zoo Break 2: design and build plan
 
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
-See also [PIPELINE.md](PIPELINE.md) (how assets are made) and [ASSETS.md](ASSETS.md) (every model and its state).
+See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Phase 1 done, awaiting review. **Next:** Phase 2, plain courtyard.
+**Now:** Phase 1 done. Making the Park 1 motions, rough versions first, tested in the prototype. **Next:** Phase 2, plain courtyard.
 
 ## The game
 
@@ -20,7 +20,7 @@ A stealth-puzzle adventure for the browser. It should be playable by a 4-year-ol
 
 | Animal | Ability | In the game? |
 |---|---|---|
-| Monkey | Banana Peel: spins out a chasing keeper | Yes |
+| Monkey | Banana Peel: a keeper slips, falls and has to get back up | Yes |
 | Penguin | Belly Slide: quick dash, crosses water | Yes |
 | Elephant | Charge: dizzies keepers, clears heavy obstacles; one extra net escape | Yes, after rescue |
 | Cheetah | Sprint: escapes chases, crosses open plazas | Model ready, Phase 6 |
@@ -32,12 +32,21 @@ A stealth-puzzle adventure for the browser. It should be playable by a 4-year-ol
 - **Patrol:** a steady route, with the area they can see drawn on the ground.
 - **Curious (`?`):** pauses about 0.8 s on noticing something, so young players can react.
 - **Chase (`!`):** follows until it loses sight of you, then goes back to patrol.
+- **Net swing:** a short wind-up (about 0.3 s) before it lands, so the player can dodge. Planned; today the catch is instant.
 - Being caught costs a net escape (3 as standard, 4 for Elephant) and keeps keys and rescues.
 - Later types: Sleepy Gate Guard, Flashlight Keeper for twilight levels.
 
 **Controls:** WASD or arrows, Space for ability, Tab/Q/1/2 to switch, Esc to pause. On touch: left joystick, right buttons of at least 48 px.
 
 **On screen:** keys, active animal and ability cooldown, escapes left, pause and settings (volume, reduced motion, quality). Settings and progress save in the browser.
+
+## To decide later
+
+Noted, not agreed. Settle these by playing the prototype.
+
+- **Running.** Should the player have a separate run that alerts keepers more easily? It could help with dodging, but may undercut Cheetah's Sprint and Elephant's Charge.
+- **Speeds.** On a keyboard the player always moves at full speed (5.4 to 6.4 m/s), faster than a chasing keeper (4.15; patrol is 2.6). Keepers can rarely catch anyone in the open.
+- **Alertness.** Whether a keeper who loses you should walk to where he last saw you before giving up. Today he goes straight back to patrol, and within 3.6 m he keeps chasing even through cover.
 
 ## The look
 
