@@ -7,10 +7,14 @@ import {
   computeNetHeadScale,
   computePinningPoleGeometry,
 } from '../game/SquadAndCatchLogic';
+import { isSightClear, KEEPER, updateChase, type ChaseMemory } from '../game/KeeperAwareness';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
 const ASSET_VER = 'v4';
+/** Bursts of speed (m/s) come from abilities, not from ordinary movement. */
+const PENGUIN_SLIDE_SPEED = 11.3;
+const ELEPHANT_CHARGE_SPEED = 10;
 const KEEPER_HEIGHT_M = 2.10;
 
 export interface AnimatedRig {
@@ -85,7 +89,10 @@ interface KeeperAgent {
   state: KeeperState;
   idleTimer: number;
   curiousTimer: number;
-  chaseLoseTimer: number;
+  /** Where he last knew the player was. */
+  memory: ChaseMemory;
+  searchWalkTimer: number;
+  searchLookTimer: number;
   dizzyTimer: number;
   recoverTimer: number;
   swipeTimer: number;
@@ -365,25 +372,6 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
   };
 }
 
-function segmentHitsCircle(
-  ax: number,
-  az: number,
-  bx: number,
-  bz: number,
-  cx: number,
-  cz: number,
-  r: number
-): boolean {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const lenSq = dx * dx + dz * dz;
-  if (lenSq < 1e-6) return false;
-  const t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dz) / lenSq));
-  const px = ax + dx * t;
-  const pz = az + dz * t;
-  return (px - cx) ** 2 + (pz - cz) ** 2 < r * r;
-}
-
 function lerpAngle(current: number, target: number, factor: number): number {
   let diff = target - current;
   while (diff > Math.PI) diff -= Math.PI * 2;
@@ -605,7 +593,9 @@ export class Phase0Entities {
         state: 'patrol',
         idleTimer: 0,
         curiousTimer: 0,
-        chaseLoseTimer: 0,
+        memory: { x: 0, z: 0, unseenFor: 0 },
+        searchWalkTimer: 0,
+        searchLookTimer: 0,
         dizzyTimer: 0,
         recoverTimer: 0,
         swipeTimer: 0,
@@ -722,6 +712,7 @@ export class Phase0Entities {
   get keeperState(): KeeperState {
     if (this.keepers.some((k) => k.state === 'chase')) return 'chase';
     if (this.keepers.some((k) => k.state === 'curious')) return 'curious';
+    if (this.keepers.some((k) => k.state === 'search')) return 'search';
     if (this.keepers.some((k) => k.state === 'dizzy')) return 'dizzy';
     if (this.keepers.some((k) => k.state === 'patrol')) return 'patrol';
     return 'idle';
@@ -816,7 +807,9 @@ export class Phase0Entities {
       k.waypointIdx = k.startWaypointIdx;
       k.idleTimer = 0;
       k.curiousTimer = 0;
-      k.chaseLoseTimer = 0;
+      k.memory = { x: 0, z: 0, unseenFor: 0 };
+      k.searchWalkTimer = 0;
+      k.searchLookTimer = 0;
       k.dizzyTimer = 0;
       k.recoverTimer = 0;
       k.state = 'idle';
@@ -975,7 +968,7 @@ export class Phase0Entities {
   private setKeeperState(k: KeeperAgent, next: KeeperState): void {
     if (k.state === next) return;
     k.state = next;
-    k.badgeCurious.visible = next === 'curious';
+    k.badgeCurious.visible = next === 'curious' || next === 'search';
     k.badgeChase.visible = next === 'chase';
     k.badgeDizzy.visible = next === 'dizzy';
     k.visionMesh.visible = next !== 'dizzy';
@@ -992,6 +985,12 @@ export class Phase0Entities {
       k.visionMat.color.setHex(0xffb142);
       k.visionMat.opacity = 0.78;
       k.rig.playClip('Curious', 0.12);
+    } else if (next === 'search') {
+      k.visionMat.color.setHex(0xffb142);
+      k.visionMat.opacity = 0.78;
+      k.searchWalkTimer = KEEPER.searchWalk;
+      k.searchLookTimer = KEEPER.searchLook;
+      k.rig.playClip('Walk', 0.16);
     } else if (next === 'chase') {
       k.visionMat.color.setHex(0xff5e57);
       k.visionMat.opacity = 0.82;
@@ -1072,13 +1071,19 @@ export class Phase0Entities {
     const dot = (dx * fwdX + dz * fwdZ) / Math.max(1e-4, dist);
     if (dot < Math.cos(this.visionHalfAngle)) return false;
 
-    for (const c of this.world.obstaclesCircle) {
-      if (!c.blocksSight) continue;
-      if (segmentHitsCircle(k.pos.x, k.pos.z, this.playerPos.x, this.playerPos.z, c.x, c.z, c.r * 0.92)) {
-        return false;
-      }
-    }
-    return true;
+    return this.isPlayerInTheOpen(k);
+  }
+
+  /** No tree, wall or fountain between this keeper and the player. */
+  private isPlayerInTheOpen(k: KeeperAgent): boolean {
+    return isSightClear(
+      k.pos.x,
+      k.pos.z,
+      this.playerPos.x,
+      this.playerPos.z,
+      this.world.obstaclesCircle,
+      this.world.obstaclesBox
+    );
   }
 
   /**
@@ -1303,7 +1308,7 @@ export class Phase0Entities {
       if (this.slideTimer > 0 && this.activeAnimal === 'penguin') {
         this.slideTimer = Math.max(0, this.slideTimer - safeDt);
         const pondBonus = this.world.isInPond(this.playerPos.x, this.playerPos.z) ? 1.38 : 1.0;
-        const slideSpeed = stats.speed * 1.95 * pondBonus;
+        const slideSpeed = PENGUIN_SLIDE_SPEED * pondBonus;
         this.velX = this.slideDir.x * slideSpeed;
         this.velZ = this.slideDir.y * slideSpeed;
         if (Math.random() < 0.45) {
@@ -1311,7 +1316,7 @@ export class Phase0Entities {
         }
       } else if (this.chargeTimer > 0 && this.activeAnimal === 'elephant') {
         this.chargeTimer = Math.max(0, this.chargeTimer - safeDt);
-        const chargeSpeed = stats.speed * 1.85;
+        const chargeSpeed = ELEPHANT_CHARGE_SPEED;
         this.velX = this.chargeDir.x * chargeSpeed;
         this.velZ = this.chargeDir.y * chargeSpeed;
         if (Math.random() < 0.5) {
@@ -1506,6 +1511,24 @@ export class Phase0Entities {
     this.syncTransforms(elapsed, safeDt);
   }
 
+  private startChase(k: KeeperAgent): void {
+    k.memory = { x: this.playerPos.x, z: this.playerPos.z, unseenFor: 0 };
+    this.setKeeperState(k, 'chase');
+  }
+
+  /** Moves and turns a keeper towards a point. Returns how far away it was. */
+  private stepKeeperTowards(k: KeeperAgent, to: { x: number; z: number }, speed: number, dt: number): number {
+    const dx = to.x - k.pos.x;
+    const dz = to.z - k.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.25) {
+      k.pos.x += (dx / dist) * speed * dt;
+      k.pos.z += (dz / dist) * speed * dt;
+      k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 9.0);
+    }
+    return dist;
+  }
+
   private updateKeeperAI(k: KeeperAgent, dt: number): void {
     if (this.won) {
       k.rig.playClip('Idle', 0.2);
@@ -1562,6 +1585,7 @@ export class Phase0Entities {
       k.idleTimer -= dt;
       if (seesPlayer) {
         k.curiousTimer = 0.85;
+        k.memory = { x: this.playerPos.x, z: this.playerPos.z, unseenFor: 0 };
         this.setKeeperState(k, 'curious');
       } else if (k.idleTimer <= 0) {
         this.setKeeperState(k, 'patrol');
@@ -1578,7 +1602,7 @@ export class Phase0Entities {
           this.setKeeperState(k, 'idle');
         }
       } else {
-        const spd = 2.60;
+        const spd = KEEPER.patrolSpeed;
         k.pos.x += (dx / dist) * spd * dt;
         k.pos.z += (dz / dist) * spd * dt;
         k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 6.5);
@@ -1587,20 +1611,37 @@ export class Phase0Entities {
 
       if (seesPlayer) {
         k.curiousTimer = 0.85;
+        k.memory = { x: this.playerPos.x, z: this.playerPos.z, unseenFor: 0 };
         this.setKeeperState(k, 'curious');
       }
     } else if (k.state === 'curious') {
-      const dx = this.playerPos.x - k.pos.x;
-      const dz = this.playerPos.z - k.pos.z;
-      k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 7.0);
+      if (seesPlayer) {
+        k.memory.x = this.playerPos.x;
+        k.memory.z = this.playerPos.z;
+      }
+      k.yaw = lerpAngle(k.yaw, Math.atan2(k.memory.x - k.pos.x, k.memory.z - k.pos.z), dt * 7.0);
       k.curiousTimer -= dt;
       if (k.curiousTimer <= 0) {
-        if (seesPlayer || Math.hypot(dx, dz) < 3.4) {
-          k.chaseLoseTimer = 2.5;
-          this.setKeeperState(k, 'chase');
+        const near = Math.hypot(this.playerPos.x - k.pos.x, this.playerPos.z - k.pos.z) < 3.4;
+        if (seesPlayer || (near && this.isPlayerInTheOpen(k))) {
+          this.startChase(k);
         } else {
           this.setKeeperState(k, 'patrol');
         }
+      }
+    } else if (k.state === 'search') {
+      if (seesPlayer) {
+        this.startChase(k);
+      } else if (k.searchWalkTimer > 0) {
+        // Walk to where he last saw you...
+        k.searchWalkTimer -= dt;
+        if (this.stepKeeperTowards(k, k.memory, KEEPER.patrolSpeed, dt) < KEEPER.arrive) k.searchWalkTimer = 0;
+        if (k.searchWalkTimer <= 0) k.rig.playClip('Curious', 0.16);
+      } else {
+        // ...look left and right, then give up.
+        k.searchLookTimer -= dt;
+        k.yaw += Math.cos((1 - k.searchLookTimer / KEEPER.searchLook) * Math.PI * 2) * 3.0 * dt;
+        if (k.searchLookTimer <= 0) this.setKeeperState(k, 'patrol');
       }
     } else if (k.state === 'chase') {
       if (this.logic.isTrapped) {
@@ -1608,31 +1649,18 @@ export class Phase0Entities {
         return;
       }
 
-      const dx = this.playerPos.x - k.pos.x;
-      const dz = this.playerPos.z - k.pos.z;
-      const dist = Math.hypot(dx, dz);
-
-      if (seesPlayer || dist < 3.6) {
-        k.chaseLoseTimer = 2.1;
-      } else {
-        k.chaseLoseTimer -= dt;
-      }
-
-      if (k.chaseLoseTimer <= 0 || dist > 9.2) {
-        this.setKeeperState(k, 'patrol');
+      const dist = Math.hypot(this.playerPos.x - k.pos.x, this.playerPos.z - k.pos.z);
+      const inTheOpen = this.isPlayerInTheOpen(k);
+      const noticed = seesPlayer || (inTheOpen && dist < KEEPER.closeSense);
+      if (updateChase(k.memory, noticed, k.pos, this.playerPos, dt)) {
+        this.setKeeperState(k, 'search');
         return;
       }
-
-      const chaseSpeed = 4.15;
-      if (dist > 0.25) {
-        k.pos.x += (dx / dist) * chaseSpeed * dt;
-        k.pos.z += (dz / dist) * chaseSpeed * dt;
-        k.yaw = lerpAngle(k.yaw, Math.atan2(dx, dz), dt * 9.0);
-      }
+      this.stepKeeperTowards(k, k.memory, KEEPER.chaseSpeed, dt);
 
       // Natural net-pole reach catch!
       const catchDist = 1.45 + ANIMAL_ROSTER[this.activeAnimal].radius * 0.45;
-      if (dist < catchDist && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0) {
+      if (inTheOpen && dist < catchDist && this.invulnTimer <= 0 && this.slideTimer <= 0 && this.chargeTimer <= 0) {
         this.logic.startTrap();
         this.trappedByKeeper = k;
         this.trapWiggle = 1.0;

@@ -1,6 +1,6 @@
 export type AnimalId = 'monkey' | 'penguin' | 'elephant';
 
-export type KeeperState = 'patrol' | 'idle' | 'curious' | 'chase' | 'dizzy';
+export type KeeperState = 'patrol' | 'idle' | 'curious' | 'chase' | 'search' | 'dizzy';
 
 export type QualityTier = 'high' | 'mobile';
 
@@ -50,7 +50,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityName: 'Banana Peel',
     abilityShort: 'Peel',
     abilityIcon: '🍌',
-    speed: 6.4,
+    speed: 4.4,
     abilityCooldown: 3.4,
     targetHeight: 1.28,
     radius: 0.46,
@@ -62,7 +62,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityName: 'Belly Slide',
     abilityShort: 'Slide',
     abilityIcon: '❄️',
-    speed: 5.8,
+    speed: 4.4,
     abilityCooldown: 2.6,
     targetHeight: 1.10,
     radius: 0.46,
@@ -74,7 +74,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityName: 'Charge',
     abilityShort: 'Charge',
     abilityIcon: '💨',
-    speed: 5.4,
+    speed: 4.4,
     abilityCooldown: 4.0,
     targetHeight: 1.85,
     radius: 0.64,

@@ -31,7 +31,9 @@ A stealth-puzzle adventure for the browser. It should be playable by a 4-year-ol
 **Zookeepers** are simple and predictable:
 - **Patrol:** a steady route, with the area they can see drawn on the ground.
 - **Curious (`?`):** pauses about 0.8 s on noticing something, so young players can react.
-- **Chase (`!`):** follows until it loses sight of you, then goes back to patrol.
+- **Chase (`!`):** runs after you. Trees, walls and the fountain hide you, even up close.
+- **Search (`?`):** when he loses you, walks to where he last saw you, looks around, then goes back to patrol.
+- **Speeds (m/s):** patrol 2.6, chase 4.15, every animal 4.4. You can stay ahead of a chase, but cover or an ability is what ends it. Tuning is in `src/game/KeeperAwareness.ts` and `src/types.ts`.
 - **Net swing:** a short wind-up (about 0.3 s) before it lands, so the player can dodge. Planned; today the catch is instant.
 - Being caught costs a net escape (3 as standard, 4 for Elephant) and keeps keys and rescues.
 - Later types: Sleepy Gate Guard, Flashlight Keeper for twilight levels.
@@ -44,9 +46,7 @@ A stealth-puzzle adventure for the browser. It should be playable by a 4-year-ol
 
 Noted, not agreed. Settle these by playing the prototype.
 
-- **Running.** Should the player have a separate run that alerts keepers more easily? It could help with dodging, but may undercut Cheetah's Sprint and Elephant's Charge.
-- **Speeds.** On a keyboard the player always moves at full speed (5.4 to 6.4 m/s), faster than a chasing keeper (4.15; patrol is 2.6). Keepers can rarely catch anyone in the open.
-- **Alertness.** Whether a keeper who loses you should walk to where he last saw you before giving up. Today he goes straight back to patrol, and within 3.6 m he keeps chasing even through cover.
+- **Running.** Should the player have a separate run that alerts keepers more easily? Current answer: no run button; bursts of speed come only from abilities. Revisit if chases feel too hard.
 
 ## The look
 
