@@ -149,6 +149,11 @@ async function loadRig(loader: GLTFLoader, path: string, scale: number): Promise
       mesh.frustumCulled = false;
     }
   });
+  gltf.scene.updateMatrixWorld(true);
+  const restBox = new THREE.Box3().setFromObject(gltf.scene);
+  if (Number.isFinite(restBox.min.y) && Math.abs(restBox.min.y) > 0.005) {
+    gltf.scene.position.y -= restBox.min.y;
+  }
   root.add(gltf.scene);
 
   const mixer = new THREE.AnimationMixer(gltf.scene);
