@@ -1,6 +1,7 @@
 node_modules/
 dist/
-blender/**/_bakes/
-blender/**/_previews/
+art/raw/
+art/_bakes/
+art/_previews/
 **/__pycache__/
 *.pyc

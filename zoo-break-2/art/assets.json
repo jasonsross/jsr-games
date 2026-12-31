@@ -1,0 +1,442 @@
+[
+  {
+    "file": "characters/monkey.glb",
+    "name": "Monkey",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_monkey_meshy.py",
+    "raw": "monkey_t3.glb",
+    "reference": "char-monkey.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Playable. Banana Peel"
+  },
+  {
+    "file": "characters/penguin.glb",
+    "name": "Penguin",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_penguin_t3.py",
+    "raw": "penguin_t3.glb",
+    "reference": "char-penguin.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Playable. Belly Slide; hand-made 7-bone rig"
+  },
+  {
+    "file": "characters/elephant.glb",
+    "name": "Elephant",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_zookeeper_and_elephant_meshy.py",
+    "raw": "elephant.glb",
+    "reference": "char-elephant.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Playable after rescue. Charge"
+  },
+  {
+    "file": "characters/cheetah.glb",
+    "name": "Cheetah",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_cheetah_meshy.py",
+    "raw": "cheetah_t3.glb",
+    "reference": "char-cheetah.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Modelled, not in the game yet. Sprint"
+  },
+  {
+    "file": "characters/chameleon.glb",
+    "name": "Chameleon",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_chameleon_meshy.py",
+    "raw": "chameleon_t3.glb",
+    "reference": "char-chameleon.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Modelled, not in the game yet. Camo"
+  },
+  {
+    "file": "characters/zookeeper.glb",
+    "name": "Zookeeper Male 1",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/animate_zookeeper_and_elephant_meshy.py",
+    "raw": "zookeeper_male_t3.glb",
+    "reference": "char-zookeeper-male.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ]
+  },
+  {
+    "file": "characters/zookeeper_male_2.glb",
+    "name": "Zookeeper Male 2",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_male_2_t3.glb",
+    "reference": "char-zookeeper-male-2.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_male_3.glb",
+    "name": "Zookeeper Male 3",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_male_3_t3.glb",
+    "reference": "char-zookeeper-male-3.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_male_4.glb",
+    "name": "Zookeeper Male 4",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_male_4_t3.glb",
+    "reference": "char-zookeeper-male-4.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_female.glb",
+    "name": "Zookeeper Female 1",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_female_t3.glb",
+    "reference": "char-zookeeper-female.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_female_2.glb",
+    "name": "Zookeeper Female 2",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_female_2_t3.glb",
+    "reference": "char-zookeeper-female-2.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_female_3.glb",
+    "name": "Zookeeper Female 3",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_female_3_t3.glb",
+    "reference": "char-zookeeper-female-3.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/zookeeper_female_4.glb",
+    "name": "Zookeeper Female 4",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/transfer_keepers_rig.py",
+    "raw": "zookeeper_female_4_t3.glb",
+    "reference": "char-zookeeper-female-4.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Curious"
+    ],
+    "note": "Shares the rig and clips of Male 1"
+  },
+  {
+    "file": "characters/giraffe.glb",
+    "name": "Giraffe",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "giraffe_t3.glb",
+    "reference": "char-giraffe.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/flamingo.glb",
+    "name": "Flamingo",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_flamingo_t3.py",
+    "raw": "flamingo_t3.glb",
+    "reference": "char-flamingo.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/lion.glb",
+    "name": "Lion",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "lion_t3.glb",
+    "reference": "char-lion.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/panda.glb",
+    "name": "Giant Panda",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "panda_t3.glb",
+    "reference": "char-panda.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/otter.glb",
+    "name": "Otter",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "otter_t3.glb",
+    "reference": "char-otter.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "courtyard/fountain.glb",
+    "name": "Fountain",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "fountain_dry_t3.glb",
+    "reference": "prop-1-fountain.jpg",
+    "note": "Dry version, processed by hand (no script). Water is added by the game. Largest prop file; slim it down in Phase 4"
+  },
+  {
+    "file": "courtyard/bridge.glb",
+    "name": "Arched Bridge",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "bridge_t3.glb",
+    "reference": "prop-2-bridge.jpg"
+  },
+  {
+    "file": "courtyard/bench.glb",
+    "name": "Park Bench",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "bench_t3.glb",
+    "reference": "prop-3-bench.jpg"
+  },
+  {
+    "file": "courtyard/lamp.glb",
+    "name": "Victorian Lamp",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "lamp_t3.glb",
+    "reference": "prop-4-lamp.jpg"
+  },
+  {
+    "file": "courtyard/tree_oak.glb",
+    "name": "Storybook Oak Tree",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "tree_oak_t3.glb",
+    "reference": "foliage-1-oak-tree.jpg",
+    "note": "Needs 2 more variants in Phase 3"
+  },
+  {
+    "file": "courtyard/bush_round.glb",
+    "name": "Leafy Round Bush",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "bush_round_t3.glb",
+    "reference": "foliage-2-round-bush.jpg",
+    "note": "Needs variants in Phase 3"
+  },
+  {
+    "file": "courtyard/bush_flowering.glb",
+    "name": "Flowering Bush",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "bush_flowering_t3.glb",
+    "reference": "foliage-3-flowering-bush.jpg",
+    "note": "Needs variants in Phase 3"
+  },
+  {
+    "file": "courtyard/pond_rocks.glb",
+    "name": "Pond Rocks & Reeds",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "pond_rocks_t3.glb",
+    "reference": "foliage-4-pond-rocks-cattails.jpg"
+  },
+  {
+    "file": "courtyard/golden_key.glb",
+    "name": "Golden Key",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/build_courtyard_assets.py"
+  },
+  {
+    "file": "courtyard/banana_peel.glb",
+    "name": "Banana Peel",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/build_courtyard_assets.py"
+  },
+  {
+    "file": "courtyard/gate_pillar.glb",
+    "name": "Gate Pillar",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Bricks read as blocks, not brickwork"
+  },
+  {
+    "file": "courtyard/gate_leaf.glb",
+    "name": "Gate Leaf",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Concept gate has scrollwork and an arched top"
+  },
+  {
+    "file": "courtyard/flower_barrel.glb",
+    "name": "Flower Barrel",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Flowers and foliage are plain blobs"
+  },
+  {
+    "file": "courtyard/hay_feeder.glb",
+    "name": "Hay Feeder",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Hay is a plain blob"
+  },
+  {
+    "file": "courtyard/flower_bed.glb",
+    "name": "Stone Flowerbed",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "Too sparse next to the concept"
+  },
+  {
+    "file": "courtyard/boardwalk_exhibit.glb",
+    "name": "Boardwalk & Exhibit",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "One fixed piece tied to the old layout; becomes snap-together parts"
+  },
+  {
+    "file": "courtyard/pond_basin.glb",
+    "name": "Sunken Pond Basin",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "Tied to the old layout; becomes part of the level ground"
+  }
+]

@@ -1,0 +1,61 @@
+# Asset list
+
+Generated from `art/assets.json` by `npm run assets`. Edit that file, not this one.
+
+**Keep** = good to use. **Rebuild** = still in the game, but due to be replaced in Phase 3.
+Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zoobreak/asset_references/`.
+
+## Playable animals
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Monkey | `monkey.glb` | Keep | 15,228 | 912 | monkey_t3.glb | char-monkey.jpg | Playable. Banana Peel |
+| Penguin | `penguin.glb` | Keep | 14,773 | 682 | penguin_t3.glb | char-penguin.jpg | Playable. Belly Slide; hand-made 7-bone rig |
+| Elephant | `elephant.glb` | Keep | 14,821 | 814 | elephant.glb | char-elephant.jpg | Playable after rescue. Charge |
+| Cheetah | `cheetah.glb` | Keep | 14,958 | 955 | cheetah_t3.glb | char-cheetah.jpg | Modelled, not in the game yet. Sprint |
+| Chameleon | `chameleon.glb` | Keep | 15,498 | 892 | chameleon_t3.glb | char-chameleon.jpg | Modelled, not in the game yet. Camo |
+
+## Zookeepers
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Zookeeper Male 1 | `zookeeper.glb` | Keep | 14,469 | 987 | zookeeper_male_t3.glb | char-zookeeper-male.jpg |  |
+| Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 14,512 | 936 | zookeeper_male_2_t3.glb | char-zookeeper-male-2.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 14,462 | 1,010 | zookeeper_male_3_t3.glb | char-zookeeper-male-3.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 14,191 | 963 | zookeeper_male_4_t3.glb | char-zookeeper-male-4.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 1 | `zookeeper_female.glb` | Keep | 14,449 | 1,008 | zookeeper_female_t3.glb | char-zookeeper-female.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 2 | `zookeeper_female_2.glb` | Keep | 14,851 | 1,070 | zookeeper_female_2_t3.glb | char-zookeeper-female-2.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 3 | `zookeeper_female_3.glb` | Keep | 13,967 | 1,003 | zookeeper_female_3_t3.glb | char-zookeeper-female-3.jpg | Shares the rig and clips of Male 1 |
+| Zookeeper Female 4 | `zookeeper_female_4.glb` | Keep | 14,160 | 991 | zookeeper_female_4_t3.glb | char-zookeeper-female-4.jpg | Shares the rig and clips of Male 1 |
+
+## Exhibit animals
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Giraffe | `giraffe.glb` | Keep | 15,129 | 1,006 | giraffe_t3.glb | char-giraffe.jpg | Action is a cheer |
+| Flamingo | `flamingo.glb` | Keep | 16,361 | 816 | flamingo_t3.glb | char-flamingo.jpg | Action is a cheer |
+| Lion | `lion.glb` | Keep | 15,925 | 1,026 | lion_t3.glb | char-lion.jpg | Action is a cheer |
+| Giant Panda | `panda.glb` | Keep | 15,622 | 938 | panda_t3.glb | char-panda.jpg | Action is a cheer |
+| Otter | `otter.glb` | Keep | 16,058 | 962 | otter_t3.glb | char-otter.jpg | Action is a cheer |
+
+## Courtyard
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Fountain | `fountain.glb` | Keep | 11,752 | 1,590 | fountain_dry_t3.glb | prop-1-fountain.jpg | Dry version, processed by hand (no script). Water is added by the game. Largest prop file; slim it down in Phase 4 |
+| Arched Bridge | `bridge.glb` | Keep | 15,410 | 537 | bridge_t3.glb | prop-2-bridge.jpg |  |
+| Park Bench | `bench.glb` | Keep | 14,551 | 566 | bench_t3.glb | prop-3-bench.jpg |  |
+| Victorian Lamp | `lamp.glb` | Keep | 14,744 | 481 | lamp_t3.glb | prop-4-lamp.jpg |  |
+| Storybook Oak Tree | `tree_oak.glb` | Keep | 15,857 | 653 | tree_oak_t3.glb | foliage-1-oak-tree.jpg | Needs 2 more variants in Phase 3 |
+| Leafy Round Bush | `bush_round.glb` | Keep | 17,425 | 660 | bush_round_t3.glb | foliage-2-round-bush.jpg | Needs variants in Phase 3 |
+| Flowering Bush | `bush_flowering.glb` | Keep | 11,757 | 677 | bush_flowering_t3.glb | foliage-3-flowering-bush.jpg | Needs variants in Phase 3 |
+| Pond Rocks & Reeds | `pond_rocks.glb` | Keep | 14,348 | 529 | pond_rocks_t3.glb | foliage-4-pond-rocks-cattails.jpg |  |
+| Golden Key | `golden_key.glb` | Keep | 2,004 | 37 | made in Blender | – |  |
+| Banana Peel | `banana_peel.glb` | Keep | 2,396 | 73 | made in Blender | – |  |
+| Gate Pillar | `gate_pillar.glb` | **Rebuild** | 6,976 | 242 | made in Blender | – | Bricks read as blocks, not brickwork |
+| Gate Leaf | `gate_leaf.glb` | **Rebuild** | 9,480 | 286 | made in Blender | – | Concept gate has scrollwork and an arched top |
+| Flower Barrel | `flower_barrel.glb` | **Rebuild** | 10,200 | 292 | made in Blender | – | Flowers and foliage are plain blobs |
+| Hay Feeder | `hay_feeder.glb` | **Rebuild** | 3,100 | 102 | made in Blender | – | Hay is a plain blob |
+| Stone Flowerbed | `flower_bed.glb` | **Rebuild** | 4,300 | 286 | made in Blender | – | Too sparse next to the concept |
+| Boardwalk & Exhibit | `boardwalk_exhibit.glb` | **Rebuild** | 12,548 | 722 | made in Blender | – | One fixed piece tied to the old layout; becomes snap-together parts |
+| Sunken Pond Basin | `pond_basin.glb` | **Rebuild** | 1,644 | 107 | made in Blender | – | Tied to the old layout; becomes part of the level ground |
