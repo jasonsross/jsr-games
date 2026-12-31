@@ -469,8 +469,8 @@ def process_zookeeper() -> None:
     print("\n================ ZOOKEEPER (MESHY RIG + FULL CLIPS) ================")
     arm, mesh = import_meshy_walk_and_run(SCRATCH / "zookeeper_walk.glb", SCRATCH / "zookeeper_run.glb")
 
-    # Swap albedo with our verified v4 healed inner-calf texture!
-    healed_png = SCRATCH / "zookeeper_albedo_healed_v4.png"
+    # Swap albedo with the repaired inner-calf texture (art/fixes)
+    healed_png = paths.FIXES / "zookeeper_albedo.webp"
     healed_img = bpy.data.images.load(str(healed_png))
     healed_img.pack()
     for mat in mesh.data.materials:

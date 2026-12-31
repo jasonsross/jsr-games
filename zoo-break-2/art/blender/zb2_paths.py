@@ -12,6 +12,7 @@ CHARACTERS = ROOT / "public" / "models" / "characters"
 COURTYARD = ROOT / "public" / "models" / "courtyard"
 TEXTURES = ROOT / "public" / "textures"
 RAW = pathlib.Path(os.environ.get("ZB2_RAW", ROOT / "art" / "raw"))
+FIXES = ROOT / "art" / "fixes"  # hand-made repairs the scripts apply (in git)
 PREVIEWS = ROOT / "art" / "_previews"
 BAKES = ROOT / "art" / "_bakes"
 

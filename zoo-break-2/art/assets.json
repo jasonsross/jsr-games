@@ -5,7 +5,7 @@
     "group": "playable",
     "status": "keep",
     "source": "characters/animate_monkey_meshy.py",
-    "raw": "monkey_t3.glb",
+    "raw": "monkey_walk.glb",
     "reference": "char-monkey.jpg",
     "clips": [
       "Idle",
@@ -37,7 +37,7 @@
     "group": "playable",
     "status": "keep",
     "source": "characters/animate_zookeeper_and_elephant_meshy.py",
-    "raw": "elephant.glb",
+    "raw": "elephant_walk.glb, elephant_run.glb",
     "reference": "char-elephant.jpg",
     "clips": [
       "Idle",
@@ -53,7 +53,7 @@
     "group": "playable",
     "status": "keep",
     "source": "characters/animate_cheetah_meshy.py",
-    "raw": "cheetah_t3.glb",
+    "raw": "cheetah_walk.glb, cheetah_run.glb",
     "reference": "char-cheetah.jpg",
     "clips": [
       "Idle",
@@ -69,7 +69,7 @@
     "group": "playable",
     "status": "keep",
     "source": "characters/animate_chameleon_meshy.py",
-    "raw": "chameleon_t3.glb",
+    "raw": "chameleon_walk.glb, chameleon_run.glb",
     "reference": "char-chameleon.jpg",
     "clips": [
       "Idle",
@@ -85,7 +85,7 @@
     "group": "keeper",
     "status": "keep",
     "source": "characters/animate_zookeeper_and_elephant_meshy.py",
-    "raw": "zookeeper_male_t3.glb",
+    "raw": "zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-male.jpg",
     "clips": [
       "Idle",
@@ -220,7 +220,7 @@
     "group": "exhibit",
     "status": "keep",
     "source": "characters/animate_exhibits_meshy.py",
-    "raw": "giraffe_t3.glb",
+    "raw": "giraffe_walk.glb, giraffe_run.glb",
     "reference": "char-giraffe.jpg",
     "clips": [
       "Idle",
@@ -251,7 +251,7 @@
     "group": "exhibit",
     "status": "keep",
     "source": "characters/animate_exhibits_meshy.py",
-    "raw": "lion_t3.glb",
+    "raw": "lion_walk.glb, lion_run.glb",
     "reference": "char-lion.jpg",
     "clips": [
       "Idle",
@@ -267,7 +267,7 @@
     "group": "exhibit",
     "status": "keep",
     "source": "characters/animate_exhibits_meshy.py",
-    "raw": "panda_t3.glb",
+    "raw": "panda_walk.glb, panda_run.glb",
     "reference": "char-panda.jpg",
     "clips": [
       "Idle",
@@ -283,7 +283,7 @@
     "group": "exhibit",
     "status": "keep",
     "source": "characters/animate_exhibits_meshy.py",
-    "raw": "otter_t3.glb",
+    "raw": "otter_walk.glb, otter_run.glb",
     "reference": "char-otter.jpg",
     "clips": [
       "Idle",

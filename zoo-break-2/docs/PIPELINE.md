@@ -12,15 +12,50 @@ python art/blender/courtyard/build_courtyard_assets.py
 - Scripts find their folders through `art/blender/zb2_paths.py`, so they work from any checkout.
 - Scripts that read raw files look in `art/raw/` (not in git), or the folder in `ZB2_RAW`. Download what you need from Drive `gamedev/zoobreak/assets/`.
 - Scripts write straight to `public/models/`. Check `git diff --stat` afterwards.
-- They were written for Blender 4.0. On 5.3, all of them load, and the golden key and flowerbed builds were run; expect small fixes elsewhere.
+- They were written for Blender 4.0. On 5.3 the golden key and flowerbed builds work, but the character animation scripts stop with an error (`action.fcurves` was removed) and need updating.
 
-**Rigged downloads.** The rigged Meshy files, `<character>_walk.glb` and `<character>_run.glb`, are in the Drive `assets` folder for the elephant, monkey, chameleon, cheetah, giraffe, lion, otter, panda and zookeeper. Copy the ones you need into `art/raw/` before running an `animate_*_meshy.py` script.
+## Where files live
 
-**Still missing:** `zookeeper_albedo_healed_v4.png`, the keeper's repaired leg texture. It was made after Meshy, so Meshy doesn't have it. The zookeeper half of `animate_zookeeper_and_elephant_meshy.py` can't run without it. A compressed copy of the texture is inside `public/models/characters/zookeeper.glb`.
+| Place | Holds | Rule |
+|---|---|---|
+| Drive `assets/` | Exactly what Meshy gave us | Never edit. Replace only with a new Meshy result |
+| Repo `art/blender/` and `art/fixes/` | Everything we do to it: scripts, and repairs a script can't make | This is where fixes go |
+| Repo `public/models/` | The finished model the game loads | Output. Don't edit by hand |
 
-The GLBs in `public/models/characters/` hold work done after Meshy, so don't delete them or overwrite them without comparing first.
+Raw file + our scripts and fixes = finished model. Drive copies don't get our fixes; if they did, we couldn't tell Meshy's work from ours.
 
-**Save Meshy results the same day.** Meshy's docs say it keeps API results for only 3 days. Download every model, rig and animation as soon as it finishes, and put it in the Drive `assets` folder.
+**What to keep in Drive for each model:**
+
+| Model | Keep | Why |
+|---|---|---|
+| Rigged by Meshy (8 animals, Zookeeper Male 1) | `<name>_walk.glb`, `<name>_run.glb` | They contain the same shape and texture as the unrigged file, plus the skeleton |
+| Not rigged by Meshy (penguin, flamingo, the other 7 keepers) | `<name>_t3.glb` | The only original |
+| Props | `<name>_t3.glb` | The only original |
+
+The monkey needs only `monkey_walk.glb`; its run is made in Blender. The `raw` field in `art/assets.json` names the file each model is built from. A Drive file not named there can go.
+
+**Save Meshy results the same day.** Meshy's docs say it keeps API results for only 3 days.
+
+## Fixing or changing a model
+
+Fix it at the earliest step we own, then rebuild. Never patch only the finished file, or the next rebuild loses the fix.
+
+| Problem | Where the fix goes |
+|---|---|
+| Texture flaw (stray line, dark spot) | In the model's script if a rule can find it, as with the lion's ear. Otherwise a repaired full-size texture in `art/fixes/<name>_albedo.webp`, which the script swaps in, as with the keeper's inner legs |
+| Pose, timing or a new clip | The model's script in `art/blender/characters/` |
+| Body parts bending badly, small shape changes | The model's script |
+| Rig or clips shared by all keepers | Zookeeper Male 1's script, then run `transfer_keepers_rig.py`. Texture fixes don't carry over; each keeper has its own texture |
+| Size, speed or behaviour in the game | Game code |
+| Wrong design, or a bad shape throughout | A new Meshy model. Ask first: it costs credits |
+
+1. Make the fix in the place above.
+2. Rebuild that one model and follow "After any asset change".
+3. Compare before and after pictures, then commit the fix and the finished model together, saying what was wrong. Git keeps the old versions, so no `_v2` or `_final` names.
+
+**If Meshy makes a replacement:** save it to Drive under a new name, point `raw` and the script at it, and re-check every fix, because a repaired texture only fits the model it was made for. Delete the old Drive file once the new model is approved.
+
+**Until the character scripts run on current Blender,** the finished character files are the only complete copy of our animation work. For an urgent fix, use a small script that changes only the affected part (as `tools/close-loops.mjs` does), and record it in the model's `note` in `art/assets.json`.
 
 ## After any asset change
 
@@ -49,14 +84,14 @@ Always check the balance and get approval for the exact cost first.
 
 1. **Reference:** one subject, 1024×1024, plain background. People and upright animals in an A-pose with nothing in their hands; four-legged animals standing with legs apart.
 2. **Model** (`image_to_3d`, 20 credits): `meshy-t3-preview`, `quad` topology, 7,500 target polygons, `meshy-n1` 2K texture. This gives about 15,000 triangles and needs no decimation.
-3. **Look before rigging:** render front, three-quarter, side and back. Save the approved raw file to Drive.
-4. **Rig** (`check_rigging` 1 credit, `rig_model` 5 credits): download both the walking and running files, and **save those to Drive too**.
+3. **Look before rigging:** render front, three-quarter, side and back. Save the approved raw file to Drive the same day.
+4. **Rig** (`check_rigging` 1 credit, `rig_model` 5 credits): save the walking and running files to Drive, then delete the unrigged file there.
 5. **Animate in Blender:** import both files and add the remaining clips on Meshy's skeleton.
    - Playable and exhibit animals: `Idle`, `Walk`, `Run`, `Action`. Keepers also need `Curious`.
    - Key every frame with linear interpolation, using motion that repeats exactly over the clip.
    - Where hands touch the body, solve the arm from a target on the hips or head (`solve_2bone_ik`) with 1.5–2.2 cm of clearance.
    - If Meshy won't rig a shape (it declined the penguin and flamingo), build a simple rig in Blender and keep the head and torso rigid.
-6. **Fix texture bleed** by healing only the affected pixels.
+6. **Fix texture bleed** by healing only the affected pixels (see "Fixing or changing a model").
 7. **Check:** confirm limbs don't pass through the body, then review one 8-view sheet with front and side views.
 8. Compress, list it in `art/assets.json`, and add it to `public/viewer.html`.
 

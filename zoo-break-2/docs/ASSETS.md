@@ -9,17 +9,17 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Monkey | `monkey.glb` | Keep | 15,228 | 912 | monkey_t3.glb | char-monkey.jpg | Playable. Banana Peel |
+| Monkey | `monkey.glb` | Keep | 15,228 | 912 | monkey_walk.glb | char-monkey.jpg | Playable. Banana Peel |
 | Penguin | `penguin.glb` | Keep | 14,773 | 682 | penguin_t3.glb | char-penguin.jpg | Playable. Belly Slide; hand-made 7-bone rig |
-| Elephant | `elephant.glb` | Keep | 14,821 | 814 | elephant.glb | char-elephant.jpg | Playable after rescue. Charge |
-| Cheetah | `cheetah.glb` | Keep | 14,958 | 955 | cheetah_t3.glb | char-cheetah.jpg | Modelled, not in the game yet. Sprint |
-| Chameleon | `chameleon.glb` | Keep | 15,498 | 892 | chameleon_t3.glb | char-chameleon.jpg | Modelled, not in the game yet. Camo |
+| Elephant | `elephant.glb` | Keep | 14,821 | 814 | elephant_walk.glb, elephant_run.glb | char-elephant.jpg | Playable after rescue. Charge |
+| Cheetah | `cheetah.glb` | Keep | 14,958 | 955 | cheetah_walk.glb, cheetah_run.glb | char-cheetah.jpg | Modelled, not in the game yet. Sprint |
+| Chameleon | `chameleon.glb` | Keep | 15,498 | 892 | chameleon_walk.glb, chameleon_run.glb | char-chameleon.jpg | Modelled, not in the game yet. Camo |
 
 ## Zookeepers
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Zookeeper Male 1 | `zookeeper.glb` | Keep | 14,469 | 987 | zookeeper_male_t3.glb | char-zookeeper-male.jpg |  |
+| Zookeeper Male 1 | `zookeeper.glb` | Keep | 14,469 | 987 | zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male.jpg |  |
 | Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 14,512 | 936 | zookeeper_male_2_t3.glb | char-zookeeper-male-2.jpg | Shares the rig and clips of Male 1 |
 | Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 14,462 | 1,010 | zookeeper_male_3_t3.glb | char-zookeeper-male-3.jpg | Shares the rig and clips of Male 1 |
 | Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 14,191 | 963 | zookeeper_male_4_t3.glb | char-zookeeper-male-4.jpg | Shares the rig and clips of Male 1 |
@@ -32,11 +32,11 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Giraffe | `giraffe.glb` | Keep | 15,129 | 1,006 | giraffe_t3.glb | char-giraffe.jpg | Action is a cheer |
+| Giraffe | `giraffe.glb` | Keep | 15,129 | 1,006 | giraffe_walk.glb, giraffe_run.glb | char-giraffe.jpg | Action is a cheer |
 | Flamingo | `flamingo.glb` | Keep | 16,361 | 816 | flamingo_t3.glb | char-flamingo.jpg | Action is a cheer |
-| Lion | `lion.glb` | Keep | 15,925 | 1,026 | lion_t3.glb | char-lion.jpg | Action is a cheer |
-| Giant Panda | `panda.glb` | Keep | 15,622 | 938 | panda_t3.glb | char-panda.jpg | Action is a cheer |
-| Otter | `otter.glb` | Keep | 16,058 | 962 | otter_t3.glb | char-otter.jpg | Action is a cheer |
+| Lion | `lion.glb` | Keep | 15,925 | 1,026 | lion_walk.glb, lion_run.glb | char-lion.jpg | Action is a cheer |
+| Giant Panda | `panda.glb` | Keep | 15,622 | 938 | panda_walk.glb, panda_run.glb | char-panda.jpg | Action is a cheer |
+| Otter | `otter.glb` | Keep | 16,058 | 962 | otter_walk.glb, otter_run.glb | char-otter.jpg | Action is a cheer |
 
 ## Courtyard
 

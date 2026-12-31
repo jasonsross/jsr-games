@@ -94,6 +94,7 @@ zoo-break-2/
     references/  concept images needed for level work
     blender/     scripts that build and process assets
       legacy/    superseded scripts, for reference
+    fixes/       hand-made repairs, such as a repainted texture
     raw/         raw downloads (not in git; originals are in Drive)
   tools/         asset checks and repairs
   public/        finished models and textures the game loads
