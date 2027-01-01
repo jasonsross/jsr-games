@@ -1,14 +1,7 @@
-"""Add Blender-authored clips directly onto Meshy's auto-rigged
-Zookeeper (28-bone Mixamo) and Elephant (32-bone Quadruped) skeletons while keeping
-Meshy's original Walk and Run mocap clips. The keeper also gets his net and the motions
-that use it (keeper_motions.py); his right arm holds it in every clip.
+"""The elephant: Meshy's 32-bone rig, Walk and Run, plus Idle and the charge made here.
 
-All Blender-authored clips are baked every frame at 24fps from exact 2π-periodic
-harmonics with LINEAR interpolation (zero Bezier end-tangent velocity drop ->
-mathematically seamless loops).
-
-Also applies the healed inner-calf albedo texture to Zookeeper, runs 0-token Geometric QA,
-and renders 1-image 8-panel QA Contact Sheets (1600x900) for both characters.
+Clips made here are baked every frame at 24fps from whole-cycle waves, so they loop exactly.
+Also checks the loops and renders a contact sheet.
 """
 
 import math
@@ -21,7 +14,6 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
 from bpy_compat import action_fcurves
-import keeper_motions
 
 SCRATCH = paths.RAW
 ART_DIR = paths.PREVIEWS
@@ -310,200 +302,7 @@ def render_8panel(arm: bpy.types.Object, stem: str, target: Vector, shots, out_p
 
 
 # =============================================================================
-# 1. ZOOKEEPER (28-bone Mixamo + Healed Albedo + Meshy Walk/Run + Idle/Curious/Action)
-# =============================================================================
-def zk_set_leg(arm, side: int, thigh_fwd_deg: float, knee_bend_deg: float, splay_out_deg: float = 2.0):
-    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    q_splay = Quaternion((0.0, -1.0, 0.0), math.radians(side * splay_out_deg))
-    q_thigh = Quaternion((1.0, 0.0, 0.0), math.radians(-thigh_fwd_deg)) @ q_splay
-    set_world_delta_quat(arm, f"{prefix}UpLeg", q_thigh, keep_world_orientation=True)
-    set_world_delta_quat(arm, f"{prefix}Leg", Quaternion((1.0, 0.0, 0.0), math.radians(knee_bend_deg)), keep_world_orientation=False)
-
-
-def aim_bone_world(arm, bone_name: str, target_dir_world: Vector) -> None:
-    """Rotate a bone so its rest-pose tail direction points along `target_dir_world` (exact, zero sign guesswork)."""
-    pb = arm.pose.bones.get(bone_name)
-    if not pb:
-        return
-    rest_dir = (pb.bone.tail_local - pb.bone.head_local).normalized()
-    q_world = rest_dir.rotation_difference(target_dir_world.normalized())
-    set_world_delta_quat(arm, bone_name, q_world, keep_world_orientation=True)
-
-
-def solve_2bone_ik(arm, upper_name: str, lower_name: str, target_world: Vector, pole_dir_world: Vector) -> None:
-    """Exact 2-bone analytical IK in world space (law of cosines + pole direction).
-    Guarantees the wrist lands precisely on `target_world` with natural elbow bend & zero guesswork."""
-    bpy.context.view_layer.update()
-    pb1 = arm.pose.bones.get(upper_name)
-    pb2 = arm.pose.bones.get(lower_name)
-    if not pb1 or not pb2:
-        return
-    S = arm.matrix_world @ pb1.head
-    L1 = pb1.bone.length
-    L2 = pb2.bone.length
-    to_t = target_world - S
-    dist = to_t.length
-    max_reach = (L1 + L2) * 0.992
-    min_reach = abs(L1 - L2) + 0.015
-    dist = max(min_reach, min(max_reach, dist))
-    fwd = to_t.normalized()
-
-    # Build orthonormal bend plane using pole_dir_world
-    pole_perp = pole_dir_world - fwd * pole_dir_world.dot(fwd)
-    if pole_perp.length < 1e-5:
-        pole_perp = Vector((0.0, 1.0, 0.0))
-    pole_perp.normalize()
-
-    # Law of cosines for elbow position E
-    cos_a = max(-1.0, min(1.0, (L1 * L1 + dist * dist - L2 * L2) / (2.0 * L1 * dist)))
-    sin_a = math.sqrt(max(0.0, 1.0 - cos_a * cos_a))
-    E = S + fwd * (L1 * cos_a) + pole_perp * (L1 * sin_a)
-
-    aim_bone_world(arm, upper_name, (E - S).normalized())
-    bpy.context.view_layer.update()
-    aim_bone_world(arm, lower_name, (target_world - E).normalized())
-
-
-def zk_set_hand_on_hip_ik(arm, side: int, breath: float = 0.0):
-    """2-bone IK hand-on-hip anchored directly to the posed Hips/belt surface with zero fingertip clipping."""
-    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    bpy.context.view_layer.update()
-    pb_hips = arm.pose.bones["mixamorig:Hips"]
-    rest_hips_mat = pb_hips.bone.matrix_local
-    # Belt surface is X=±0.114 -> place wrist at X=±0.168, Y=-0.015, Z=0.468 so palm rests cleanly ON hip with 0 clipping
-    rest_wrist = Vector((side * 0.168, -0.015, 0.468 + 0.004 * breath))
-    local_wrist = rest_hips_mat.inverted() @ rest_wrist
-    target_world = arm.matrix_world @ (pb_hips.matrix @ local_wrist)
-    # Natural elbow pole: flared cleanly out to the side and slightly back
-    pole_dir = Vector((side * 0.92, 0.36, -0.05)).normalized()
-    solve_2bone_ik(arm, f"{prefix}Arm", f"{prefix}ForeArm", target_world, pole_dir)
-    # Hand follows the outside hip contour (slightly outward/forward so fingertips never dip into shorts!)
-    aim_bone_world(arm, f"{prefix}Hand", Vector((side * 0.06, -0.32, -0.94)))
-
-
-def zk_set_hand_on_chin_ik(arm, side: int, breath: float = 0.0):
-    """2-bone IK 'hmmm' thinking pose: elbow clears chest, hand cradles cleanly right under the chin."""
-    prefix = "mixamorig:Left" if side == 1 else "mixamorig:Right"
-    bpy.context.view_layer.update()
-    pb_head = arm.pose.bones["mixamorig:Head"]
-    rest_head_mat = pb_head.bone.matrix_local
-    # Chin bottom is at Z=0.651, front Y=-0.115 -> wrist sits cleanly under-front of chin with chest clearance
-    rest_wrist = Vector((side * 0.062, -0.145, 0.618 + 0.004 * breath))
-    local_wrist = rest_head_mat.inverted() @ rest_wrist
-    target_world = arm.matrix_world @ (pb_head.matrix @ local_wrist)
-    # Elbow pole slightly outward & forward-down so forearm clears the chest completely
-    pole_dir = Vector((side * 0.62, -0.52, -0.58)).normalized()
-    solve_2bone_ik(arm, f"{prefix}Arm", f"{prefix}ForeArm", target_world, pole_dir)
-    # Hand angles gently up-and-back toward the underside of the chin (natural 'hmmm' cradle!)
-    aim_bone_world(arm, f"{prefix}Hand", Vector((-side * 0.38, 0.36, 0.85)))
-
-
-def zk_pose_idle(arm, phase: float):
-    """Watchful, relaxed park-guard Idle: left hand on hip, gentle breathing & friendly glance."""
-    breath = math.sin(phase)
-    sway = math.sin(phase)
-    glance = 12.0 * math.sin(phase) + 4.0 * math.sin(2.0 * phase)
-
-    set_bone_world_loc(arm, "mixamorig:Hips", 0.006 * sway, 0.0, -0.006 + 0.005 * breath)
-    set_world_delta_quat(arm, "mixamorig:Hips", q_euler_w(pitch_fwd_deg=1.5, roll_deg=1.5 * sway, yaw_deg=2.0 * sway))
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=1.0 + 1.2 * breath))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=1.0 + 1.2 * breath))
-    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=1.5 * breath, roll_deg=2.0 * math.cos(phase), yaw_deg=glance), keep_world_orientation=True)
-
-    # Left hand on his hip; the right holds the net (keeper_motions.py)
-    zk_set_hand_on_hip_ik(arm, +1, breath)
-    zk_set_leg(arm, +1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
-    zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=5.0, splay_out_deg=3.0)
-
-
-def zk_pose_curious(arm, phase: float):
-    """Curious '?' telegraph: 2-bone IK left hand tracking chin ('hmmm...'), head tilted scanning."""
-    scan = math.sin(phase)
-    breath = math.sin(2.0 * phase)
-
-    set_bone_world_loc(arm, "mixamorig:Hips", 0.008 * scan, -0.008, -0.012 + 0.005 * breath)
-    set_world_delta_quat(arm, "mixamorig:Hips", q_euler_w(pitch_fwd_deg=4.0, roll_deg=2.5 * scan, yaw_deg=8.0 * scan))
-    set_world_delta_quat(arm, "mixamorig:Spine", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=4.0 * scan))
-    set_world_delta_quat(arm, "mixamorig:Spine1", q_euler_w(pitch_fwd_deg=3.0, yaw_deg=5.0 * scan))
-    # Expressive curious head tilt + gentle 'hmmm' scan
-    set_world_delta_quat(arm, "mixamorig:Head", q_euler_w(pitch_fwd_deg=2.0 + 3.0 * breath, roll_deg=8.0 + 3.0 * scan, yaw_deg=14.0 * scan), keep_world_orientation=True)
-
-    # Left hand tracks posed chin via 2-bone IK; the right holds the net (keeper_motions.py)
-    zk_set_hand_on_chin_ik(arm, +1, breath)
-    zk_set_leg(arm, +1, thigh_fwd_deg=6.0, knee_bend_deg=10.0, splay_out_deg=4.0)
-    zk_set_leg(arm, -1, thigh_fwd_deg=3.0, knee_bend_deg=8.0, splay_out_deg=4.0)
-
-
-def posed_reader(arm, frames: int, pose_fn):
-    """Poses of one of the hand-made motions above."""
-    def at(f):
-        for pb in arm.pose.bones:
-            pb.rotation_mode = "QUATERNION"
-            pb.location, pb.scale = (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)
-            pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0, 0.0))
-        pose_fn(arm, (f % frames) / frames * math.tau)
-        return keeper_motions.read_pose(arm)
-    return at
-
-
-def process_zookeeper() -> None:
-    print("\n================ ZOOKEEPER (MESHY RIG + FULL CLIPS) ================")
-    arm, mesh = import_meshy_walk_and_run(SCRATCH / "zookeeper_walk.glb", SCRATCH / "zookeeper_run.glb", keeper_motions.FPS)
-
-    # Swap albedo with the repaired inner-calf texture (art/fixes)
-    healed_png = paths.FIXES / "zookeeper_albedo.webp"
-    healed_img = bpy.data.images.load(str(healed_png))
-    healed_img.pack()
-    for mat in mesh.data.materials:
-        if mat and mat.use_nodes:
-            for n in mat.node_tree.nodes:
-                if n.type == "TEX_IMAGE" and n.image and n.image.name.startswith("texture_0"):
-                    n.image = healed_img
-                    print("Applied healed v4 inner-calf albedo texture!")
-
-    meshy = {}
-    for track in list(arm.animation_data.nla_tracks):
-        action = track.strips[0].action
-        first, last = action.frame_range
-        meshy[track.name] = (action, int(round(last - first)) + 1)
-        action.name += " (Meshy)"
-        arm.animation_data.nla_tracks.remove(track)
-
-    net = keeper_motions.add_net(arm)
-    off_duty, ready = keeper_motions.shoulder_carry, keeper_motions.ready_carry
-    for name, fn in (("Idle", zk_pose_idle), ("Curious", zk_pose_curious)):
-        frames = 2 * keeper_motions.FPS
-        keeper_motions.bake_with_net(arm, name, frames, posed_reader(arm, frames, fn), off_duty, 1.0)
-    for name, carry, bob in (("Walk", off_duty, 1.5), ("Run", ready, 5.0)):
-        action, period = meshy[name]
-        keeper_motions.bake_with_net(arm, name, period, keeper_motions.clip_reader(arm, action, period), carry, bob)
-    for name in keeper_motions.MOTIONS:
-        keeper_motions.bake_motion(arm, name)
-    for action, _ in meshy.values():
-        bpy.data.actions.remove(action)
-    for action in bpy.data.actions:
-        for fc in action_fcurves(action):
-            for kp in fc.keyframe_points:
-                kp.interpolation = "LINEAR"
-
-    export_glb(arm, mesh, OUT_DIR / "zookeeper.glb", net)
-
-    target = Vector((0.0, 0.0, 0.50))
-    shots = [
-        ("idle_0",  "Idle",    13, Vector((0.0, -2.05, 0.56)),   "1. Idle Front (25%)"),
-        ("idle_50", "Idle",    37, Vector((0.0, -2.05, 0.56)),   "2. Idle Front (75%)"),
-        ("idle_34", "Idle",    13, Vector((-1.35, -1.55, 0.60)), "3. Idle 3/4"),
-        ("idle_s",  "Idle",    13, Vector((-2.00, -0.10, 0.56)), "4. Idle Side Profile"),
-        ("cur_25",  "Curious", 13, Vector((0.0, -2.05, 0.56)),   "5. Curious Front (25%)"),
-        ("cur_75",  "Curious", 37, Vector((0.0, -2.05, 0.56)),   "6. Curious Front (75%)"),
-        ("cur_34",  "Curious", 13, Vector((-1.35, -1.55, 0.60)), "7. Curious 3/4"),
-        ("cur_s",   "Curious", 13, Vector((-2.00, -0.10, 0.56)), "8. Curious Side Profile"),
-    ]
-    render_8panel(arm, "zk_full", target, shots, ART_DIR / "qa_zookeeper_full_8panel.png", floor_z=0.0)
-
-
-# =============================================================================
-# 2. ELEPHANT (32-bone Quadruped + Meshy Walk/Run + Idle + Action Stomp)
+# ELEPHANT (32-bone Quadruped + Meshy Walk/Run + Idle + Action Stomp)
 # =============================================================================
 def el_pose_idle(arm, phase: float):
     """Calm elephant idle: gentle breathing, soft head/trunk sway, playful tail swish."""
@@ -630,8 +429,8 @@ def process_elephant() -> None:
 
 
 def main() -> None:
-    """Build both, or only those named after `--`."""
-    builders = {"zookeeper": process_zookeeper, "elephant": process_elephant}
+    """`-- elephant` is accepted, as every build script takes names."""
+    builders = {"elephant": process_elephant}
     names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else list(builders)
     for name in names:
         builders[name]()

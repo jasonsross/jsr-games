@@ -14,7 +14,7 @@ export const NET = {
   missRecovery: 1.0,
   breakFreeRecovery: 1.9,
   /** Near edge of the hoop in front of him, and hoop radius in the swing, in model heights. */
-  rimAhead: 0.51,
+  rimAhead: 0.555,
   hoop: 0.17 * 1.7,
 } as const;
 

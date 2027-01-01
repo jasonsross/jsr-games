@@ -36,7 +36,7 @@
     "name": "Elephant",
     "group": "playable",
     "status": "keep",
-    "source": "characters/animate_zookeeper_and_elephant_meshy.py",
+    "source": "characters/animate_elephant_meshy.py",
     "raw": "elephant_walk.glb, elephant_run.glb",
     "reference": "char-elephant.jpg",
     "clips": [
@@ -84,7 +84,7 @@
     "name": "Zookeeper Male 1",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/animate_zookeeper_and_elephant_meshy.py",
+    "source": "characters/build_keepers.py",
     "raw": "zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-male.jpg",
     "clips": [
@@ -105,8 +105,8 @@
     "name": "Zookeeper Male 2",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_male_2_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-male-2.jpg",
     "clips": [
       "Idle",
@@ -120,15 +120,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_male_3.glb",
     "name": "Zookeeper Male 3",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_male_3_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-male-3.jpg",
     "clips": [
       "Idle",
@@ -142,15 +142,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_male_4.glb",
     "name": "Zookeeper Male 4",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_male_4_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-male-4.jpg",
     "clips": [
       "Idle",
@@ -164,15 +164,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_female.glb",
     "name": "Zookeeper Female 1",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_female_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-female.jpg",
     "clips": [
       "Idle",
@@ -186,15 +186,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_female_2.glb",
     "name": "Zookeeper Female 2",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_female_2_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-female-2.jpg",
     "clips": [
       "Idle",
@@ -208,15 +208,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_female_3.glb",
     "name": "Zookeeper Female 3",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_female_3_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-female-3.jpg",
     "clips": [
       "Idle",
@@ -230,15 +230,15 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/zookeeper_female_4.glb",
     "name": "Zookeeper Female 4",
     "group": "keeper",
     "status": "keep",
-    "source": "characters/transfer_keepers_rig.py",
-    "raw": "zookeeper_female_4_t3.glb",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
     "reference": "char-zookeeper-female-4.jpg",
     "clips": [
       "Idle",
@@ -252,7 +252,7 @@
       "GetUp",
       "Stagger"
     ],
-    "note": "Shares the rig and clips of Male 1"
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
   },
   {
     "file": "characters/giraffe.glb",
