@@ -6,6 +6,15 @@ import {
   computeFollowerTargetScale,
 } from '../game/SquadAndCatchLogic';
 import { isSightClear, KEEPER, updateChase, type ChaseMemory } from '../game/KeeperAwareness';
+import {
+  doorTowards,
+  farthestDoor,
+  findDoors,
+  HIDE,
+  isPushingInto,
+  nearestDoor,
+  type Hideout,
+} from '../game/Hiding';
 import { fallClip, NET, netFor, netLandsOn, swingDistance } from '../game/KeeperNet';
 import { matchStride, pickGait, STRIDE } from './gait';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
@@ -53,6 +62,8 @@ interface SquadMember {
   hopTimer: number;
   /** How fast it is really moving, in m/s, evened out over a few frames. */
   pace: number;
+  /** How far into a bush it has slipped: 0 in view, 1 out of sight. */
+  tuck: number;
 }
 
 interface TrailPoint {
@@ -83,6 +94,8 @@ interface KeeperAgent {
   memory: ChaseMemory;
   searchWalkTimer: number;
   searchLookTimer: number;
+  /** The bush he saw the player go into, if he's on his way to look in it. */
+  check: Hideout | null;
   /** Time left on the ground, and time since he fell. */
   dizzyTimer: number;
   fallen: number;
@@ -287,6 +300,9 @@ export interface GameplayCallbacks {
   onEscapeTap: (taps: number, target: number) => void;
   onAbilityTriggered: (id: AnimalId) => void;
   onKeeperSlipped: () => void;
+  /** The active animal is beside a bush; `fits` if it can hide in there. */
+  onNearBush: (fits: boolean) => void;
+  onHidingChange: (hidden: boolean, seen: boolean) => void;
   onWin: () => void;
 }
 
@@ -308,6 +324,13 @@ export class Phase0Entities {
   // Net-pinning runtime references
   private trappedByKeeper: KeeperAgent | null = null;
   private trapWiggle = 0;
+
+  // Hiding in a bush
+  hiddenIn: Hideout | null = null;
+  private hiddenFor = 0;
+  private pushTime = 0;
+  private hideLock = 0;
+  private readonly eyes = new THREE.Group();
 
   // Cooldowns & timers
   abilityCooldowns: Record<AnimalId, number> = { monkey: 0, penguin: 0, elephant: 0 };
@@ -339,9 +362,9 @@ export class Phase0Entities {
     cb: GameplayCallbacks
   ) {
     this.members = {
-      monkey: { id: 'monkey', rig: monkeyRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: 1, hopTimer: 0, pace: 0 },
-      penguin: { id: 'penguin', rig: penguinRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: FOLLOWER_SCALE, hopTimer: 0, pace: 0 },
-      elephant: { id: 'elephant', rig: elephantRig, pos: new THREE.Vector3(), yaw: -2.2, pitch: 0, currentScale: 0.86, hopTimer: 0, pace: 0 },
+      monkey: { id: 'monkey', rig: monkeyRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: 1, hopTimer: 0, pace: 0, tuck: 0 },
+      penguin: { id: 'penguin', rig: penguinRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: FOLLOWER_SCALE, hopTimer: 0, pace: 0, tuck: 0 },
+      elephant: { id: 'elephant', rig: elephantRig, pos: new THREE.Vector3(), yaw: -2.2, pitch: 0, currentScale: 0.86, hopTimer: 0, pace: 0, tuck: 0 },
     };
     this.exhibits = exhibits;
     this.world = world;
@@ -398,6 +421,7 @@ export class Phase0Entities {
         memory: { x: 0, z: 0, unseenFor: 0 },
         searchWalkTimer: 0,
         searchLookTimer: 0,
+        check: null,
         dizzyTimer: 0,
         fallen: 0,
         knockX: 0,
@@ -415,6 +439,26 @@ export class Phase0Entities {
         badgeDizzy,
       });
     }
+
+    for (const bush of world.hideouts) {
+      bush.doors = findDoors(bush, ANIMAL_ROSTER.monkey.radius, (x, z) => {
+        const at = new THREE.Vector3(x, 0, z);
+        this.resolveCollisions(at, ANIMAL_ROSTER.monkey.radius, false, false);
+        return Math.hypot(at.x - x, at.z - z) < 0.02;
+      });
+    }
+    const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const black = new THREE.MeshBasicMaterial({ color: 0x1d1a16 });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), white);
+      eye.position.x = side * 0.11;
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 8), black);
+      pupil.position.set(-side * 0.012, 0, 0.047);
+      eye.add(pupil);
+      this.eyes.add(eye);
+    }
+    this.eyes.visible = false;
+    this.group.add(this.eyes);
 
     this.reset();
   }
@@ -603,6 +647,10 @@ export class Phase0Entities {
     this.chargeTimer = 0;
     this.invulnTimer = 0;
     this.exhibitCheerTimer = 0;
+    this.hiddenIn = null;
+    this.pushTime = 0;
+    this.hideLock = 0;
+    for (const m of Object.values(this.members)) m.tuck = 0;
 
     for (const k of this.keepers) {
       k.pos.copy(k.startPos);
@@ -615,6 +663,7 @@ export class Phase0Entities {
       k.memory = { x: 0, z: 0, unseenFor: 0 };
       k.searchWalkTimer = 0;
       k.searchLookTimer = 0;
+      k.check = null;
       k.dizzyTimer = 0;
       k.staggerTimer = 0;
       k.state = 'idle';
@@ -653,6 +702,11 @@ export class Phase0Entities {
     this.slideTimer = 0;
     this.chargeTimer = 0;
     newLeader.hopTimer = 0.28;
+    if (this.hiddenIn) {
+      // Another small animal takes over inside the bush; the elephant is standing outside it.
+      if (ANIMAL_ROSTER[next].canHide) this.playerPos.set(this.hiddenIn.x, 0, this.hiddenIn.z);
+      else this.leaveBush(null);
+    }
 
     this.trail.unshift({ x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw });
     if (this.trail.length > 140) this.trail.length = 140;
@@ -725,6 +779,7 @@ export class Phase0Entities {
     const id = this.activeAnimal;
     if (this.abilityCooldowns[id] > 0) return false;
 
+    if (this.hiddenIn) this.leaveBush(this.hiddenIn.doors[this.hiddenIn.doors.length >> 1]);
     const stats = ANIMAL_ROSTER[id];
     const leader = this.getLeader();
     this.abilityCooldowns[id] = stats.abilityCooldown;
@@ -771,6 +826,7 @@ export class Phase0Entities {
   private setKeeperState(k: KeeperAgent, next: KeeperState): void {
     if (k.state === next) return;
     k.state = next;
+    if (next === 'patrol' || next === 'chase' || next === 'dizzy') k.check = null;
     k.badgeCurious.visible = next === 'curious' || next === 'search';
     k.badgeChase.visible = next === 'chase' || next === 'swing';
     k.badgeDizzy.visible = next === 'dizzy';
@@ -900,6 +956,7 @@ export class Phase0Entities {
 
   /** No tree, wall or fountain between this keeper and the player. */
   private isPlayerInTheOpen(k: KeeperAgent): boolean {
+    if (this.hiddenIn) return false;
     return isSightClear(
       k.pos.x,
       k.pos.z,
@@ -908,6 +965,111 @@ export class Phase0Entities {
       this.world.obstaclesCircle,
       this.world.obstaclesBox
     );
+  }
+
+  /** Hops into a bush that the animal has been pushing against for a moment. */
+  private tryHide(dirX: number, dirZ: number, dt: number): void {
+    this.hideLock = Math.max(0, this.hideLock - dt);
+    const { radius, canHide } = ANIMAL_ROSTER[this.activeAnimal];
+    const { x, z } = this.playerPos;
+    const bush = this.world.hideouts.find((b) => b.doors.length && Math.hypot(b.x - x, b.z - z) < b.r + radius + 0.6);
+    const pushing = !!bush && isPushingInto(bush, x, z, dirX, dirZ, radius);
+    if (bush && canHide) {
+      this.world.rustle(bush, 0.25);
+      this.cb.onNearBush(true);
+    } else if (pushing) {
+      this.cb.onNearBush(false);
+    }
+    this.pushTime = pushing && canHide && this.hideLock === 0 ? this.pushTime + dt : 0;
+    if (bush && this.pushTime >= HIDE.push) this.enterBush(bush);
+  }
+
+  private enterBush(bush: Hideout): void {
+    const watchers = this.keepers.filter((k) => this.isWatching(k));
+    this.hiddenIn = bush;
+    this.hiddenFor = 0;
+    this.pushTime = 0;
+    this.slideTimer = 0;
+    this.velX = 0;
+    this.velZ = 0;
+    this.playerPos.set(bush.x, 0, bush.z);
+    this.getLeader().hopTimer = 0.28;
+    this.world.rustle(bush, 1);
+    for (const k of watchers) {
+      k.check = bush;
+      // One who is mid-swing finishes that first.
+      if (k.state !== 'swing' && k.state !== 'stagger') this.goCheckBush(k, bush);
+    }
+    this.cb.onHidingChange(true, watchers.length > 0);
+  }
+
+  /** Comes out at a door, or wherever the new leader already stands. */
+  private leaveBush(door: { x: number; z: number } | null): void {
+    const bush = this.hiddenIn;
+    if (!bush) return;
+    this.hiddenIn = null;
+    this.hideLock = HIDE.settle;
+    if (door) {
+      this.playerPos.set(door.x, 0, door.z);
+      this.playerYaw = Math.atan2(door.x - bush.x, door.z - bush.z);
+      this.getLeader().hopTimer = 0.28;
+    }
+    this.world.rustle(bush, 1);
+    this.cb.onHidingChange(false, false);
+  }
+
+  /** Would this keeper notice the player slipping into a bush right now? */
+  private isWatching(k: KeeperAgent): boolean {
+    if (k.state === 'dizzy') return false;
+    if (k.state === 'swing') return true;
+    if (k.state === 'stagger') return k.afterStagger === 'chase';
+    return this.canKeeperSeePlayer(k) || (k.state === 'chase' && k.memory.unseenFor <= KEEPER.followThrough);
+  }
+
+  private goCheckBush(k: KeeperAgent, bush: Hideout): void {
+    this.setKeeperState(k, 'search');
+    k.check = bush;
+    k.memory = { ...nearestDoor(bush, k.pos), unseenFor: 0 };
+    k.searchWalkTimer = HIDE.checkWalk;
+    k.searchLookTimer = HIDE.checkLook;
+    k.rig.playClip('Run', 0.14);
+  }
+
+  /** Runs to the bush, peers in, and turns out whoever is still there. */
+  private updateBushCheck(k: KeeperAgent, bush: Hideout, dt: number): void {
+    if (k.searchWalkTimer > 0) {
+      k.searchWalkTimer -= dt;
+      if (this.stepKeeperTowards(k, k.memory, KEEPER.chaseSpeed, dt) < 0.45) {
+        k.searchWalkTimer = 0;
+        k.rig.playClip('Curious', 0.14);
+      } else if (k.searchWalkTimer <= 0) {
+        // Something was in the way.
+        this.lookAround(k);
+      }
+      return;
+    }
+    k.yaw = lerpAngle(k.yaw, Math.atan2(bush.x - k.pos.x, bush.z - k.pos.z), dt * 10);
+    this.world.rustle(bush, 0.5);
+    k.searchLookTimer -= dt;
+    if (k.searchLookTimer > 0) return;
+    if (this.hiddenIn !== bush) {
+      this.lookAround(k);
+      return;
+    }
+    this.leaveBush(farthestDoor(bush, k.pos));
+    this.hideLock = HIDE.lockAfterFound;
+    k.check = null;
+    k.curiousTimer = HIDE.surprise;
+    k.memory = { x: this.playerPos.x, z: this.playerPos.z, unseenFor: 0 };
+    this.setKeeperState(k, 'curious');
+  }
+
+  /** Nobody here: looks left and right, then gives up. */
+  private lookAround(k: KeeperAgent): void {
+    k.check = null;
+    k.searchWalkTimer = 0;
+    k.searchLookTimer = KEEPER.searchLook;
+    k.rig.playClip('Curious', 0.16);
   }
 
   /** Walks, runs, swims or stands, with the legs keeping up with the distance covered this frame. */
@@ -961,13 +1123,25 @@ export class Phase0Entities {
           : 0;
       m.rig.root.position.set(m.pos.x, gy + hopOffset, m.pos.z);
       m.rig.root.rotation.set(-m.pitch, m.yaw + struggleYaw, 0);
-      m.rig.root.scale.setScalar(m.currentScale);
+      const bush = this.hiddenIn;
+      const inside = bush && ANIMAL_ROSTER[id].canHide && Math.hypot(m.pos.x - bush.x, m.pos.z - bush.z) < bush.r + 0.5;
+      m.tuck += ((inside ? 1 : 0) - m.tuck) * Math.min(1, dt * 12);
+      m.rig.root.scale.setScalar(m.currentScale * Math.max(0.01, 1 - m.tuck));
 
       if (id === this.activeAnimal && this.invulnTimer > 0) {
         m.rig.root.visible = Math.floor(this.invulnTimer * 12) % 2 === 0;
       } else {
-        m.rig.root.visible = true;
+        m.rig.root.visible = m.tuck < 0.96;
       }
+    }
+
+    // While hidden, a pair of eyes blinks out of the leaves on the camera's side.
+    this.eyes.visible = !!this.hiddenIn && leader.tuck > 0.8;
+    if (this.hiddenIn) {
+      const size = this.hiddenIn.r / 0.58;
+      this.eyes.position.set(this.hiddenIn.x - 0.46 * size, 0.72 * size, this.hiddenIn.z + 0.46 * size);
+      this.eyes.rotation.set(0, -Math.PI / 4, 0);
+      this.eyes.scale.set(1, elapsed % 2.6 < 0.13 ? 0.12 : 1, 1);
     }
 
     this.activeRing.position.set(this.playerPos.x, leaderGroundY + 0.03, this.playerPos.z);
@@ -1040,7 +1214,15 @@ export class Phase0Entities {
     const leader = this.getLeader();
     const stats = ANIMAL_ROSTER[this.activeAnimal];
 
-    if (!this.won && !this.logic.isTrapped) {
+    if (this.hiddenIn) {
+      this.hiddenFor += safeDt;
+      leader.rig.playClip('Idle', 0.18);
+      if (this.hiddenFor > HIDE.settle && Math.hypot(moveWorldX, moveWorldZ) > 0.3) {
+        const door = doorTowards(this.hiddenIn, moveWorldX, moveWorldZ);
+        if (door) this.leaveBush(door);
+      }
+      leader.pos.lerp(this.playerPos, Math.min(1, safeDt * 14));
+    } else if (!this.won && !this.logic.isTrapped) {
       let targetVx = 0;
       let targetVz = 0;
       let moving = true;
@@ -1098,7 +1280,8 @@ export class Phase0Entities {
       this.playerPos.z += this.velZ * safeDt;
       this.resolveCollisions(this.playerPos, stats.radius, this.activeAnimal === 'penguin', this.hasKey);
 
-      leader.pos.copy(this.playerPos);
+      // Mid-hop, he travels there rather than jumping.
+      leader.pos.lerp(this.playerPos, leader.tuck > 0.02 ? Math.min(1, safeDt * 14) : 1);
       leader.yaw = this.playerYaw;
       if (leader.rig.currentClip !== 'Action' || !leader.rig.actions.Action.isRunning()) {
         this.animateTravel(leader, moving, Math.hypot(this.playerPos.x - fromX, this.playerPos.z - fromZ), safeDt);
@@ -1117,6 +1300,7 @@ export class Phase0Entities {
         this.trail.unshift({ x: this.playerPos.x, z: this.playerPos.z, yaw: this.playerYaw });
         if (this.trail.length > 160) this.trail.length = 160;
       }
+      this.tryHide(this.velX, this.velZ, safeDt);
     } else if (this.logic.isTrapped) {
       leader.rig.playClip('Idle', 0.12);
     }
@@ -1129,7 +1313,7 @@ export class Phase0Entities {
       const spacing = prevId === 'elephant' && i === 1 ? 1.75 : 1.32;
       accumSlotDist += spacing;
 
-      const target = this.sampleTrailAtDistance(accumSlotDist);
+      const target = this.hiddenIn && ANIMAL_ROSTER[fm.id].canHide ? this.hiddenIn : this.sampleTrailAtDistance(accumSlotDist);
       const dx = target.x - fm.pos.x;
       const dz = target.z - fm.pos.z;
       const dist = Math.hypot(dx, dz);
@@ -1304,7 +1488,8 @@ export class Phase0Entities {
     if (k.state === 'stagger') {
       k.staggerTimer -= dt;
       if (k.staggerTimer <= 0) {
-        if (k.afterStagger === 'chase' && !this.logic.isTrapped) this.startChase(k);
+        if (k.check) this.goCheckBush(k, k.check);
+        else if (k.afterStagger === 'chase' && !this.logic.isTrapped) this.startChase(k);
         else this.setKeeperState(k, 'patrol');
       }
       return;
@@ -1368,6 +1553,8 @@ export class Phase0Entities {
     } else if (k.state === 'search') {
       if (seesPlayer) {
         this.startChase(k);
+      } else if (k.check) {
+        this.updateBushCheck(k, k.check, dt);
       } else if (k.searchWalkTimer > 0) {
         // Walk to where he last saw you...
         k.searchWalkTimer -= dt;

@@ -63,6 +63,10 @@ export class SoundFX {
     this.tone(620, 790, 0.12, 'triangle', 0.14, 0.06);
   }
 
+  playRustle(): void {
+    for (const at of [0, 0.05, 0.11]) this.tone(300 - at * 900, 170, 0.06, 'triangle', 0.13, at);
+  }
+
   playPeelDrop(): void {
     this.tone(360, 220, 0.10, 'triangle', 0.22, 0);
     this.tone(540, 680, 0.09, 'sine', 0.15, 0.05);

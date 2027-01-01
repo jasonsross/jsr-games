@@ -119,6 +119,12 @@ async function bootstrap(): Promise<void> {
   let worldRef: Awaited<ReturnType<typeof buildCourtyardWorld>> | null = null;
 
   let prevNetEscapes = 3;
+  const tipsShown = new Set<string>();
+  const tip = (text: string) => {
+    if (tipsShown.has(text)) return;
+    tipsShown.add(text);
+    hud.showToast(text);
+  };
 
   const hud = new HudController(settings, {
     onSwitchAnimal: (target) => {
@@ -215,6 +221,14 @@ async function bootstrap(): Promise<void> {
     },
     onKeeperSlipped: () => {
       sfx.playSlipDizzy();
+    },
+    onNearBush: (fits) => {
+      tip(fits ? '🌿 Push into a bush to hide!' : '🐘 Elephant is too big to hide. Switch animals!');
+    },
+    onHidingChange: (hidden, seen) => {
+      sfx.playRustle();
+      if (!hidden) return;
+      tip(seen ? '👀 He saw you go in! Get out before he looks.' : '🤫 Hidden! Keepers walk right past.');
     },
     onWin: () => {
       status = 'won';

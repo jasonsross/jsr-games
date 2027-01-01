@@ -40,6 +40,8 @@ export interface AnimalStats {
   /** Target real-world height in meters when active leader (anchored to 2.10m Zookeepers). */
   targetHeight: number;
   radius: number;
+  /** Small enough to hide in a bush. */
+  canHide: boolean;
 }
 
 export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
@@ -54,6 +56,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityCooldown: 3.4,
     targetHeight: 1.28,
     radius: 0.46,
+    canHide: true,
   },
   penguin: {
     id: 'penguin',
@@ -66,6 +69,7 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityCooldown: 2.6,
     targetHeight: 1.10,
     radius: 0.46,
+    canHide: true,
   },
   elephant: {
     id: 'elephant',
@@ -78,5 +82,6 @@ export const ANIMAL_ROSTER: Record<AnimalId, AnimalStats> = {
     abilityCooldown: 4.0,
     targetHeight: 1.85,
     radius: 0.64,
+    canHide: false,
   },
 };

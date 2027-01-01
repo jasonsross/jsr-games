@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Hideout } from '../game/Hiding';
 import type { ObstacleBox, ObstacleCircle } from '../types';
 import {
   createCourtyardTerrainMaterial,
@@ -12,6 +13,10 @@ export interface CourtyardWorld {
   group: THREE.Group;
   obstaclesCircle: ObstacleCircle[];
   obstaclesBox: ObstacleBox[];
+  /** Bushes; the ones with doors can be hidden in. */
+  hideouts: Hideout[];
+  /** Shakes a bush: 1 is a good shake. */
+  rustle: (bush: Hideout, amount: number) => void;
   keyMesh: THREE.Group;
   keyPos: THREE.Vector3;
   rescuePadPos: THREE.Vector3;
@@ -714,27 +719,33 @@ export async function buildCourtyardWorld(
   });
 
   // --- Sculpted Multi-Rosette Leafy Bushes & Flowering Shrubs framing curbs & pond banks ---
+  // The first six touch a path, so animals can hide in them. The rest are scenery.
   const shrubSpots: [number, number, number, boolean, number][] = [
-    [-3.6, 7.2, 1.02, true, 0.5],
+    [-3.78, 7.02, 1.02, true, 0.5],
+    [-7.3, 5.1, 0.98, true, 4.9],
+    [0.72, 5.8, 1.06, true, 3.1],
+    [5.8, -0.6, 1.04, true, 0.9],
+    [4.3, -3.9, 0.95, false, 0.4],
+    [-2.85, -5.05, 0.96, true, 1.2],
     [-1.4, 6.9, 0.96, false, 1.8],
-    [0.9, 6.6, 1.06, true, 3.1],
     [2.7, 6.5, 0.94, false, 4.4],
-    [7.4, 1.5, 1.04, true, 0.9],
     [9.4, -1.0, 1.12, false, 2.3],
     [9.2, -4.2, 1.00, true, 3.8],
-    [-3.6, -8.3, 0.96, true, 1.2],
     [-8.6, -8.3, 1.04, false, 2.6],
-    [-7.8, 4.6, 0.98, true, 4.9],
-    [6.4, -4.8, 0.95, false, 0.4],
     [10.4, 3.4, 1.08, true, 2.1],
   ];
+  const hideouts: Hideout[] = [];
+  const shrubs: { mesh: THREE.Object3D; size: number; shake: number }[] = [];
   shrubSpots.forEach(([sx, sz, sc, fl, rotY]) => {
     const s = (fl ? bushFloweringModel : bushRoundModel).clone();
     s.position.set(sx, 0, sz);
     s.rotation.y = rotY;
     s.scale.setScalar(sc);
     group.add(s);
-    obstaclesCircle.push({ x: sx, z: sz, r: sc * 0.58, blocksSight: false });
+    const bush = { x: sx, z: sz, r: sc * 0.58, blocksSight: false, doors: [] };
+    obstaclesCircle.push(bush);
+    hideouts.push(bush);
+    shrubs.push({ mesh: s, size: sc, shake: 0 });
   });
 
   // --- Collectible Hero Golden Key on the East Plaza ---
@@ -1021,6 +1032,11 @@ export async function buildCourtyardWorld(
     group,
     obstaclesCircle,
     obstaclesBox,
+    hideouts,
+    rustle: (bush, amount) => {
+      const s = shrubs[hideouts.indexOf(bush)];
+      s.shake = Math.max(s.shake, amount);
+    },
     keyMesh,
     keyPos,
     rescuePadPos,
@@ -1046,6 +1062,14 @@ export async function buildCourtyardWorld(
     },
     update: (dt: number, elapsed: number) => {
       waterUniformsList.forEach((u) => (u.uTime.value = elapsed));
+
+      for (const s of shrubs) {
+        if (!s.shake) continue;
+        s.shake = s.shake < 0.02 ? 0 : s.shake * Math.exp(-4 * dt);
+        const sway = Math.sin(elapsed * 26) * s.shake * motionScale;
+        s.mesh.rotation.z = sway * 0.07;
+        s.mesh.scale.set(s.size * (1 + sway * 0.05), s.size * (1 - sway * 0.07), s.size * (1 + sway * 0.05));
+      }
 
       lilyMeshes.forEach((pad, i) => {
         pad.position.y = -0.075 + Math.sin(elapsed * 1.8 * motionScale + i) * 0.012 * motionScale;
