@@ -68,7 +68,7 @@ try {
         return { seconds: +s.toFixed(1), at: L.map(g.pos), caught: g.caught };
       };
       L.map = (p) => [+(p.x + L.LEVEL.size[0] / 2).toFixed(1), +(L.LEVEL.size[1] / 2 - p.z).toFixed(1)];
-      L.put = (m) => { const p = L.at(m); L.game.pos.x = p.x; L.game.pos.z = p.z; L.game.focus.copy(L.game.pos); };
+      L.put = (m) => { const p = L.at(m); L.game.pos.x = p.x; L.game.pos.z = p.z; L.game.focus.copy(L.game.pos); const on = L.game.ground.climbs.findIndex((c) => c.rock.contains(p.x, p.z)); L.game.onRock = on >= 0; if (on >= 0) L.game.rockOn = on; };
     });
   }
   if ((await script.default({ page, run: (f, a) => page.evaluate(f, a), shot, args: rest, url })) === false) failed = true;

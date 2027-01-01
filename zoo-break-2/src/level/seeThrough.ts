@@ -6,7 +6,7 @@ const FAINT = 0.38;
 /** Parts of a body to look for, as [to the right, up], in metres. */
 const BODY = [[0, 0.15], [-0.22, 0.4], [0.22, 0.4], [0, 0.45], [0, 0.75]] as const;
 
-/** Cliffs stay solid, or whatever stands on them would float. Anyone behind shows through as a flat shape instead. */
+/** Cliffs stay solid, or whatever stands on them would float. Anyone behind shows through the rock instead. */
 const LAND = new Set(['crag', 'puffin_cliff', 'ice_ledges', 'waterfall_rocks', 'penguin_den']);
 
 type Cells = Set<number>;
@@ -67,36 +67,51 @@ function pair(mat: THREE.Material): [THREE.Material, THREE.Material] {
   return [unseen.get(mat)!, Object.assign(like(mat.clone()), { depthWrite: false })];
 }
 
-/** A flat picture of an animal or keeper, drawn only where something solid is in front of it. */
-function shadowOf(root: THREE.Object3D, colour: string): THREE.Mesh[] {
-  const mat = new THREE.MeshBasicMaterial({ color: colour, depthFunc: THREE.GreaterDepth, depthWrite: false, transparent: true });
+/**
+ * Draws somebody again, faintly, on top of whatever stands in front of them. Where nothing does, it's the same picture
+ * in the same place, so it can't be seen: being partly hidden looks right too.
+ */
+function throughRock(root: THREE.Object3D): THREE.Mesh[] {
   const bodies: THREE.SkinnedMesh[] = [];
   root.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && bodies.push(o as THREE.SkinnedMesh));
-  return bodies.map((b) => {
-    const copy = new THREE.SkinnedMesh(b.geometry, mat);
-    copy.position.copy(b.position);
-    copy.quaternion.copy(b.quaternion);
-    copy.scale.copy(b.scale);
-    copy.bind(b.skeleton, b.bindMatrix);
-    copy.frustumCulled = false;
-    copy.renderOrder = 30;
-    b.parent!.add(copy);
-    return copy;
+  const near = (mat: THREE.Material) => {
+    mat.transparent = true;
+    // Nearer than everything else, yet with its own front still in front of its back
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.z * .1 - .89 * gl_Position.w;');
+    };
+    mat.customProgramCacheKey = () => 'through-rock';
+    return mat;
+  };
+  return bodies.flatMap((b) => {
+    const own = b.material as THREE.Material;
+    return [Object.assign(near(own.clone()), { colorWrite: false }), Object.assign(near(own.clone()), { depthWrite: false, opacity: 0.6 })].map((mat, step) => {
+      const copy = new THREE.SkinnedMesh(b.geometry, mat);
+      copy.position.copy(b.position);
+      copy.quaternion.copy(b.quaternion);
+      copy.scale.copy(b.scale);
+      copy.bind(b.skeleton, b.bindMatrix);
+      copy.frustumCulled = false;
+      copy.receiveShadow = b.receiveShadow;
+      copy.renderOrder = 30 + step;
+      b.parent!.add(copy);
+      return copy;
+    });
   });
 }
 
 /** Someone who should stay in view. */
 export interface Seen {
+  /** Where they stand. For anyone with a body, use the body's own place: that knows how high up they are. */
   pos: THREE.Vector3;
   body?: THREE.Object3D;
-  colour?: string;
 }
 
 /** Tall things that turn faint while somebody who matters is behind them. */
 export class SeeThrough {
   readonly things: Thing[] = [];
   private readonly shapes = new Map<string, Cells>();
-  private readonly shadows = new Map<THREE.Object3D, { parts: THREE.Mesh[]; on: boolean }>();
+  private readonly behindRock = new Map<THREE.Object3D, { parts: THREE.Mesh[]; on: boolean }>();
   private wait = 0;
 
   private add(name: string, parts: () => THREE.Mesh[], root: () => THREE.Matrix4, size: THREE.Sphere, top: number, place: () => THREE.Matrix4, ghost: Thing['ghost']): void {
@@ -219,17 +234,17 @@ export class SeeThrough {
     if (this.wait <= 0) {
       this.wait = 0.07;
       const covered = new Map<Thing, number>();
-      for (const s of this.shadows.values()) s.on = false;
-      for (const { pos, body, colour } of who) {
+      for (const s of this.behindRock.values()) s.on = false;
+      for (const { pos, body } of who) {
         for (const { thing, parts } of this.hiding(pos, eye)) {
           if (!LAND.has(thing.name)) covered.set(thing, Math.max(parts, covered.get(thing) ?? 0));
           else if (body && parts > 2) {
-            if (!this.shadows.has(body)) this.shadows.set(body, { parts: shadowOf(body, colour ?? '#fff1c4'), on: true });
-            this.shadows.get(body)!.on = true;
+            if (!this.behindRock.has(body)) this.behindRock.set(body, { parts: throughRock(body), on: true });
+            this.behindRock.get(body)!.on = true;
           }
         }
       }
-      for (const s of this.shadows.values()) for (const m of s.parts) m.visible = s.on;
+      for (const s of this.behindRock.values()) for (const m of s.parts) m.visible = s.on;
       // It takes three parts to start and one to carry on, so nothing flickers at the edge.
       for (const t of this.things) t.hides = (covered.get(t) ?? 0) >= (t.faint.length ? 1 : 3);
     }

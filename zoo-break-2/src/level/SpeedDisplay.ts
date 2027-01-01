@@ -12,7 +12,8 @@ export class SpeedDisplay {
 
   constructor(root: HTMLElement, private readonly renderer: THREE.WebGLRenderer, private readonly where: () => number[]) {
     this.el.className = 'lv-speed';
-    root.append(this.el);
+    // Over the game's markers, under its menus
+    root.insertBefore(this.el, root.querySelector('.lv-cover'));
     const gl = renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     this.chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 44);

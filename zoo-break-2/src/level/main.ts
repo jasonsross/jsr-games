@@ -149,7 +149,7 @@ async function start(): Promise<void> {
     hud.hideScore();
   }
   scene.add(game.group);
-  const speed = new SpeedDisplay(root, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)]);
+  const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)]);
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -196,9 +196,9 @@ async function start(): Promise<void> {
   };
   /** Who mustn't be hidden: the player, whoever the game is looking at, and keepers close enough to matter. */
   const important = () => [
-    { pos: game.pos, body: game.body },
+    { pos: game.body.position, body: game.body },
     ...(game.focus.distanceTo(game.pos) > 2 ? [{ pos: game.focus }] : []),
-    ...game.keepers.filter((k) => Math.hypot(k.pos.x - game.pos.x, k.pos.z - game.pos.z) < 8).map((k) => ({ pos: k.pos, body: k.rig.root, colour: '#ff9a7a' })),
+    ...game.keepers.filter((k) => Math.hypot(k.pos.x - game.pos.x, k.pos.z - game.pos.z) < 8).map((k) => ({ pos: k.rig.root.position, body: k.rig.root })),
   ];
 
   const aim = (dt: number) => {

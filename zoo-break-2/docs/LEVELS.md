@@ -41,7 +41,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - Only what grows in that climate. Give each area its own trees, shrubs and flowers, so players know where they are.
 - Plant in drifts and groups: a tree, two to four shrubs at its feet, flowers in patches beside paths. Never even rows or an even sprinkle.
 
-**The camera** looks north, 38° down. Anything hides about 1.3 m of ground behind it for every metre of height, so keep tall things off the south side of paths. Trees, houses, signs and gateways fade while the player or a nearby keeper is behind them. Cliffs stay solid, because things stand on them; whoever is behind one shows through as a flat shape (`LAND` in `seeThrough.ts`). Check with `npm run playtest hidden`.
+**The camera** looks north, 38° down. Anything hides about 1.3 m of ground behind it for every metre of height, so keep tall things off the south side of paths. Trees, houses, signs and gateways fade while the player or a nearby keeper is behind them. Cliffs stay solid, because things stand on them; whoever is behind one shows through the rock (`LAND` in `seeThrough.ts`). Check with `npm run playtest hidden`.
 
 ## Where things are
 
@@ -99,6 +99,7 @@ Also open `?blocks`, and read the speed display on a real phone (📊 in the pau
 | Plants on high ground slid about in the wind | Sway from where each plant is rooted, not from sea level |
 | Seals floated above their rocks | Measure the real surface under an animal; don't use the plain-shape height |
 | The monkey walked through a rock on the cliff | Anything you can't walk through goes in the layout, so the rules know about it |
+| The monkey turned blotchy on top of the lighthouse rock: the game thought it was inside the rock | `game.pos` is flat. For how high someone stands, use their body's position |
 | The player started hidden behind the entrance | Look at the first picture a player sees |
 | An otter on its back was a standing otter tipped over | Give each pose its own motion |
 | A tree was suggested in the middle of the ice bridge | Look at suggested places on the map before keeping them |
