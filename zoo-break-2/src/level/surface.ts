@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+import { WATER_Y, type Ground } from './Ground';
+import { at, LEVEL } from './layout';
+
+/** Painting resolution, in pixels per metre. */
+const PX = 8;
+
+/**
+ * What covers the ground, as a picture: red = path, green = sand, blue = paved square,
+ * alpha = dark where the ground meets a wall or rock.
+ */
+export function paintCover(ground: Ground): THREE.DataTexture {
+  const w = LEVEL.size[0] * PX;
+  const h = LEVEL.size[1] * PX;
+  const data = new Uint8Array(w * h * 4);
+  const spots = LEVEL.spots.map((s) => ({ ...at(s), r: s[2] }));
+  const square = { ...at(LEVEL.square), r: LEVEL.square[2] };
+  const soft = (v: number, edge = 0.16) => 255 * Math.max(0, Math.min(1, v / edge / 2 + 0.5));
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const x = (i + 0.5) / PX - ground.halfX;
+      const z = (j + 0.5) / PX - ground.halfZ;
+      const pen = ground.enclosures.find((e) => e.wall.contains(x, z));
+      let path = -1;
+      let sand = Math.max(1.1 + ground.harbour.depth(x, z, 3), 0);
+      if (pen) {
+        const wet = pen.pool ? 0.5 + pen.pool.depth(x, z, 2) : pen.stream ? 0.35 + pen.stream.w / 2 - pen.stream.line.distance(x, z, 3) : -1;
+        sand = pen.land === 'sand' ? 1 : wet;
+      } else {
+        for (const p of ground.paths) path = Math.max(path, p.w / 2 - p.line.distance(x, z, 2));
+        for (const s of spots) path = Math.max(path, s.r - Math.hypot(x - s.x, z - s.z));
+      }
+      const nearWall = Math.min(
+        ground.rock.distance(x, z, 1),
+        ...ground.enclosures.map((e) => e.wall.distance(x, z, 1)),
+        ...ground.boxes.map((b) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ))),
+      );
+      const o = (j * w + i) * 4;
+      data[o] = soft(path);
+      data[o + 1] = soft(sand - 0.2);
+      data[o + 2] = pen ? 0 : soft(square.r - Math.hypot(x - square.x, z - square.z));
+      data[o + 3] = 255 * Math.max(0, 1 - nearWall / 0.7) ** 1.5;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** The land as one smooth sheet. */
+export function buildLand(ground: Ground, material: THREE.Material): THREE.Mesh {
+  const perM = 4;
+  const geo = new THREE.PlaneGeometry(LEVEL.size[0], LEVEL.size[1], LEVEL.size[0] * perM, LEVEL.size[1] * perM).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, ground.landHeight(pos.getX(i), pos.getZ(i)));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Ground cover as flat colours, for the plain-block level. */
+export function plainLandMaterial(cover: THREE.Texture): THREE.Material {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uCover = { value: cover };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCover;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvCover = position.xz / vec2(${LEVEL.size[0]}., ${LEVEL.size[1]}.) + .5;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCover;\nvarying vec2 vCover;').replace(
+      '#include <map_fragment>',
+      `vec4 c = texture2D(uCover, vCover);
+       vec3 g = mix(vec3(.20, .42, .10), vec3(.80, .66, .36), c.g);
+       g = mix(g, vec3(.62, .42, .22), c.r);
+       g = mix(g, vec3(.55, .41, .27), c.b);
+       diffuseColor.rgb = g * (1. - .25 * c.a);`,
+    );
+  };
+  return mat;
+}
+
+/** How deep the water is everywhere, for colouring it: 0 at the shore, 1 at 1.2 m. */
+export function paintDepth(ground: Ground, extra?: (x: number, z: number) => number): THREE.DataTexture {
+  const w = LEVEL.size[0] * PX;
+  const h = LEVEL.size[1] * PX;
+  const data = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const x = (i + 0.5) / PX - ground.halfX;
+      const z = (j + 0.5) / PX - ground.halfZ;
+      let depth = (WATER_Y - ground.landHeight(x, z)) / 1.2;
+      if (extra) depth = Math.min(depth, extra(x, z));
+      data.fill(255 * Math.max(0, Math.min(1, depth)), (j * w + i) * 4, (j * w + i) * 4 + 4);
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}

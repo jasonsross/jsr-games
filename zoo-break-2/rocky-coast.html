@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Zoo Break 2: Rocky Coast</title>
+  <meta name="theme-color" content="#58aacb" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🐧</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <div id="loading-overlay" class="overlay visible">
+      <div class="card splash-card">
+        <div class="splash-icons">🐒 🌊 🐧</div>
+        <h1>Rocky Coast</h1>
+        <p class="subtitle">Loading…</p>
+        <div class="loader-bar"><div id="loader-fill"></div></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/level/main.ts"></script>
+</body>
+</html>

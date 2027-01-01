@@ -13,9 +13,9 @@ import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
 const ASSET_VER = 'v8';
 /** Bursts of speed (m/s) come from abilities, not from ordinary movement. */
-const PENGUIN_SLIDE_SPEED = 11.3;
+export const PENGUIN_SLIDE_SPEED = 11.3;
 const ELEPHANT_CHARGE_SPEED = 10;
-const KEEPER_HEIGHT_M = 2.10;
+export const KEEPER_HEIGHT_M = 2.10;
 
 export interface AnimatedRig {
   root: THREE.Group;
@@ -110,7 +110,7 @@ interface ExhibitAnimal {
   yaw: number;
 }
 
-function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite {
+export function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
@@ -139,7 +139,7 @@ function createBadgeSprite(label: string, bg: string, fg: string): THREE.Sprite 
   return sprite;
 }
 
-function createVisionWedgeMesh(radius: number, halfAngleRad: number): {
+export function createVisionWedgeMesh(radius: number, halfAngleRad: number): {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
 } {
@@ -200,7 +200,7 @@ function boundsWithoutNet(scene: THREE.Object3D): THREE.Box3 {
  * Load a rigged GLB, normalize it to exact human-relative targetHeight (meters),
  * auto-ground its rest-pose Box3 min.y cleanly onto y = 0, and cache hand/arm bones.
  */
-async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): Promise<AnimatedRig> {
+export async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): Promise<AnimatedRig> {
   const gltf = await loader.loadAsync(`${path}?v=${ASSET_VER}`);
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
@@ -270,7 +270,7 @@ async function loadRig(loader: GLTFLoader, path: string, targetHeight: number): 
   };
 }
 
-function lerpAngle(current: number, target: number, factor: number): number {
+export function lerpAngle(current: number, target: number, factor: number): number {
   let diff = target - current;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;

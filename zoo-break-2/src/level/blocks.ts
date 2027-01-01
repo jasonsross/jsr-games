@@ -1,0 +1,166 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { WATER_Y, type Ground } from './Ground';
+import { at, LEVEL, type P } from './layout';
+import type { Scenery } from './Scenery';
+import { buildLand, paintCover, plainLandMaterial } from './surface';
+
+const paint = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
+const GREY = paint('#b9b4a8');
+const DARK = paint('#8d877b');
+const WOOD = paint('#b08a5b');
+const ROCK = paint('#9b958a');
+const LEAF = paint('#6f9e58');
+const RED = paint('#cf4b3a');
+const WHITE = paint('#f4f0e6');
+const GOLD = paint('#f2b72f');
+const BLACK = paint('#33312d');
+const SEA = paint('#58aacb');
+
+/** A low wall, rail or edge following a line. */
+export function ribbon(pts: P[], closed: boolean, half: number, y: (p: P) => number, height: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < (closed ? pts.length : pts.length - 1); i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const g = new THREE.BoxGeometry(half * 2, height, len + half * 0.8);
+    g.rotateY(Math.atan2(b.x - a.x, b.z - a.z));
+    g.translate((a.x + b.x) / 2, (y(a) + y(b)) / 2 + height / 2, (a.z + b.z) / 2);
+    parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+
+/** Everything in the level as simple shapes, for judging size, routes and difficulty. */
+export function buildBlocks(ground: Ground): Scenery {
+  const group = new THREE.Group();
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = group) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
+  const tube = (r0: number, r1: number, h: number, n = 20) => new THREE.CylinderGeometry(r1, r0, h, n).translate(0, h / 2, 0);
+
+  group.add(buildLand(ground, plainLandMaterial(paintCover(ground))));
+  const sea = add(new THREE.PlaneGeometry(...(LEVEL.size as [number, number])).rotateX(-Math.PI / 2), SEA.clone(), 0, WATER_Y, 0);
+  Object.assign(sea.material, { transparent: true, opacity: 0.82 });
+  sea.castShadow = false;
+  const outside = add(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), paint('#8fb277'), 0, -1.7, 0);
+  outside.castShadow = false;
+  const { halfX, halfZ } = ground;
+  for (const [x, z, w, d] of [[0, -halfZ, 44, 0.6], [0, halfZ, 44, 0.6], [-halfX, 0, 0.6, 46], [halfX, 0, 0.6, 46]]) add(box(w, 1.1, d), DARK, x, -0.3, z);
+
+  // Enclosures: the walls come from the same list the rules use, so what you see is what stops you.
+  const low = ground.walls.filter((w) => w.r === 0.28);
+  add(mergeGeometries(low.map((w) => ribbon([w.a, w.b], false, 0.28, () => -0.3, 0.85))), GREY);
+  for (const e of ground.enclosures) for (const r of e.rocks) add(new THREE.DodecahedronGeometry(r.r, 1), ROCK, r.x, ground.landHeight(r.x, r.z) + r.r * 0.25, r.z);
+
+  const run = [0];
+  ground.board.slice(1).forEach((p, i) => run.push(run[i] + Math.hypot(p.x - ground.board[i].x, p.z - ground.board[i].z)));
+  const rise = (p: P) => {
+    const i = [ground.board, ...ground.rails].map((l) => l.indexOf(p)).find((n) => n >= 0)!;
+    return ground.boardHeight(run[i]);
+  };
+  add(ribbon(ground.board, false, LEVEL.boardwalk.w / 2, (p) => rise(p) - 0.14, 0.14), WOOD);
+  for (const rail of ground.rails) {
+    add(ribbon(rail, false, 0.05, (p) => rise(p) + 0.5, 0.1), WOOD);
+    rail.forEach((p, i) => i % 3 === 0 && add(box(0.12, 0.6, 0.12), WOOD, p.x, rise(p), p.z));
+  }
+  for (const d of ground.docks) add(box(d.maxX - d.minX, 0.9, d.maxZ - d.minZ), WOOD, (d.minX + d.maxX) / 2, -0.84, (d.minZ + d.maxZ) / 2);
+  const bridge = at(LEVEL.bridge.at);
+  const leaf = add(box(LEVEL.bridge.w, 3.4, 0.25), WOOD, bridge.x, 0, bridge.z);
+  leaf.rotation.x = 0.2;
+
+  // Lighthouse on its rock
+  const outline = new THREE.Shape(ground.rock.pts.map((p) => new THREE.Vector2(p.x, -p.z)));
+  add(new THREE.ExtrudeGeometry(outline, { depth: LEVEL.lighthouse.height, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK);
+  const [tx, ty, tr] = LEVEL.lighthouse.tower;
+  const t = at([tx, ty]);
+  const lighthouse = new THREE.Group();
+  lighthouse.position.set(t.x, LEVEL.lighthouse.height, t.z);
+  for (let i = 0; i < 4; i++) add(tube(tr - i * 0.1, tr - (i + 1) * 0.1, 0.95), i % 2 ? WHITE.clone() : RED.clone(), 0, i * 0.95, 0, lighthouse);
+  add(tube(0.5, 0.5, 0.6), GOLD.clone(), 0, 3.8, 0, lighthouse);
+  add(new THREE.ConeGeometry(0.75, 0.6, 20), RED.clone(), 0, 4.7, 0, lighthouse);
+  group.add(lighthouse);
+
+  const foot = at(LEVEL.lighthouse.net.foot);
+  const top = at(LEVEL.lighthouse.net.top);
+  const net = new THREE.Group();
+  net.position.set(foot.x, 0, foot.z - 0.55);
+  net.rotation.x = -0.12;
+  for (let i = 0; i < 5; i++) add(box(0.09, LEVEL.lighthouse.height + 0.15, 0.09), GOLD, -0.7 + i * 0.35, 0, 0, net);
+  for (let i = 0; i < 5; i++) add(box(1.55, 0.09, 0.09), GOLD, 0, 0.2 + i * 0.38, 0, net);
+  net.rotation.y = Math.atan2(top.x - foot.x, top.z - foot.z) - Math.PI;
+  group.add(net);
+
+  const l = at(LEVEL.lighthouse.lever);
+  add(box(0.6, 0.3, 0.45), BLACK, l.x, LEVEL.lighthouse.height, l.z);
+  const lever = new THREE.Group();
+  lever.position.set(l.x, LEVEL.lighthouse.height + 0.25, l.z);
+  add(box(0.1, 0.95, 0.1), BLACK, 0, 0, 0, lever);
+  add(new THREE.SphereGeometry(0.19, 16, 12), RED, 0, 1, 0, lever);
+  lever.rotation.z = 0.6;
+  group.add(lever);
+
+  // The door of the penguins' enclosure, on the side nearest the lighthouse
+  const pen = ground.enclosures[0].wall.pts;
+  const doorAt = pen.reduce((b, p) => (Math.hypot(p.x - t.x, p.z - t.z) < Math.hypot(b.x - t.x, b.z - t.z) ? p : b));
+  const penDoor = add(box(0.16, 1.3, 1.5), RED, doorAt.x, -0.2, doorAt.z);
+
+  for (const c of LEVEL.crates.map(at)) add(box(1.1, 1, 1), WOOD, c.x, 0, c.z);
+  for (const tree of LEVEL.trees) {
+    const p = at(tree);
+    add(tube(0.18, 0.14, 0.9, 8), WOOD, p.x, 0, p.z);
+    add(new THREE.IcosahedronGeometry(0.55 + tree[2] * 0.55, 1), LEAF, p.x, 1.1 + tree[2] * 0.5, p.z);
+  }
+  const roofs = { cafe: '#d98b5f', shop: '#dcb254', keepers: '#8fa6ae' } as Record<string, string>;
+  for (const b of LEVEL.buildings) {
+    const p = at(b.at);
+    add(box(b.size[0], 1.7, b.size[1]), WHITE, p.x, 0, p.z);
+    add(box(b.size[0] + 0.4, 0.35, b.size[1] + 0.4), paint(roofs[b.name]), p.x, 1.7, p.z);
+  }
+  for (const p of LEVEL.tables.map(at)) add(tube(0.5, 0.5, 0.65), WHITE, p.x, 0, p.z);
+  const [s0, s1] = LEVEL.seats.map(at);
+  for (let i = 0; i < 3; i++) add(box(s1.x - s0.x, 0.3 + i * 0.25, 0.35), WOOD, (s0.x + s1.x) / 2, 0, s0.z - 0.35 + i * 0.35);
+
+  const gate = (m: number[]) => {
+    const p = at(m);
+    for (const side of [-1, 1]) add(box(0.7, 2.4, 0.7), DARK, p.x + side * 2.1, 0, p.z);
+    const leaves = [-1, 1].map((side) => {
+      const hinge = new THREE.Group();
+      hinge.position.set(p.x + side * 1.75, 0, p.z);
+      add(box(1.7, 1.7, 0.16), GOLD, -side * 0.86, 0.1, 0, hinge);
+      group.add(hinge);
+      return hinge;
+    });
+    return [leaves[0], leaves[1]] as [THREE.Object3D, THREE.Object3D];
+  };
+  gate(LEVEL.gates.entry);
+  const exitGate = gate(LEVEL.gates.exit);
+
+  const k = at(LEVEL.key);
+  const key = new THREE.Group();
+  add(new THREE.TorusGeometry(0.24, 0.08, 10, 20), GOLD, 0, 0.35, 0, key);
+  add(box(0.1, 0.65, 0.1), GOLD, 0, -0.5, 0, key);
+  add(box(0.3, 0.1, 0.1), GOLD, 0.14, -0.45, 0, key);
+  key.position.set(k.x, 1.1, k.z);
+  group.add(key);
+
+  const flags = LEVEL.safeSpots.map(at).map((p) => {
+    const f = new THREE.Group();
+    f.position.set(p.x, 0, p.z);
+    const ring = add(new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4fd07a', transparent: true, opacity: 0.7 }), 0, 0.05, 0, f);
+    ring.castShadow = false;
+    add(box(0.09, 2, 0.09), WHITE, 0, 0, 0, f);
+    const cloth = add(new THREE.BoxGeometry(0.9, 0.5, 0.05).translate(0.45, 0, 0), paint('#35b55f'), 0, 0.5, 0, f);
+    cloth.name = 'cloth';
+    group.add(f);
+    return f;
+  });
+
+  return { group, lever, key, exitGate, penDoor, flags, lighthouse, update: () => {} };
+}

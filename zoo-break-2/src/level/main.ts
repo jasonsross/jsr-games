@@ -1,0 +1,215 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { SoundFX } from '../audio/SoundFX';
+import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/CharacterController';
+import '../style.css';
+import { ANIMAL_ROSTER } from '../types';
+import { buildBlocks } from './blocks';
+import { Game } from './Game';
+import { Ground } from './Ground';
+import { at, LEVEL } from './layout';
+import './level.css';
+import { LevelHud } from './LevelHud';
+import { Nav } from './Nav';
+
+const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
+const SUN = new THREE.Vector3(-13, 22, 9);
+
+/** A picture of an animal, for the picker and bubbles. */
+function portrait(renderer: THREE.WebGLRenderer, rig: AnimatedRig): string {
+  const size = 256;
+  const s = new THREE.Scene();
+  s.add(new THREE.HemisphereLight('#ffffff', '#b9a98a', 2.4));
+  const sun = new THREE.DirectionalLight('#fff3da', 2.4);
+  sun.position.set(-2, 3, 4);
+  s.add(sun, rig.root);
+  rig.mixer.update(0.01);
+  rig.root.rotation.y = 0.35;
+  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
+  cam.position.set(0, rig.height * 0.75, rig.height * 2.9);
+  cam.lookAt(0, rig.height * 0.52, 0);
+  const pixels = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  renderer.setClearColor(0, 0);
+  renderer.render(s, cam);
+  const url = renderer.domElement.toDataURL();
+  renderer.setPixelRatio(pixels);
+  return url;
+}
+
+async function start(): Promise<void> {
+  const root = document.getElementById('app')!;
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+  const small = matchMedia('(pointer: coarse)').matches || innerWidth <= 768;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.5 : 2));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#bfe0e8');
+  scene.add(new THREE.HemisphereLight('#f3fbff', '#9fae7c', 1.0));
+  const sun = new THREE.DirectionalLight('#fff0d2', 2.3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 60 });
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 120);
+
+  const sfx = new SoundFX();
+  const volume = Number(localStorage.getItem('zb2_volume') ?? 0.7);
+  sfx.setSettings(volume, false);
+
+  const loader = new GLTFLoader();
+  const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
+  const fill = document.getElementById('loader-fill')!;
+  let done = 0;
+  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 7) * 100}%`), v));
+  const [monkey, penguin, otter, peel, ...keepers] = await Promise.all([
+    counted(load('monkey', ANIMAL_ROSTER.monkey.targetHeight)),
+    counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight)),
+    counted(load('otter', 0.95)),
+    counted(loader.loadAsync('./models/courtyard/banana_peel.glb').then((g) => g.scene as THREE.Object3D)),
+    ...['zookeeper', 'zookeeper_female', 'zookeeper_male_2'].map((k) => counted(load(k, KEEPER_HEIGHT_M))),
+  ] as const);
+  const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
+
+  const ground = new Ground();
+  const scenery = buildBlocks(ground);
+  let game: Game;
+  let picking = false;
+  const setPicking = (on: boolean) => {
+    if (on && (game.paused || game.won || game.team.length < 2)) return;
+    picking = on;
+    if (on) hud.openPicker(game.team, game.animal, (id) => game.canPlay(id));
+    else hud.closePicker();
+  };
+  const setPaused = (on: boolean) => {
+    if (game.won) return;
+    setPicking(false);
+    game.paused = on;
+    hud.setPaused(on);
+  };
+  const hud = new LevelHud(root, {
+    ability: () => (sfx.unlock(), !game.paused && !picking && game.act()),
+    openPicker: () => (sfx.unlock(), setPicking(true)),
+    closePicker: () => setPicking(false),
+    pick: (id) => (setPicking(false), game.switchTo(id)),
+    wriggle: () => game.wriggle(),
+    pause: setPaused,
+    restart: () => {
+      hud.setPaused(false);
+      game.restart();
+      game.paused = false;
+    },
+    volume: (v) => {
+      sfx.setSettings(v, false);
+      localStorage.setItem('zb2_volume', String(v));
+    },
+  });
+  game = new Game(ground, scenery, { monkey, penguin }, otter, keepers, peel, hud, sfx);
+  scene.add(game.group);
+
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+  hud.ready(pictures, volume, '<a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>');
+
+  const keys = new Set<string>();
+  addEventListener('keydown', (e) => {
+    sfx.unlock();
+    if (e.code === 'Escape') return picking ? setPicking(false) : setPaused(!game.paused);
+    if (picking) {
+      if (e.code === 'Tab') e.preventDefault();
+      const cards = [...document.querySelectorAll<HTMLButtonElement>('.lv-card:not(:disabled)')];
+      const i = cards.indexOf(document.activeElement as HTMLButtonElement);
+      const step = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : ['ArrowRight', 'KeyD', 'Tab'].includes(e.code) ? 1 : 0;
+      if (step) cards[(i + step + cards.length) % cards.length]?.focus();
+      return;
+    }
+    if (game.paused) return;
+    if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Space') game.act();
+    else if (e.code === 'Tab' || e.code === 'KeyQ') setPicking(true);
+    keys.add(e.code);
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+
+  const held = (...codes: string[]) => Number(codes.some((c) => keys.has(c)));
+  const look = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const onScreen = (x: number, y: number, z: number) => {
+    v.set(x, y, z).project(camera);
+    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] as const;
+  };
+  const towerMats: THREE.MeshStandardMaterial[] = [];
+  scenery.lighthouse.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (m) towerMats.push(m);
+  });
+  const tower = at(LEVEL.lighthouse.tower);
+  let fade = 1;
+
+  const aim = (dt: number) => {
+    // Further back on tall screens, so there's as much to see to the sides.
+    const zoom = camera.aspect < 0.85 ? 1.4 : camera.aspect < 1.15 ? 1.15 : 1;
+    const wide = Math.tan(THREE.MathUtils.degToRad(17)) * 22.4 * zoom * camera.aspect;
+    const maxX = Math.max(0, ground.halfX + 1 - wide);
+    look.x += (THREE.MathUtils.clamp(game.focus.x, -maxX, maxX) - look.x) * Math.min(1, dt * 5);
+    look.z += (THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5) - look.z) * Math.min(1, dt * 5);
+    look.y = 0.5;
+    camera.position.copy(look).addScaledVector(CAMERA, zoom);
+    camera.lookAt(look);
+    sun.target.position.set(Math.round(look.x), 0, Math.round(look.z));
+    sun.position.copy(sun.target.position).add(SUN);
+  };
+  aim(1e3);
+
+  let time = 0;
+  const frame = (dt: number) => {
+    time += dt;
+    const mx = hud.stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    const mz = hud.stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    game.update(dt, time, mx, mz);
+    aim(dt);
+    const behind = Math.abs(game.pos.x - tower.x) < 1.6 && game.pos.z < tower.z && game.pos.z > tower.z - 8.5;
+    fade += ((behind ? 0.3 : 1) - fade) * Math.min(1, dt * 6);
+    for (const m of towerMats) {
+      m.transparent = fade < 0.99;
+      m.opacity = fade;
+    }
+    camera.updateMatrixWorld();
+    const g = game.goal();
+    if (g && !game.speech) hud.setGoal(g.p, ...onScreen(g.at.x, g.y, g.at.z));
+    else hud.setGoal(null);
+    const s = game.speech;
+    if (s) hud.setBubble(s.p, ...onScreen(s.at.x, s.at.y, s.at.z));
+    else hud.setBubble(null);
+  };
+  const clock = new THREE.Clock();
+  // For the automatic play-through (tools and tests only).
+  const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const held = (window as unknown as { __LEVEL__: { auto: boolean } }).__LEVEL__.auto;
+    if (!game.paused && !picking && !held) frame(dt);
+    renderer.render(scene, camera);
+  });
+}
+
+start().catch((err) => {
+  console.error(err);
+  document.querySelector('#loading-overlay .subtitle')!.textContent = `Something went wrong: ${err}`;
+});

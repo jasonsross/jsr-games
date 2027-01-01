@@ -1,0 +1,213 @@
+import { ANIMAL_ROSTER, type AnimalId } from '../types';
+
+/** Small pictures, so nothing in the level has to be read. */
+export const PICTURE = {
+  lighthouse: '<svg viewBox="0 0 40 40"><path d="M14 36 17 14h6l3 22z" fill="#fff"/><path d="m16.400 18-.8 6h8.800l-.8-6zM15 29l-.9 7h11.800L25 29z" fill="#d9412f"/><path d="M17 8h6v6h-6z" fill="#ffd54a"/><path d="M15 8 20 3l5 5z" fill="#d9412f"/><path d="M27 10l9-4v9zM13 10 4 6v9z" fill="#ffd54a" opacity=".75"/></svg>',
+  lever: '<svg viewBox="0 0 40 40"><path d="M6 28h28v7H6z" fill="#4a4640"/><path d="m19 28 8-17" stroke="#4a4640" stroke-width="4"/><circle cx="28" cy="9" r="6" fill="#e5482f"/></svg>',
+  key: '🔑',
+  gate: '<svg viewBox="0 0 40 40"><path d="M5 35V9h5v26zm25 0V9h5v26z" fill="#8a6a4b"/><path d="M12 35V16q8-9 16 0v19M16 35V13m4 22V11m4 24V13" fill="none" stroke="#f0b429" stroke-width="2.600"/></svg>',
+} as const;
+export type Picture = keyof typeof PICTURE | AnimalId;
+
+export interface HudEvents {
+  ability: () => void;
+  openPicker: () => void;
+  pick: (id: AnimalId) => void;
+  closePicker: () => void;
+  wriggle: () => void;
+  pause: (on: boolean) => void;
+  restart: () => void;
+  volume: (v: number) => void;
+}
+
+const show = (e: HTMLElement, on: boolean) => e.classList.toggle('off', !on);
+
+/** Everything drawn over the level: goal, catches, buttons, the animal picker, bubbles. */
+export class LevelHud {
+  readonly stick = { x: 0, y: 0 };
+  private readonly el: Record<string, HTMLElement> = {};
+  private portraits: Partial<Record<AnimalId, string>> = {};
+  private caughtShown = 0;
+
+  constructor(root: HTMLElement, private readonly on: HudEvents) {
+    root.insertAdjacentHTML(
+      'beforeend',
+      `<div class="lv off" data-id="all">
+        <div class="lv-top"><div class="lv-pill" data-id="nets" aria-label="Times caught"><i></i><i></i><i></i></div><div class="lv-pill" data-id="key" aria-label="Key">🔑</div></div>
+        <button class="lv-round lv-pause" data-id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M11 9h6v22h-6zM23 9h6v22h-6z" fill="#3a2a16"/></svg></button>
+        <div class="lv-goal" data-id="goal"><b data-id="goalArrow"></b><span data-id="goalPic"></span></div>
+        <button class="lv-bubble off" data-id="bubble" aria-label="Switch animal"></button>
+        <div class="lv-stick" data-id="stick" aria-hidden="true"><i></i></div>
+        <div class="lv-buttons">
+          <button class="lv-round lv-swap off" data-id="swap" aria-label="Choose animal"></button>
+          <button class="lv-round lv-ability" data-id="ability" aria-label="Trick"><span></span><em></em></button>
+        </div>
+        <button class="lv-net off" data-id="net" aria-label="Wriggle free"><span>👆</span><div><i></i></div></button>
+        <div class="lv-cover off" data-id="picker"><div class="lv-cards"></div></div>
+        <div class="lv-cover off" data-id="paused"><div class="lv-panel">
+          <button class="lv-big" data-id="resume" aria-label="Keep playing">▶</button>
+          <button class="lv-big" data-id="again" aria-label="Start again">↺</button>
+          <label>🔊 <input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
+          <p data-id="links"></p></div></div>
+        <div class="lv-cover lv-win off" data-id="win"><div class="lv-panel"><div class="lv-heroes"></div><button class="lv-big" data-id="again2" aria-label="Play again">↺</button></div></div>
+        <div class="lv-leaves" data-id="leaves"></div>
+      </div>`,
+    );
+    root.querySelectorAll<HTMLElement>('.lv [data-id], .lv').forEach((e) => (this.el[e.dataset.id!] = e));
+    const e = this.el;
+    const press = (id: string, f: () => void) =>
+      e[id].addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        f();
+      });
+    press('ability', on.ability);
+    press('swap', on.openPicker);
+    press('net', on.wriggle);
+    e.pauseBtn.onclick = () => on.pause(true);
+    e.resume.onclick = () => on.pause(false);
+    e.again.onclick = e.again2.onclick = () => on.restart();
+    e.picker.onclick = (ev) => ev.target === e.picker && on.closePicker();
+    e.volume.oninput = () => on.volume(Number((e.volume as HTMLInputElement).value) / 100);
+    this.bindStick(e.stick);
+  }
+
+  private bindStick(zone: HTMLElement): void {
+    const knob = zone.firstElementChild as HTMLElement;
+    let id: number | null = null;
+    const aim = (ev: PointerEvent) => {
+      const r = zone.getBoundingClientRect();
+      const dx = ev.clientX - r.left - r.width / 2;
+      const dy = ev.clientY - r.top - r.height / 2;
+      const k = Math.min(1, 46 / (Math.hypot(dx, dy) || 1)) / 46;
+      this.stick.x = dx * k;
+      this.stick.y = dy * k;
+      knob.style.translate = `${this.stick.x * 46}px ${this.stick.y * 46}px`;
+    };
+    zone.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      id = ev.pointerId;
+      zone.setPointerCapture(id);
+      aim(ev);
+    });
+    zone.addEventListener('pointermove', (ev) => ev.pointerId === id && aim(ev));
+    for (const end of ['pointerup', 'pointercancel'] as const)
+      zone.addEventListener(end, () => {
+        id = null;
+        this.stick.x = this.stick.y = 0;
+        knob.style.translate = '';
+      });
+  }
+
+  ready(portraits: Record<'monkey' | 'penguin', string>, volume: number, links: string): void {
+    this.portraits = portraits;
+    (this.el.volume as HTMLInputElement).value = String(volume * 100);
+    this.el.links.innerHTML = links;
+    show(this.el.all, true);
+    document.getElementById('loading-overlay')?.classList.remove('visible');
+  }
+
+  private picture(p: Picture): string {
+    const face = this.portraits[p as AnimalId];
+    return face ? `<img src="${face}" alt="">` : PICTURE[p as keyof typeof PICTURE];
+  }
+
+  setAnimal(id: AnimalId, team: AnimalId[]): void {
+    this.el.ability.firstElementChild!.textContent = ANIMAL_ROSTER[id].abilityIcon;
+    this.el.ability.setAttribute('aria-label', ANIMAL_ROSTER[id].abilityName);
+    this.el.swap.innerHTML = this.picture(id);
+    show(this.el.swap, team.length > 1);
+  }
+
+  setCooldown(part: number): void {
+    (this.el.ability.lastElementChild as HTMLElement).style.height = `${part * 100}%`;
+  }
+
+  setCaught(times: number): void {
+    [...this.el.nets.children].forEach((c, i) => c.classList.toggle('hit', i < times));
+    if (times > this.caughtShown) this.el.nets.animate([{ scale: 1.35 }, { scale: 1 }], 500);
+    this.caughtShown = times;
+  }
+
+  setKey(has: boolean): void {
+    this.el.key.classList.toggle('got', has);
+  }
+
+  /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. */
+  setGoal(p: Picture | null, x = 0, y = 0): void {
+    show(this.el.goal, p !== null);
+    if (!p) return;
+    if (this.el.goal.dataset.p !== p) {
+      this.el.goal.dataset.p = p;
+      this.el.goalPic.innerHTML = this.picture(p);
+    }
+    const w = innerWidth;
+    const h = innerHeight;
+    const pad = 62;
+    const cx = Math.max(pad, Math.min(w - pad, x));
+    const cy = Math.max(pad + 30, Math.min(h - pad, y - 70));
+    const inView = Math.hypot(cx - x, cy - (y - 70)) < 2;
+    this.el.goal.style.translate = `${cx}px ${cy}px`;
+    this.el.goalArrow.style.rotate = `${inView ? 90 : (Math.atan2(y - cy, x - cx) * 180) / Math.PI}deg`;
+    this.el.goal.classList.toggle('near', inView);
+  }
+
+  /** A picture over the animal's head. Tapping an animal in it switches to that animal. */
+  setBubble(p: Picture | null, x = 0, y = 0): void {
+    const b = this.el.bubble;
+    show(b, p !== null);
+    if (!p) return;
+    b.style.translate = `${Math.max(50, Math.min(innerWidth - 50, x))}px ${Math.max(100, y)}px`;
+    if (b.dataset.p === p) return;
+    b.dataset.p = p;
+    b.innerHTML = this.picture(p);
+    const animal = p in this.portraits;
+    b.classList.toggle('tap', animal);
+    b.onpointerdown = (ev) => {
+      ev.preventDefault();
+      if (animal) this.on.pick(p as AnimalId);
+    };
+  }
+
+  openPicker(team: AnimalId[], now: AnimalId, allowed: (id: AnimalId) => boolean): void {
+    const cards = this.el.picker.firstElementChild!;
+    cards.innerHTML = '';
+    for (const id of team) {
+      const b = document.createElement('button');
+      b.className = 'lv-card';
+      b.disabled = !allowed(id);
+      b.classList.toggle('now', id === now);
+      b.setAttribute('aria-label', ANIMAL_ROSTER[id].name);
+      b.innerHTML = `${this.picture(id)}<span>${ANIMAL_ROSTER[id].abilityIcon} ${id === 'penguin' ? '🌊' : '🧗'}</span>`;
+      b.onclick = () => this.on.pick(id);
+      cards.append(b);
+    }
+    show(this.el.picker, true);
+    (cards.querySelector('.lv-card:not(.now):not(:disabled)') as HTMLElement | null)?.focus();
+  }
+  closePicker(): void {
+    show(this.el.picker, false);
+  }
+
+  setPaused(on: boolean): void {
+    show(this.el.paused, on);
+  }
+
+  setNet(part: number | null): void {
+    show(this.el.net, part !== null);
+    if (part !== null) (this.el.net.querySelector('div i') as HTMLElement).style.width = `${part * 100}%`;
+  }
+
+  /** Leaves sweep over the screen, `midway` runs while it's covered. */
+  sweep(midway: () => void): void {
+    const l = this.el.leaves;
+    l.classList.remove('go');
+    void l.offsetWidth;
+    l.classList.add('go');
+    setTimeout(midway, 450);
+  }
+
+  setWon(on: boolean): void {
+    this.el.win.querySelector('.lv-heroes')!.innerHTML = `${this.picture('monkey')}${this.picture('penguin')}`;
+    show(this.el.win, on);
+  }
+}

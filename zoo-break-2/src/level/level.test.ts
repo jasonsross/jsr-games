@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { Ground } from './Ground';
+import { at, curve, LEVEL } from './layout';
+import { Nav } from './Nav';
+
+const ground = new Ground();
+const onFoot = new Nav(ground, 0.46);
+const swimming = new Nav(ground, 0.46, true);
+const start = at(LEVEL.start);
+const net = at(LEVEL.lighthouse.net.foot);
+const dock = at([21.2, 27.3]);
+const key = at(LEVEL.key);
+const exit = at(LEVEL.gates.exit);
+
+describe('Rocky Coast', () => {
+  it('can be finished: on foot to the net and dock, then swimming to the key and gate', () => {
+    expect(onFoot.walk(start, net)).toBeLessThan(40);
+    expect(onFoot.walk(net, dock)).toBeLessThan(15);
+    expect(swimming.walk(dock, key)).toBeLessThan(6);
+    expect(swimming.walk(key, exit)).toBeLessThan(40);
+  });
+
+  it('needs the penguin: nobody gets to the key or the far side on foot', () => {
+    expect(onFoot.walk(start, key)).toBe(Infinity);
+    expect(onFoot.walk(start, exit)).toBe(Infinity);
+  });
+
+  it('has every path and place to stop open to walk, with no way into an enclosure', () => {
+    const reach = swimming.distances(start);
+    const spots = [...LEVEL.safeSpots, ...LEVEL.spots, ...LEVEL.docks.map((d) => [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2])].map(at);
+    for (const p of [...spots, ...LEVEL.paths.flatMap((l) => curve(l.pts, false, 2))]) {
+      if (Math.abs(p.z) < ground.halfZ - 1) expect(swimming.walk(p, start), JSON.stringify(p)).toBeLessThan(90);
+    }
+    expect([...reach].filter((d) => d < Infinity).length).toBeGreaterThan(5000);
+    for (const e of LEVEL.enclosures) expect(ground.isEnclosed(at(e.rocks[0]).x, at(e.rocks[0]).z)).toBe(true);
+  });
+
+  it('lets you cross the boardwalk and go round every enclosure', () => {
+    const mid = at([29.6, 14.5]);
+    expect(onFoot.walk(at([29.7, 6]), mid)).toBeLessThan(12);
+    expect(onFoot.walk(mid, at([31.3, 22.6]))).toBeLessThan(12);
+    expect(ground.height(mid.x, mid.z)).toBeCloseTo(LEVEL.boardwalk.height + 0.03, 2);
+  });
+
+  it('keeps keepers on open ground all the way round', () => {
+    const stuck: string[] = [];
+    for (const [i, route] of LEVEL.keepers.routes.entries()) {
+      for (const p of curve(route.pts, true)) {
+        if (!ground.isClear(p.x, p.z, 0.45) || ground.isWater(p.x, p.z)) stuck.push(`keeper ${i + 1} at ${p.x + 22}, ${23 - p.z}`);
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
+
+  it('never lets a walker into the water or through a wall, whichever way they push', () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const p = { ...start };
+    for (let i = 0; i < 60000; i++) {
+      if (i % 200 === 0) Object.assign(p, [start, dock, at([29.6, 14.5]), at([10, 7])][(i / 200) % 4]);
+      const dir = Math.floor(i / 40) * 2.4 + random();
+      ground.move(p, Math.sin(dir) * 0.15, Math.cos(dir) * 0.15, 0.46, false);
+      if (ground.isWater(p.x, p.z) || ground.isEnclosed(p.x, p.z) || ground.rock.contains(p.x, p.z)) {
+        throw new Error(`got to ${p.x + 22}, ${23 - p.z}`);
+      }
+    }
+  });
+});
