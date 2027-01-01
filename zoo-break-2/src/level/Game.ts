@@ -11,6 +11,7 @@ import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
 import { type From, type Sounds } from './Sounds';
 import { armsUp } from './cheer';
+import { Guide, type Goal } from './Guide';
 import { groundKind } from './surface';
 import { Watchers, type Cast } from './watchers';
 
@@ -52,7 +53,8 @@ export class Game {
   /** Which of the layout's keys we have. */
   got = LEVEL.keys.map(() => false);
   /** The key being pointed at, kept until it's picked up so the pointer never dithers. */
-  private nextKey = -1;
+  readonly guide: Guide;
+  private aim: Goal | null = null;
   freed = false;
   won = false;
   /** From 0 to 1 while the camera comes in close for the celebration. */
@@ -130,6 +132,7 @@ export class Game {
       this.sfx.splash({ ...this.from(p), vol: this.from(p).vol * 0.35 });
     };
     const nav = new Nav(ground, 0.45);
+    this.guide = new Guide(ground, this.keys, this.exit);
     this.keepers = keeperRigs.map(
       (rig, i) =>
         new Keeper(rig, LEVEL.keepers.routes[i], ground, nav, {
@@ -148,7 +151,8 @@ export class Game {
     this.caught = 0;
     this.milestone = { x: p.x, z: p.z };
     this.got = this.keys.map(() => false);
-    this.nextKey = -1;
+    this.guide.forget();
+    this.aim = null;
     this.won = this.netUsed = false;
     this.party = 0;
     this.rockOn = -1;
@@ -388,6 +392,7 @@ export class Game {
     this.scenery.update(time, dt);
     this.place(dt, time);
     if (!this.scene) this.focus.copy(this.pos);
+    this.think();
   }
 
   private walk(dt: number, mx: number, mz: number): void {
@@ -679,33 +684,27 @@ export class Game {
   }
 
   /** What to do next, and where. */
-  goal(): { p: Picture; at: P; y: number } | null {
-    if (this.won || this.scene || this.options.stroll) return null;
-    if (!this.freed && this.onRock && this.lever) return { p: 'lever', at: this.lever, y: 2.9 };
-    const key = this.pickKey();
-    if (key >= 0) {
-      const at = this.keys[key];
-      const y = this.ground.height(at.x, at.z);
-      const climb = this.ground.climbs.findIndex((c) => c.rock.contains(at.x, at.z));
-      // A key up on a rock: point at the net until we're up there.
-      return climb >= 0 && this.rockOn !== climb ? { p: 'key', at: this.ground.climbs[climb].foot, y: 2.4 } : { p: 'key', at, y: y + 1.6 };
-    }
-    if (!this.freed) return { p: 'lighthouse', at: this.ground.climbs[0].foot, y: 2 };
-    return { p: 'gate', at: this.exit, y: 2.2 };
+  goal(): Goal | null {
+    return this.aim;
   }
 
-  /** The nearest key on this side of the water, then the other side's. None when the penguin is needed first. */
-  private pickKey(): number {
-    // Two sides only where there's a harbour between them.
-    const water = this.ground.harbour ? at(LEVEL.island?.at ?? [0, LEVEL.size[1] / 2]).z : -Infinity;
-    const left = this.keys.map((_, i) => i).filter((i) => !this.got[i]);
-    const here = left.filter((i) => this.keys[i].z > water === this.pos.z > water);
-    const far = (i: number) => Math.hypot(this.keys[i].x - this.pos.x, this.keys[i].z - this.pos.z);
-    const from = here.length || !this.freed ? here : left;
-    const best = from.length ? from.reduce((a, b) => (far(b) < far(a) ? b : a)) : -1;
-    // Keep to one key until another is clearly nearer, so the pointer doesn't swing to and fro.
-    if (from.includes(this.nextKey) && far(best) > far(this.nextKey) - 4) return this.nextKey;
-    return (this.nextKey = best);
+  /** Works out what to do next, and shows who to switch to for as long as you stand where this animal can't go on. */
+  private think(): void {
+    if (this.won || this.scene || this.options.stroll) {
+      this.aim = null;
+      return;
+    }
+    // Halfway up the ropes, nothing changes.
+    if (this.climb && this.aim) return;
+    const { x, z } = this.pos;
+    const swims = this.animal === 'penguin';
+    this.aim = this.guide.next({ pos: this.pos, swims, rock: this.rockOn, got: this.got, lever: this.freed ? null : this.lever, swimmer: this.team.includes('penguin') });
+    if (this.trap) return;
+    const { way, climb, swim } = this.aim;
+    const d = Math.hypot(way.x - x, way.z - z) || 1;
+    const help = climb >= 0 && swims && near(this.pos, this.ground.climbs[climb].foot, 1.7) ? 'monkey'
+      : swim && !swims && this.ground.isWater(x + ((way.x - x) / d) * 1.1, z + ((way.z - z) / d) * 1.1) ? 'penguin' : null;
+    if (help) this.bubble = { p: help, left: 0.3 };
   }
 
   get speech(): { p: Picture; at: THREE.Vector3 } | null {

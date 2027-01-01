@@ -1,4 +1,4 @@
-import { markerAt } from './pointer';
+import type { Marker } from './pointer';
 import { ANIMAL_ROSTER, type AnimalId } from '../types';
 
 /** Small pictures, so nothing in the level has to be read. */
@@ -176,14 +176,14 @@ export class LevelHud {
   }
 
   /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. `me` and `goal`: where you and the goal are on the screen, in pixels. */
-  setGoal(p: Picture | null, me: readonly [number, number] = [0, 0], goal: readonly [number, number] = [0, 0]): void {
+  setGoal(p: Picture | null, marker: Marker | null): void {
     show(this.el.goal, p !== null);
-    if (!p) return;
+    if (!p || !marker) return;
     if (this.el.goal.dataset.p !== p) {
       this.el.goal.dataset.p = p;
       this.el.goalPic.innerHTML = this.picture(p);
     }
-    const { x, y, turn, inView } = markerAt(innerWidth, innerHeight, me, [goal[0], goal[1] - 70]);
+    const { x, y, turn, inView } = marker;
     this.el.goal.style.translate = `${x}px ${y}px`;
     this.el.goalArrow.style.rotate = `${turn}deg`;
     this.el.goal.classList.toggle('near', inView);

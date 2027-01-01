@@ -11,8 +11,7 @@ import { at, LEVEL, LEVEL_ID } from './layout';
 import './level.css';
 import { LevelHud } from './LevelHud';
 import { LOOKS } from './looks';
-import { Nav } from './Nav';
-import { towards } from './pointer';
+import { markerAt, type Marker } from './pointer';
 import { Pace } from './pace';
 import { Sun } from './shadows';
 import { Sounds } from './Sounds';
@@ -330,6 +329,9 @@ async function start(): Promise<void> {
   };
 
   let time = 0;
+  /** Where the marker is, and the way it points when what it's for is out of sight. */
+  let marker: Marker | null = null;
+  let way = 0;
   const frame = (dt: number) => {
     time += dt;
     const mx = hud.stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
@@ -343,9 +345,20 @@ async function start(): Promise<void> {
     const g = game.goal();
     if (g && !game.speech) {
       const me = game.body.position;
-      hud.setGoal(g.p, onScreen(me.x, me.y + 0.4, me.z), pixels(towards(camera, { x: me.x, y: me.y + 0.4, z: me.z }, { ...g.at, y: g.y })));
+      const here = onScreen(me.x, me.y + 0.4, me.z);
+      const d = Math.hypot(g.way.x - me.x, g.way.z - me.z);
+      if (d > 0.3) {
+        const on = onScreen(me.x + (g.way.x - me.x) / d, me.y + 0.4, me.z + (g.way.z - me.z) / d);
+        const to = Math.atan2(on[1] - here[1], on[0] - here[0]);
+        // Swings round gently, the short way, instead of flicking from one corner to the next.
+        const turn = Math.atan2(Math.sin(to - way), Math.cos(to - way));
+        way += turn * (marker ? 1 - Math.exp(-7 * dt) : 1);
+      }
+      v.set(g.at.x, g.y, g.at.z).project(camera);
+      marker = markerAt(innerWidth, innerHeight, here, v.z < 1 ? pixels(v) : null, way, !!marker?.inView);
+      hud.setGoal(g.p, marker);
     }
-    else hud.setGoal(null);
+    else hud.setGoal(null, (marker = null));
     const s = game.speech;
     if (s) hud.setBubble(s.p, ...onScreen(s.at.x, s.at.y, s.at.z));
     else hud.setBubble(null);
@@ -356,8 +369,7 @@ async function start(): Promise<void> {
   let drawn = false;
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
-  const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, draw, allIn, auto: false, still: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => (id === 'penguin' ? game.guide.swimming : game.guide.walking), marker: () => marker, scenery, scene, camera, renderer, draw, allIn, auto: false, still: false } });
   const pace = new Pace();
   renderer.setAnimationLoop((now) => {
     if (!pace.due(now)) return;

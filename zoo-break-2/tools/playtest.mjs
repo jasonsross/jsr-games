@@ -1,6 +1,7 @@
 // Plays and photographs a level in a real browser, without anyone at the keys.
 //
 //   npm run playtest                       play it through: every key, the lever, the gate
+//   npm run playtest follow                play by following the marker and the pictures, and nothing else
 //   npm run playtest keepers               getting caught, keepers' rounds, chases
 //   npm run playtest stroll                walk everywhere in ?finished
 //   npm run playtest look 30,8 41,75       stand here and here, and take the game's own picture

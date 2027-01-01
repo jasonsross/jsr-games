@@ -83,6 +83,12 @@ export class Nav {
     return i < 0 ? Infinity : this.distances(to)[i];
   }
 
+  /** The same, for a target whose `distances` are known. */
+  from(p: P, distances: Float32Array): number {
+    const i = this.openCell(p);
+    return i < 0 ? Infinity : distances[i];
+  }
+
   private straight(a: P, b: P): boolean {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2);
     for (let i = 1; i <= n; i++) {
