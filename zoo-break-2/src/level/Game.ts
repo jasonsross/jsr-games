@@ -38,7 +38,7 @@ const BIT = new THREE.IcosahedronGeometry(0.11, 0);
 /** How far each animal goes between one footstep and the next, in metres. */
 const PACE: Record<Hero, number> = { monkey: 0.55, penguin: 0.42 };
 /** The six keepers' voices, each a little higher or lower. */
-const VOICES: readonly (readonly [Person, number])[] = [['man', 1], ['woman', 1], ['man', 0.94], ['woman', 1.06], ['man', 1.05], ['man', 0.97]];
+const VOICES: readonly (readonly [Person, number])[] = [['man', 1], ['woman', 1], ['man', 0.94], ['woman', 1.03], ['man', 1.05], ['man', 0.97]];
 const LEAVES = ['#6fae4e', '#4f8f3a', '#a4c75a'];
 
 /** The rules of a level. */

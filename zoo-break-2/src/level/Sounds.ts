@@ -15,7 +15,7 @@ export interface From {
 }
 
 /** How many recordings there are of each voice. Sea lions and puffins stay quiet until there's a good one of them. */
-const TAKES = { monkey: 2, penguin: 3, otter: 3, hey_man: 2, hey_woman: 2, hm_man: 1, hm_woman: 1, whoa_man: 1, whoa_woman: 1 };
+const TAKES = { monkey: 3, penguin: 3, otter: 3, hey_man: 2, hey_woman: 1, hm_man: 1, hm_woman: 1, whoa_man: 1, whoa_woman: 1 };
 type Voice = keyof typeof TAKES;
 export const speaks = (who: Animal): who is Animal & Voice => who in TAKES;
 
@@ -193,7 +193,8 @@ export class Sounds {
   // --- Animals ---
 
   call(who: Animal, from: From = {}, take?: number): void {
-    if (speaks(who)) this.say(who, from, VOLUME[who], take);
+    // The monkey's other two are for choosing between, in sounds.html.
+    if (speaks(who)) this.say(who, from, VOLUME[who], take ?? (who === 'monkey' ? 0 : undefined));
   }
 
   // --- The player ---

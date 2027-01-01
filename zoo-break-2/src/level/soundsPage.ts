@@ -7,7 +7,7 @@ const steps = (on: Surface) => () => [0, 1, 2, 3, 4, 5].forEach((i) => setTimeou
 /** Everything a level can play, by name. */
 export const LIST: Record<string, Record<string, () => void>> = {
   Animals: {
-    'Monkey, short': () => s.call('monkey', {}, 0), 'Monkey, long': () => s.call('monkey', {}, 1), 'Penguin 1': () => s.call('penguin', {}, 0), 'Penguin 2': () => s.call('penguin', {}, 1),
+    'Monkey A (in the game)': () => s.call('monkey', {}, 0), 'Monkey B': () => s.call('monkey', {}, 1), 'Monkey C': () => s.call('monkey', {}, 2), 'Penguin 1': () => s.call('penguin', {}, 0), 'Penguin 2': () => s.call('penguin', {}, 1),
     'Penguin 3': () => s.call('penguin', {}, 2), 'Otter 1': () => s.call('otter', {}, 0), 'Otter 2': () => s.call('otter', {}, 1), 'Otter 3': () => s.call('otter', {}, 2),
   },
   You: {
