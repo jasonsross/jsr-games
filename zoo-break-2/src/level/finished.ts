@@ -20,7 +20,7 @@ function dice(seed: number): () => number {
 }
 
 /** The finished look: the same layout as the blocks, dressed by rule from a small kit of models. */
-export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THREE.Vector3, light: boolean): Promise<Scenery> {
+export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THREE.Vector3): Promise<Scenery> {
   const texture = async (name: string) => {
     const t = await new THREE.TextureLoader().loadAsync(`./textures/${name}.png`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -111,7 +111,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     });
   };
 
-  const tools: Tools = { group, kit, put, many, random, light };
+  const tools: Tools = { group, kit, put, many, random };
 
   // --- Land and water ---
   const land = landMaterial(paintCover(ground, true), grassTex, sandTex);

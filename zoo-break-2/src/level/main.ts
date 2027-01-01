@@ -45,20 +45,19 @@ function portrait(renderer: THREE.WebGLRenderer, rig: AnimatedRig): string {
 async function start(): Promise<void> {
   const root = document.getElementById('app')!;
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-  const small = matchMedia('(pointer: coarse)').matches || innerWidth <= 768;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bfe0e8');
   scene.add(new THREE.HemisphereLight('#f3fbff', '#9fae7c', 1.0));
   const sun = new THREE.DirectionalLight('#fff0d2', 2.3);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
+  sun.shadow.mapSize.setScalar(2048);
   Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 60 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.04;
@@ -93,7 +92,7 @@ async function start(): Promise<void> {
   // ?finished: walk round the whole level with both animals and no keepers. ?blocks: the game in plain shapes, for trying out layouts.
   const query = new URLSearchParams(location.search);
   const stroll = query.has('finished') || query.has('corner');
-  const scenery = !query.has('blocks') ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
+  const scenery = !query.has('blocks') ? await buildFinished(ground, loader, SUN) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });

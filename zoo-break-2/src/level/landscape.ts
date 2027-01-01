@@ -40,7 +40,7 @@ const WIND: Partial<Record<Name, number>> = {
 };
 
 /** Plants the whole park. `extra` are spots already chosen elsewhere, such as on the lighthouse rock and the cliff. */
-export function buildLandscape(ground: Ground, { many, random, light }: Tools, extra: [Name, Spot][]): void {
+export function buildLandscape(ground: Ground, { many, random }: Tools, extra: [Name, Spot][]): void {
   const beds = new Map<Name, Spot[]>();
   const plant = (n: Name, s: Spot) => void (beds.get(n) ?? beds.set(n, []).get(n)!).push(s);
   for (const [n, s] of extra) plant(n, s);
@@ -62,7 +62,7 @@ export function buildLandscape(ground: Ground, { many, random, light }: Tools, e
     const { trees, under } = TREES[zoneOf(ground, p.x, p.z)];
     plant(trees[Math.floor(random() * trees.length)], { x: p.x, y: -0.04, z: p.z, turn: zoneOf(ground, p.x, p.z) === 'shore' ? (random() - 0.5) * 0.9 : random() * 6.28, size: 0.66 + tree[2] * 0.32 });
     const from = random() * 6.28;
-    for (let k = 0; k < (light ? 2 : 4); k++) {
+    for (let k = 0; k < 4; k++) {
       const a = from + k * 1.25 + random() * 0.5;
       const far = 0.72 + random() * 0.45;
       const q = { x: p.x + Math.cos(a) * far, z: p.z + Math.sin(a) * far };
@@ -82,7 +82,7 @@ export function buildLandscape(ground: Ground, { many, random, light }: Tools, e
   for (const [x, y, turn] of [[13.9, 33.9, 0.4], [38.9, 34.2, -0.3], [11.8, 46.9, 2.9], [34.6, 46.9, 0.2]]) plant('driftwood', { ...at([x, y]), y: ground.landHeight(at([x, y]).x, at([x, y]).z) - 0.02, turn, size: 0.85 });
 
   // --- Ground cover ---
-  const tries = (light ? 2.6 : 5.4) * LEVEL.size[0] * LEVEL.size[1];
+  const tries = 5.4 * LEVEL.size[0] * LEVEL.size[1];
   for (let i = 0; i < tries; i++) {
     const x = (random() - 0.5) * (LEVEL.size[0] - 1);
     const z = (random() - 0.5) * (LEVEL.size[1] - 1);
@@ -123,6 +123,6 @@ export function buildLandscape(ground: Ground, { many, random, light }: Tools, e
       if (here > 0.4 && random() < often * (gap < 1.3 ? 3 : 1.5)) plant(n, { ...spot, size: 0.75 + random() * 0.5 });
     });
   }
-  const noShadow = new Set<Name>(['grass', 'arctic_poppy', 'starfish', 'shell', 'cotton_grass', 'heather', ...(light ? (['thrift', 'fern'] as const) : [])]);
+  const noShadow = new Set<Name>(['grass', 'arctic_poppy', 'starfish', 'shell', 'cotton_grass', 'heather']);
   for (const [n, spots] of beds) many(n, spots, WIND[n] ?? 0, !noShadow.has(n));
 }

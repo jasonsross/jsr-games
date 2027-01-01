@@ -38,7 +38,7 @@ from common import (
     set_smooth,
 )
 from optimize_glbs import compress_glb
-from relief import add_relief
+from relief import RENDER, add_relief, note_grain
 
 V = Vector
 LEVEL = json.loads((paths.ROOT / "art/levels/rocky-coast.json").read_text())
@@ -67,8 +67,9 @@ def paint_mat(name, base, dark, light):
     return mat(name, base, dark, light, ao_strength=0.5, grad_strength=0.22, noise_scale=6.0, noise_strength=0.18)
 
 
-def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=False):
-    """Joins, bakes and saves a model. `relief`: with grain, bark and chips that catch the light (see relief.py)."""
+def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=None):
+    """Joins, bakes and saves a model, with the grain, bark and chips its materials call for. `relief`: other recipes for this model only (see relief.py)."""
+    note_grain(parts)
     obj = join_meshes(parts, name)
     if tris:
         bpy.context.view_layer.objects.active = obj
@@ -77,14 +78,13 @@ def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=False)
             m = obj.modifiers.new("Fewer", "DECIMATE")
             m.ratio = tris / count
             bpy.ops.object.modifier_apply(modifier=m.name)
-    if relief:
-        for slot in obj.material_slots:
-            add_relief(slot.material)
+    rough = [add_relief(slot.material, relief or {}) for slot in obj.material_slots if slot.material]
+    if any(rough):
         # The relief is measured from the smoothed surface, so smooth it first.
         set_smooth(obj)
         obj.data.set_sharp_from_angle(angle=math.radians(edge))
-    bake_character_textures(obj, str(paths.BAKES), f"coast_{name}", albedo_size=size, rough_size=128, samples=samples, bake_normal=relief, normal_strength=1.0)
-    if not relief:
+    bake_character_textures(obj, str(paths.BAKES), f"coast_{name}", albedo_size=size, rough_size=128, samples=samples, bake_normal=any(rough), normal_strength=1.0, normal_size=min(size, 1024))
+    if not any(rough):
         set_smooth(obj)
         obj.data.set_sharp_from_angle(angle=math.radians(edge))
     out = paths.COAST / f"{name}.glb"
@@ -165,7 +165,7 @@ def rock_b():
 
 
 def rock_c():
-    finish([chisel((1, 0.8, 0.5), 31, m=stone_mat(), detail=3)], "rock_c", size=256, tris=400)
+    finish([chisel((1, 0.8, 0.5), 31, m=stone_mat(), detail=3)], "rock_c", size=512, tris=400)
 
 
 def wall_stones():
@@ -289,7 +289,7 @@ def lighthouse():
         parts.append(create_cylinder("bar", (0.45 * math.cos(a), 0.45 * math.sin(a), top + 0.53), 0.026, 0.026, 0.66, vertices=6, mat=dark))
     parts.append(turn([(0.58, top + 0.84), (0.6, top + 0.92), (0.5, top + 1.1), (0.3, top + 1.3), (0.1, top + 1.42), (0.05, top + 1.5)], red))
     parts.append(create_sculpted_ellipsoid("ball", (0, 0, top + 1.56), (0.09, 0.09, 0.09), u_segments=14, v_rings=10, mat=glass))
-    finish(parts, "lighthouse", size=1024)
+    finish(parts, "lighthouse", size=1024, relief={"Red": RENDER, "White": RENDER})
 
 
 # --- Harbour ---------------------------------------------------------------------------------
@@ -438,7 +438,7 @@ def props():
     parts = [turn([(0.3, 0), (0.36, 0.2), (0.385, 0.42), (0.36, 0.64), (0.3, 0.84), (0.26, 0.84), (0.25, 0.79)], w, 20)]
     for z, r in ((0.1, 0.335), (0.27, 0.377), (0.57, 0.377), (0.74, 0.335)):
         parts.append(turn([(r, z), (r + 0.018, z + 0.01), (r + 0.018, z + 0.06), (r, z + 0.07)], iron, 20))
-    finish(parts, "barrel", size=256)
+    finish(parts, "barrel", size=512)
 
     clear_scene()
     red = paint_mat("Red", "#DD4130", "#7C1C17", "#F58468")
@@ -462,7 +462,7 @@ def props():
 
 def plank():
     """One board of the boardwalk, 1 m wide so the game can stretch it."""
-    finish([box((0, 0, -0.045), (1, 0.27, 0.09), wood_mat(base="#B8926A"), bevel=0.016)], "plank", size=256)
+    finish([box((0, 0, -0.045), (1, 0.27, 0.09), wood_mat(base="#B8926A"), bevel=0.016)], "plank", size=512)
 
 
 def post():
@@ -472,7 +472,7 @@ def post():
     parts = [create_cylinder("post", (0, 0, 0.3), 0.1, 0.085, 1.0, vertices=12, bevel_ends=0.025, mat=w)]
     for z in (0.34, 0.62):
         parts += [create_torus("turn", 0.1, 0.026, (0, 0, z + k * 0.045), maj_seg=12, min_seg=6, mat=r) for k in (-0.5, 0.5)]
-    finish(parts, "post", size=256)
+    finish(parts, "post", size=512)
 
 
 # --- Plants ----------------------------------------------------------------------------------

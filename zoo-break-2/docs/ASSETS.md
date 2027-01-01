@@ -64,82 +64,82 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Lighthouse | `lighthouse.glb` | Keep | 7,228 | 377 | made in Blender | – |  |
-| Lighthouse rock | `crag.glb` | Keep | 9,000 | 448 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
-| Climbing net | `net.glb` | Keep | 4,536 | 244 | made in Blender | – |  |
-| Lever base | `lever_base.glb` | Keep | 508 | 26 | made in Blender | – |  |
+| Lighthouse | `lighthouse.glb` | Keep | 7,228 | 575 | made in Blender | – |  |
+| Lighthouse rock | `crag.glb` | Keep | 9,000 | 755 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Climbing net | `net.glb` | Keep | 4,536 | 326 | made in Blender | – |  |
+| Lever base | `lever_base.glb` | Keep | 508 | 38 | made in Blender | – |  |
 | Lever arm | `lever_arm.glb` | Keep | 556 | 22 | made in Blender | – |  |
-| Dock | `dock.glb` | Keep | 4,124 | 293 | made in Blender | – | Stretched to fit each dock |
-| Plank | `plank.glb` | Keep | 108 | 7 | made in Blender | – | Boardwalk, bridge, seats, door |
-| Rope post | `post.glb` | Keep | 716 | 39 | made in Blender | – | Fences and boardwalk |
-| Rowing boat | `boat.glb` | Keep | 1,805 | 100 | made in Blender | – |  |
-| Buoy | `buoy.glb` | Keep | 484 | 29 | made in Blender | – |  |
-| Lifebuoy | `lifebuoy.glb` | Keep | 856 | 38 | made in Blender | – |  |
-| Crate | `crate.glb` | Keep | 2,700 | 114 | made in Blender | – |  |
-| Barrel | `barrel.glb` | Keep | 900 | 39 | made in Blender | – |  |
-| Rock, wide | `rock_a.glb` | Keep | 1,400 | 60 | made in Blender | – |  |
-| Rock, tall | `rock_b.glb` | Keep | 1,600 | 75 | made in Blender | – |  |
-| Rock, small | `rock_c.glb` | Keep | 320 | 17 | made in Blender | – | Also pebbles |
-| Wall stone 1 | `wall_stone_a.glb` | Keep | 140 | 12 | made in Blender | – | Enclosure walls are stacked from these three |
-| Wall stone 2 | `wall_stone_b.glb` | Keep | 140 | 12 | made in Blender | – |  |
-| Wall stone 3 | `wall_stone_c.glb` | Keep | 140 | 13 | made in Blender | – |  |
+| Dock | `dock.glb` | Keep | 4,124 | 533 | made in Blender | – | Stretched to fit each dock |
+| Plank | `plank.glb` | Keep | 108 | 49 | made in Blender | – | Boardwalk, bridge, seats, door |
+| Rope post | `post.glb` | Keep | 716 | 100 | made in Blender | – | Fences and boardwalk |
+| Rowing boat | `boat.glb` | Keep | 1,805 | 151 | made in Blender | – |  |
+| Buoy | `buoy.glb` | Keep | 484 | 30 | made in Blender | – |  |
+| Lifebuoy | `lifebuoy.glb` | Keep | 856 | 50 | made in Blender | – |  |
+| Crate | `crate.glb` | Keep | 2,700 | 179 | made in Blender | – |  |
+| Barrel | `barrel.glb` | Keep | 900 | 93 | made in Blender | – |  |
+| Rock, wide | `rock_a.glb` | Keep | 1,400 | 199 | made in Blender | – |  |
+| Rock, tall | `rock_b.glb` | Keep | 1,600 | 215 | made in Blender | – |  |
+| Rock, small | `rock_c.glb` | Keep | 320 | 132 | made in Blender | – | Also pebbles |
+| Wall stone 1 | `wall_stone_a.glb` | Keep | 140 | 44 | made in Blender | – | Enclosure walls are stacked from these three |
+| Wall stone 2 | `wall_stone_b.glb` | Keep | 140 | 44 | made in Blender | – |  |
+| Wall stone 3 | `wall_stone_c.glb` | Keep | 140 | 46 | made in Blender | – |  |
 | Grass | `grass.glb` | Keep | 96 | 12 | made in Blender | – |  |
 | Beach grass | `marram.glb` | Keep | 156 | 17 | made in Blender | – |  |
 | Sea pinks | `thrift.glb` | Keep | 838 | 45 | made in Blender | – |  |
 | Starfish | `starfish.glb` | Keep | 400 | 21 | made in Blender | – |  |
 | Shell | `shell.glb` | Keep | 108 | 9 | made in Blender | – |  |
-| Penguins: ice ledges | `ice_ledges.glb` | Keep | 11,184 | 528 | made in Blender | – | Follows the steps in the layout file; rebuild if those change |
-| Penguins: ice rock, wide | `ice_rock_a.glb` | Keep | 1,800 | 82 | made in Blender | – |  |
-| Penguins: ice rock, tall | `ice_rock_b.glb` | Keep | 1,800 | 80 | made in Blender | – |  |
-| Penguins: snowy rock | `snow_rock.glb` | Keep | 1,998 | 88 | made in Blender | – |  |
-| Penguins: ice plate 1 | `ice_slab_a.glb` | Keep | 248 | 18 | made in Blender | – | Pool edge and floating |
-| Penguins: ice plate 2 | `ice_slab_b.glb` | Keep | 290 | 18 | made in Blender | – |  |
-| Penguins: ice plate 3 | `ice_slab_c.glb` | Keep | 248 | 17 | made in Blender | – |  |
-| Snow drift | `snow_drift.glb` | Keep | 498 | 19 | made in Blender | – |  |
-| Snow on a wall stone | `snow_cap.glb` | Keep | 130 | 12 | made in Blender | – |  |
-| Penguins: den | `penguin_den.glb` | Keep | 4,372 | 189 | made in Blender | – |  |
+| Penguins: ice ledges | `ice_ledges.glb` | Keep | 11,184 | 716 | made in Blender | – | Follows the steps in the layout file; rebuild if those change |
+| Penguins: ice rock, wide | `ice_rock_a.glb` | Keep | 1,800 | 134 | made in Blender | – |  |
+| Penguins: ice rock, tall | `ice_rock_b.glb` | Keep | 1,800 | 129 | made in Blender | – |  |
+| Penguins: snowy rock | `snow_rock.glb` | Keep | 1,998 | 204 | made in Blender | – |  |
+| Penguins: ice plate 1 | `ice_slab_a.glb` | Keep | 248 | 28 | made in Blender | – | Pool edge and floating |
+| Penguins: ice plate 2 | `ice_slab_b.glb` | Keep | 290 | 29 | made in Blender | – |  |
+| Penguins: ice plate 3 | `ice_slab_c.glb` | Keep | 248 | 29 | made in Blender | – |  |
+| Snow drift | `snow_drift.glb` | Keep | 498 | 30 | made in Blender | – |  |
+| Snow on a wall stone | `snow_cap.glb` | Keep | 130 | 18 | made in Blender | – |  |
+| Penguins: den | `penguin_den.glb` | Keep | 4,372 | 261 | made in Blender | – |  |
 | Fish bucket | `fish_bucket.glb` | Keep | 1,740 | 88 | made in Blender | – |  |
-| Penguin sign | `penguin_sign.glb` | Keep | 3,960 | 138 | made in Blender | – | Picture only, no words |
-| Cove: puffin cliff | `puffin_cliff.glb` | Keep | 19,500 | 1,198 | made in Blender | – | Follows the cliff in the layout file; rebuild if that changes |
-| Cove: floating ice bridge | `sea_ice.glb` | Keep | 14,712 | 900 | made in Blender | – | Follows the layout file; rebuild if that changes |
-| Cove: flat rock 1 | `flat_rock_a.glb` | Keep | 1,700 | 67 | made in Blender | – |  |
-| Cove: flat rock 2 | `flat_rock_b.glb` | Keep | 1,700 | 67 | made in Blender | – |  |
+| Penguin sign | `penguin_sign.glb` | Keep | 3,960 | 185 | made in Blender | – | Picture only, no words |
+| Cove: puffin cliff | `puffin_cliff.glb` | Keep | 19,500 | 1,386 | made in Blender | – | Follows the cliff in the layout file; rebuild if that changes |
+| Cove: floating ice bridge | `sea_ice.glb` | Keep | 14,712 | 961 | made in Blender | – | Follows the layout file; rebuild if that changes |
+| Cove: flat rock 1 | `flat_rock_a.glb` | Keep | 1,700 | 198 | made in Blender | – |  |
+| Cove: flat rock 2 | `flat_rock_b.glb` | Keep | 1,700 | 220 | made in Blender | – |  |
 | Puffin, standing | `puffin.glb` | Keep | 3,800 | 151 | made in Blender | – | No skeleton; the game moves it |
 | Puffin, flying and diving | `puffin_fly.glb` | Keep | 3,800 | 144 | made in Blender | – |  |
 | Sea lion, sitting up | `sea_lion.glb` | Keep | 5,000 | 166 | made in Blender | – | No skeleton; the game moves it |
 | Sea lion, asleep | `sea_lion_rest.glb` | Keep | 5,000 | 161 | made in Blender | – |  |
 | Sea lion, swimming | `sea_lion_swim.glb` | Keep | 5,000 | 161 | made in Blender | – |  |
 | Tall spruce | `spruce_tall.glb` | Keep | 892 | 492 | made in Blender | – |  |
-| Broad blue spruce | `spruce_wide.glb` | Keep | 798 | 71 | made in Blender | – |  |
-| Young spruce | `spruce_young.glb` | Keep | 438 | 45 | made in Blender | – |  |
-| Snowy spruce | `spruce_snow.glb` | Keep | 1,564 | 115 | made in Blender | – | Near the penguins and on the hills outside |
-| Young snowy spruce | `spruce_snow_young.glb` | Keep | 848 | 68 | made in Blender | – |  |
-| Pine bent by the sea wind | `pine_bent.glb` | Keep | 2,300 | 119 | made in Blender | – | Harbour and cliff |
-| Scots pine | `pine_upright.glb` | Keep | 2,300 | 119 | made in Blender | – |  |
-| Birch, three stems | `birch_a.glb` | Keep | 4,512 | 332 | made in Blender | – | By the otters |
-| Birch, two stems | `birch_b.glb` | Keep | 3,008 | 246 | made in Blender | – |  |
-| Juniper | `juniper.glb` | Keep | 900 | 60 | made in Blender | – |  |
+| Broad blue spruce | `spruce_wide.glb` | Keep | 798 | 502 | made in Blender | – |  |
+| Young spruce | `spruce_young.glb` | Keep | 438 | 471 | made in Blender | – |  |
+| Snowy spruce | `spruce_snow.glb` | Keep | 1,564 | 478 | made in Blender | – | Near the penguins and on the hills outside |
+| Young snowy spruce | `spruce_snow_young.glb` | Keep | 848 | 390 | made in Blender | – |  |
+| Pine bent by the sea wind | `pine_bent.glb` | Keep | 2,300 | 261 | made in Blender | – | Harbour and cliff |
+| Scots pine | `pine_upright.glb` | Keep | 2,300 | 258 | made in Blender | – |  |
+| Birch, three stems | `birch_a.glb` | Keep | 4,512 | 342 | made in Blender | – | By the otters |
+| Birch, two stems | `birch_b.glb` | Keep | 3,008 | 256 | made in Blender | – |  |
+| Juniper | `juniper.glb` | Keep | 900 | 218 | made in Blender | – |  |
 | Heather | `heather.glb` | Keep | 760 | 44 | made in Blender | – |  |
 | Fern | `fern.glb` | Keep | 180 | 32 | made in Blender | – |  |
 | Cotton grass | `cotton_grass.glb` | Keep | 856 | 44 | made in Blender | – |  |
 | Arctic poppies | `arctic_poppy.glb` | Keep | 800 | 57 | made in Blender | – |  |
 | Reeds | `reeds.glb` | Keep | 486 | 28 | made in Blender | – |  |
-| Mossy boulder A | `moss_rock_a.glb` | Keep | 1,600 | 202 | made in Blender | – |  |
-| Mossy boulder B | `moss_rock_b.glb` | Keep | 1,300 | 68 | made in Blender | – |  |
-| Driftwood | `driftwood.glb` | Keep | 468 | 27 | made in Blender | – |  |
-| Café | `house_cafe.glb` | Keep | 13,000 | 1,260 | made in Blender | – | Sizes come from the layout file |
-| Toy shop | `house_shop.glb` | Keep | 9,000 | 540 | made in Blender | – |  |
-| Keepers' hut | `house_keepers.glb` | Keep | 9,000 | 456 | made in Blender | – |  |
-| Ice-cream kiosk | `house_kiosk.glb` | Keep | 9,000 | 460 | made in Blender | – |  |
-| Park gateway | `gate_arch.glb` | Keep | 7,000 | 412 | made in Blender | – |  |
-| Gate leaf | `gate_leaf.glb` | Keep | 2,256 | 107 | made in Blender | – | Also the penguins' gate, scaled down |
-| Outer wall | `outer_wall.glb` | Keep | 892 | 85 | made in Blender | – |  |
-| Outer wall pillar | `outer_pillar.glb` | Keep | 700 | 41 | made in Blender | – |  |
-| Lamp post | `lamp.glb` | Keep | 492 | 28 | made in Blender | – |  |
-| Table with stump seats | `table.glb` | Keep | 736 | 40 | made in Blender | – |  |
-| Otter sign | `otter_sign.glb` | Keep | 3,000 | 108 | made in Blender | – |  |
-| Puffin sign | `puffin_sign.glb` | Keep | 2,700 | 100 | made in Blender | – |  |
-| Sea lion sign | `sealion_sign.glb` | Keep | 2,700 | 98 | made in Blender | – |  |
-| Waterfall rocks | `waterfall_rocks.glb` | Keep | 3,520 | 199 | made in Blender | – |  |
-| Otter holt | `otter_holt.glb` | Keep | 2,260 | 107 | made in Blender | – |  |
-| Mossy log | `mossy_log.glb` | Keep | 644 | 43 | made in Blender | – |  |
+| Mossy boulder A | `moss_rock_a.glb` | Keep | 1,600 | 198 | made in Blender | – |  |
+| Mossy boulder B | `moss_rock_b.glb` | Keep | 1,600 | 216 | made in Blender | – |  |
+| Driftwood | `driftwood.glb` | Keep | 468 | 110 | made in Blender | – |  |
+| Café | `house_cafe.glb` | Keep | 13,000 | 1,038 | made in Blender | – | Sizes come from the layout file |
+| Toy shop | `house_shop.glb` | Keep | 9,000 | 753 | made in Blender | – |  |
+| Keepers' hut | `house_keepers.glb` | Keep | 9,000 | 751 | made in Blender | – |  |
+| Ice-cream kiosk | `house_kiosk.glb` | Keep | 9,000 | 710 | made in Blender | – |  |
+| Park gateway | `gate_arch.glb` | Keep | 7,000 | 633 | made in Blender | – |  |
+| Gate leaf | `gate_leaf.glb` | Keep | 2,256 | 332 | made in Blender | – | Also the penguins' gate, scaled down |
+| Outer wall | `outer_wall.glb` | Keep | 892 | 464 | made in Blender | – |  |
+| Outer wall pillar | `outer_pillar.glb` | Keep | 700 | 178 | made in Blender | – |  |
+| Lamp post | `lamp.glb` | Keep | 492 | 82 | made in Blender | – |  |
+| Table with stump seats | `table.glb` | Keep | 736 | 141 | made in Blender | – |  |
+| Otter sign | `otter_sign.glb` | Keep | 3,000 | 155 | made in Blender | – |  |
+| Puffin sign | `puffin_sign.glb` | Keep | 2,700 | 146 | made in Blender | – |  |
+| Sea lion sign | `sealion_sign.glb` | Keep | 2,700 | 145 | made in Blender | – |  |
+| Waterfall rocks | `waterfall_rocks.glb` | Keep | 3,520 | 688 | made in Blender | – |  |
+| Otter holt | `otter_holt.glb` | Keep | 2,260 | 239 | made in Blender | – |  |
+| Mossy log | `mossy_log.glb` | Keep | 644 | 113 | made in Blender | – |  |

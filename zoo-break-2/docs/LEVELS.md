@@ -70,7 +70,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - Write a Blender script; never edit a model by hand. `art/blender/bake.sh` runs several parts at once.
 - Fronts face -y in Blender, which is towards the camera in the game. Everything stands on z = 0 at its real size.
 - **Natural rock:** join many rough pillars, merge them with a voxel remesh, push the surface about with noise, then reduce it. Stacked slabs look like cake.
-- **Relief:** `finish(..., relief=True)` adds wood grain, bark, needles or chipped stone by material name, from `art/blender/relief.py`. So far only the café, the tall spruce and one boulder have it.
+- **Relief:** wood grain, bark, rope, chipped stone, ice and so on are added by material name, from `art/blender/relief.py`, so name a new material after one in `RECIPES`. Grain runs along each piece by itself. Leaves, flowers, metal and the painted pictures stay smooth. `grow_on` puts moss and lichen on stone and logs.
 - **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.
 - `npm run playtest models <names>` shows them side by side. Look before placing them.
 - List each one in `art/assets.json`, then run `npm run assets`.

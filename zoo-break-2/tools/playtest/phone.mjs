@@ -1,7 +1,7 @@
 export const needsLevel = false;
 /** The game on a phone held sideways, with the pause menu and the speed display. */
 export default async function ({ page, url }) {
-  const phone = await page.context().browser().newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const phone = await page.context().browser().newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await phone.goto(`${url}/rocky-coast.html?stats`);
   await phone.waitForFunction(() => window.__LEVEL__, null, { timeout: 45000 });
   await phone.waitForFunction(() => document.querySelector('.lv-speed')?.textContent, null, { timeout: 40000 });

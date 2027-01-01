@@ -713,6 +713,7 @@ def bake_character_textures(
     samples: int = 44,
     bake_normal: bool = False,
     normal_strength: float = 0.55,
+    normal_size: Optional[int] = None,
 ) -> bpy.types.Material:
     """Bake multi-material Cycles painterly shading + AO onto a single UV-mapped PBR material.
 
@@ -739,7 +740,7 @@ def bake_character_textures(
     img_rough.colorspace_settings.name = "Non-Color"
     img_norm = None
     if bake_normal:
-        img_norm = bpy.data.images.new(f"{prefix}_normal", width=albedo_size, height=albedo_size, alpha=False)
+        img_norm = bpy.data.images.new(f"{prefix}_normal", width=normal_size or albedo_size, height=normal_size or albedo_size, alpha=False)
         img_norm.colorspace_settings.name = "Non-Color"
 
     # Inject active Image Texture target node into every material on the mesh

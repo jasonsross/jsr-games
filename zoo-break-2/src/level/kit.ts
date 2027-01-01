@@ -27,6 +27,4 @@ export interface Tools {
   /** Many copies of one model, drawn together. `wind`: how far they lean, in metres, at 1 m high. */
   many: (n: Name, spots: Spot[], wind?: number, shadow?: boolean) => void;
   random: () => number;
-  /** For small screens: fewer plants. */
-  light: boolean;
 }

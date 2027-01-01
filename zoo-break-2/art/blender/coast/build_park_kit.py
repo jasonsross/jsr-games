@@ -9,6 +9,7 @@ Fronts face -y, which is towards the camera in the game. There are no words anyw
 from build_coast_kit import *  # noqa: F403
 from build_coast_kit import LEVEL, V, blade, box, chisel, cold_stone, finish, mat, paint_mat, prism, rope_mat, snow_mat, stone_mat, wood_mat
 from build_cove_kit import column
+from relief import WALL, grow_on
 
 
 def sz(name):
@@ -204,7 +205,7 @@ def houses():
     for s in (-1, 1):
         window(0, 0.88, 0.9, 0.62, s * w / 2, trim, parts, s, "y")
     chimney(2.6, 0.35, 1.7, 2.65, parts, rng, snow)
-    finish(parts, "house_cafe", size=2048, edge=35, tris=13000, relief=True)
+    finish(parts, "house_cafe", size=2048, edge=35, tris=13000, relief={"Red": WALL})
 
     # The shop: mustard yellow, shingled, striped awning
     clear_scene()
@@ -230,7 +231,7 @@ def houses():
         parts.append(box((s * (w / 2 + 0.16), 0, 1.72), (0.3, 0.05, 0.05), wood_mat(), bevel=0.01))
     hanging_sign("toy", 0.35, -(d / 2 + 0.36), 1.62, parts, "#F2C14E")
     hanging_sign("toy", 0.35, d / 2 + 0.36, 1.62, parts, "#F2C14E", 1)
-    finish(parts, "house_shop", size=1024, edge=35, tris=9000)
+    finish(parts, "house_shop", size=2048, edge=35, tris=9000)
 
     # The keepers' hut: tarred boards, turf roof, nets and buckets outside
     clear_scene()
@@ -256,7 +257,7 @@ def houses():
         parts.append(create_cylinder("bucket", (x, -d / 2 - 0.3, 0.14), 0.11, 0.15, 0.28, vertices=16, mat=metal))
     for i in range(4):
         parts.append(create_torus("coil", 0.19 - 0.012 * i, 0.03, (-1.3, -d / 2 - 0.3, 0.04 + 0.055 * i), (0, 0, i), 18, 6, mat=rope_mat()))
-    finish(parts, "house_keepers", size=1024, edge=35, tris=9000)
+    finish(parts, "house_keepers", size=2048, edge=35, tris=9000)
 
     # The ice-cream kiosk: pale blue, open counter under a striped awning
     clear_scene()
@@ -285,7 +286,7 @@ def houses():
     hanging_sign("ice", 0, f - 0.5, 1.95, parts, "#3D7F9A", r=0.34)
     window(0, 0.9, 0.8, 0.62, -w / 2, trim, parts, -1, "y")
     window(0, 0.9, 0.8, 0.62, w / 2, trim, parts, 1, "y")
-    finish(parts, "house_kiosk", size=1024, edge=35, tris=9000)
+    finish(parts, "house_kiosk", size=2048, edge=35, tris=9000, relief={"Ice": WALL})
 
 
 def gates():
@@ -329,7 +330,7 @@ def gates():
         parts.append(box((0.88, side * 0.055, 0.91), (1.82, 0.05, 0.14), pale, (0, -side * 0 - 0.6, 0), 0.015))
         parts.append(create_torus("ring", 0.09, 0.018, (1.5, side * 0.12, 0.98), (math.pi / 2, 0, 0), 16, 6, mat=iron))
     parts.append(create_cylinder("hinge", (0.03, 0, 0.95), 0.05, 0.05, 1.75, vertices=10, mat=iron))
-    finish(parts, "gate_leaf", size=512, edge=35)
+    finish(parts, "gate_leaf", size=1024, edge=35)
 
 
 def outer_wall():
@@ -355,7 +356,7 @@ def outer_wall():
             parts.append(box((0, side * 0.065, z), (3.0, 0.05, 0.11), rail, bevel=0))
     for x, k in ((-0.95, 0.5), (0.35, 0.34), (1.15, 0.42)):
         parts.append(create_sculpted_ellipsoid("snow", (x, 0, 0.52), (k, 0.22, 0.09), u_segments=12, v_rings=6, mat=snow))
-    finish(parts, "outer_wall", size=512, edge=35, tris=900)
+    finish(parts, "outer_wall", size=1024, edge=35, tris=900)
 
     clear_scene()
     stone, snow = cold_stone(), snow_mat()
@@ -367,7 +368,7 @@ def outer_wall():
             parts.append(chisel((0.22, 0.34, h * 0.75), rng.randrange(999), (s * 0.14, 0, z + h / 2), stone, detail=2, cuts=8))
         z += h
     parts.append(create_sculpted_ellipsoid("cap", (0, 0, z - 0.02), (0.34, 0.33, 0.12), u_segments=14, v_rings=8, mat=snow))
-    finish(parts, "outer_pillar", size=256, edge=35, tris=700)
+    finish(parts, "outer_pillar", size=512, edge=35, tris=700)
 
 
 def furniture():
@@ -378,7 +379,7 @@ def furniture():
              create_cylinder("lamp", (0.36, 0, 1.58), 0.08, 0.1, 0.22, vertices=8, mat=mat("Glow", "#FFD98A", "#F0A840", "#FFF6D0", ao_strength=0.1)),
              create_cylinder("hood", (0.36, 0, 1.73), 0.15, 0.03, 0.11, vertices=8, mat=iron), create_cylinder("base", (0.36, 0, 1.46), 0.1, 0.1, 0.03, vertices=8, mat=iron),
              create_sculpted_ellipsoid("snow", (0.1, 0, 1.9), (0.22, 0.07, 0.04), u_segments=12, v_rings=6, mat=snow)]
-    finish(parts, "lamp", size=256, edge=40)
+    finish(parts, "lamp", size=512, edge=40)
 
     clear_scene()
     top, bark = wood_mat("Top", "#C39A6C"), mat("StumpBark", "#77573E", "#3A281B", "#A37F5E", noise_scale=7.0, noise_strength=0.4)
@@ -390,7 +391,7 @@ def furniture():
     mug = paint_mat("Mug", "#D8574A", "#86281F", "#F09A8C")
     for x, y in ((0.17, -0.12), (-0.16, 0.1)):
         parts.append(create_cylinder("mug", (x, y, 0.655), 0.05, 0.055, 0.11, vertices=12, mat=mug))
-    finish(parts, "table", size=256, edge=40)
+    finish(parts, "table", size=512, edge=40)
 
     for kind, sky in (("otter", "#9CCB8B"), ("puffin", "#8CCBE6"), ("sealion", "#7DB7CF")):
         clear_scene()
@@ -412,15 +413,11 @@ def otter_home():
 
     rocks, moss = fresh()
 
-    def mossy(o, need=0.66):
-        o.data.materials.append(moss)
-        for f in o.data.polygons:
-            if f.normal.z + 0.3 * noise.noise(f.center * 2.5) > need:
-                f.material_index = 1
-        return o
+    for i, r in enumerate(rocks):
+        grow_on(r, i * 5, moss=0.88)
 
     # Water comes out at the top (0, 0, 1.0) and falls towards +x in two steps.
-    parts = [mossy(chisel(size, rng.randrange(999), at, rocks[i % 2], detail=3, cuts=12)) for i, (size, at) in enumerate((
+    parts = [chisel(size, rng.randrange(999), at, rocks[i % 2], detail=3, cuts=12) for i, (size, at) in enumerate((
         ((0.9, 1.0, 1.15), (-0.75, 0, 0)), ((0.6, 0.55, 1.2), (-0.2, 0.85, 0)), ((0.55, 0.6, 1.05), (-0.15, -0.85, 0)), ((0.5, 0.7, 0.72), (0.02, 0, 0)), ((0.55, 0.45, 0.72), (0.5, 0.85, -0.1)),
         ((0.5, 0.4, 0.55), (0.55, -0.82, -0.1)), ((0.42, 0.55, 0.3), (0.55, 0, -0.1)), ((0.3, 0.26, 0.3), (1.05, 0.72, -0.2)), ((0.28, 0.3, 0.26), (1.1, -0.66, -0.2)), ((0.7, 0.6, 0.7), (-1.15, 0.8, -0.1)), ((0.6, 0.6, 0.6), (-1.1, -0.85, -0.1))))]
     finish(parts, "waterfall_rocks", size=1024, tris=4200)
@@ -428,6 +425,7 @@ def otter_home():
     clear_scene()
     rocks, moss = fresh()
     rng = random.Random(3)
+    grow_on(rocks[0], 9, moss=0.88)
     bark = mat("Root", "#7D5D43", "#3D2A1D", "#A98363", noise_scale=7.0, noise_strength=0.4)
     earth, dark = mat("Earth", "#6F5238", "#3A291B", "#977555", noise_scale=5.0), mat("Hollow", "#2A1E16", "#120C08", "#4A382B")
     bank = create_sculpted_ellipsoid("bank", (0, 0.35, 0), (1.35, 1.05, 0.92), u_segments=34, v_rings=18, mat=earth)
@@ -446,17 +444,15 @@ def otter_home():
         m = a + (c - a) * 0.5 + V((0.16 * math.cos(a0 + 0.9), 0.16 * math.sin(a0 + 0.9), 0.14))
         parts.append(create_lofted_limb("root", [(a, 0.12, 0.11), (m, 0.085, 0.08), (c, 0.04, 0.04)], segments=8, mat=bark))
     for x, y, k in ((-0.62, -0.75, 0.2), (0.66, -0.72, 0.24), (0.95, -0.4, 0.17)):
-        parts.append(mossy(chisel((k, k * 0.85, k * 0.8), rng.randrange(999), (x, y, 0.02), rocks[0], detail=2)))
+        parts.append(chisel((k, k * 0.85, k * 0.8), rng.randrange(999), (x, y, 0.02), rocks[0], detail=2))
     finish(parts, "otter_holt", size=512, tris=3600)
 
     clear_scene()
     rocks, moss = fresh()
     bark = mat("Root", "#7D5D43", "#3D2A1D", "#A98363", noise_scale=7.0, noise_strength=0.4)
-    parts = [create_lofted_limb("log", [(V((-1, 0, 0)), 0.17, 0.17), (V((-0.4, 0.04, 0.02)), 0.185, 0.18), (V((0.3, 0.0, 0.0)), 0.2, 0.19), (V((1, 0.03, -0.01)), 0.22, 0.21)], segments=14, cap_start_scale=0.1, cap_end_scale=0.1, mat=bark)]
-    parts[0].data.materials.append(moss)
-    for f in parts[0].data.polygons:
-        if f.normal.z + 0.5 * noise.noise(f.center * 2.6) > 0.72:
-            f.material_index = 1
+    mossy = mat("Root", "#7D5D43", "#3D2A1D", "#A98363", noise_scale=7.0, noise_strength=0.4)
+    grow_on(mossy, 4, lichen=False, moss=0.9)
+    parts = [create_lofted_limb("log", [(V((-1, 0, 0)), 0.17, 0.17), (V((-0.4, 0.04, 0.02)), 0.185, 0.18), (V((0.3, 0.0, 0.0)), 0.2, 0.19), (V((1, 0.03, -0.01)), 0.22, 0.21)], segments=14, cap_start_scale=0.1, cap_end_scale=0.1, mat=mossy)]
     for x, r in ((-1.02, 0.15), (1.03, 0.195)):
         parts.append(create_cylinder("cut", (x, 0.0, 0), r, r, 0.03, (0, math.pi / 2, 0), 16, mat=wood_mat("Cut", "#D1AE80")))
     parts.append(create_lofted_limb("stub", [(V((0.35, 0, 0.1)), 0.06, 0.06), (V((0.47, -0.1, 0.42)), 0.035, 0.035)], segments=7, mat=bark))

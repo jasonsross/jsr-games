@@ -21,7 +21,7 @@ function beyond(ground: Ground, x: number, z: number): number {
 }
 
 /** Everything round the outside: wall, gateways, breakwater and the woods beyond. Returns the exit gate's two leaves. */
-export function buildEdge(ground: Ground, land: THREE.Material, { group, put, many, random, light }: Tools): [THREE.Object3D, THREE.Object3D] {
+export function buildEdge(ground: Ground, land: THREE.Material, { group, put, many, random }: Tools): [THREE.Object3D, THREE.Object3D] {
   const { halfX, halfZ } = ground;
   const [w, h, step] = [(halfX + BEYOND) * 2, (halfZ + BEYOND) * 2, 2];
   const geo = new THREE.PlaneGeometry(w, h, w / step, h / step).rotateX(-Math.PI / 2);
@@ -91,7 +91,7 @@ export function buildEdge(ground: Ground, land: THREE.Material, { group, put, ma
 
   // --- Woods ---
   const woods: Record<'spruce_tall' | 'spruce_wide' | 'spruce_snow' | 'spruce_young', Spot[]> = { spruce_tall: [], spruce_wide: [], spruce_snow: [], spruce_young: [] };
-  const want = light ? 130 : 300;
+  const want = 300;
   const all: { x: number; z: number }[] = [];
   for (let i = 0; i < 6000 && all.length < want; i++) {
     const x = (random() - 0.5) * (halfX + 30) * 2;

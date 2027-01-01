@@ -15,7 +15,7 @@ export const SPLASH = (() => {
 })();
 
 /** A river for otters: a little waterfall, a pebbly stream with reeds, mossy logs to climb, and a holt dug in under a tree stump. */
-export function buildOtterHome(ground: Ground, { group, put, many, random, light }: Tools): void {
+export function buildOtterHome(ground: Ground, { group, put, many, random }: Tools): void {
   const pen = ground.enclosures.find((e) => e.id === 'otters')!;
   const stream = pen.stream!;
   const half = stream.w / 2;
@@ -38,7 +38,7 @@ export function buildOtterHome(ground: Ground, { group, put, many, random, light
   for (const p of pen.wall.pts) box.expandByPoint(new THREE.Vector2(p.x, p.z));
   const size = box.getSize(new THREE.Vector2());
   const walk = ground.crossings[0];
-  for (let i = 0; i < size.x * size.y * (light ? 7 : 14); i++) {
+  for (let i = 0; i < size.x * size.y * 14; i++) {
     const x = box.min.x + random() * size.x;
     const z = box.min.y + random() * size.y;
     const wall = pen.wall.depth(x, z, 2);
