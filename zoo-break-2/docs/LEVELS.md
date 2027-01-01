@@ -74,6 +74,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - **Pack:** after baking, `npm run pack`, or the game still shows the old model (see PIPELINE.md).
 - **Random patterns in shaders:** use `NOISE` from `materials.ts`. Hashes made from fractions draw straight lines on phone chips.
 - **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
+- **Buttons:** children hold the stick and press with the other hand, so every button uses `press` in `LevelHud.ts`, never `onclick`. Check with `npm run playtest fingers`.
 - **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.
 - `npm run playtest models <names>` shows them side by side. Look before placing them.
 - List each one in `art/assets.json`, then run `npm run assets`.

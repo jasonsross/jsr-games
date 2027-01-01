@@ -25,6 +25,17 @@ export interface HudEvents {
 
 const show = (e: HTMLElement, on: boolean) => e.classList.toggle('off', !on);
 
+/** Works the moment it's touched, whatever other fingers are doing. (A click only ever comes from the first finger.) */
+function press(button: HTMLElement, f: () => void): void {
+  button.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    f();
+  });
+  // From the keyboard
+  button.addEventListener('click', (ev) => ev.detail === 0 && f());
+}
+
 /** Everything drawn over the level: goal, catches, buttons, the animal picker, bubbles. */
 export class LevelHud {
   readonly stick = { x: 0, y: 0 };
@@ -61,24 +72,25 @@ export class LevelHud {
     );
     root.querySelectorAll<HTMLElement>('.lv [data-id], .lv').forEach((e) => (this.el[e.dataset.id!] = e));
     const e = this.el;
-    const press = (id: string, f: () => void) =>
-      e[id].addEventListener('pointerdown', (ev) => {
-        ev.preventDefault();
-        f();
-      });
-    press('ability', on.ability);
-    // On release: opening on touch would let the same tap choose the card that appears under the finger.
-    e.swap.onclick = on.openPicker;
-    press('net', on.wriggle);
-    e.free.onclick = () => {
+    press(e.ability, on.ability);
+    press(e.swap, on.openPicker);
+    press(e.free, () => {
       on.freeCamera();
       e.free.blur();
-    };
-    e.pauseBtn.onclick = () => on.pause(true);
-    e.resume.onclick = () => on.pause(false);
-    e.again.onclick = e.again2.onclick = () => on.restart();
-    e.speed.onclick = () => on.speed();
-    e.picker.onclick = (ev) => ev.target === e.picker && on.closePicker();
+    });
+    press(e.pauseBtn, () => on.pause(true));
+    press(e.resume, () => on.pause(false));
+    for (const b of [e.again, e.again2]) press(b, on.restart);
+    press(e.speed, on.speed);
+    e.picker.addEventListener('pointerdown', (ev) => ev.target === e.picker && on.closePicker());
+    // In the net, a tap anywhere helps: small hands don't have to find a button. The trick button already does by itself.
+    addEventListener('pointerdown', (ev) => {
+      const at = ev.target as Element;
+      if (!e.net.classList.contains('off') && !at.closest?.('.lv-ability, .lv-pause, .lv-free, .lv-cover')) on.wriggle();
+    });
+    e.net.addEventListener('click', (ev) => ev.detail === 0 && on.wriggle());
+    // Holding a finger still mustn't bring up the browser's own menu, which would let go of the stick.
+    e.all.addEventListener('contextmenu', (ev) => ev.preventDefault());
     e.volume.oninput = () => on.volume(Number((e.volume as HTMLInputElement).value) / 100);
     this.bindStick(e.stick);
   }
@@ -97,13 +109,16 @@ export class LevelHud {
     };
     zone.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
+      // A second finger landing here doesn't take over.
+      if (id !== null) return;
       id = ev.pointerId;
       zone.setPointerCapture(id);
       aim(ev);
     });
     zone.addEventListener('pointermove', (ev) => ev.pointerId === id && aim(ev));
     for (const end of ['pointerup', 'pointercancel'] as const)
-      zone.addEventListener(end, () => {
+      zone.addEventListener(end, (ev) => {
+        if (ev.pointerId !== id) return;
         id = null;
         this.stick.x = this.stick.y = 0;
         knob.style.translate = '';
@@ -155,8 +170,7 @@ export class LevelHud {
     if (got) this.el.key.animate([{ scale: 1.25 }, { scale: 1 }], 500);
   }
 
-  /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. */
-  /** `me` and `goal`: where you and the goal are on the screen, in pixels. */
+  /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. `me` and `goal`: where you and the goal are on the screen, in pixels. */
   setGoal(p: Picture | null, me: readonly [number, number] = [0, 0], goal: readonly [number, number] = [0, 0]): void {
     show(this.el.goal, p !== null);
     if (!p) return;
@@ -197,14 +211,16 @@ export class LevelHud {
       b.classList.toggle('now', id === now);
       b.setAttribute('aria-label', ANIMAL_ROSTER[id].name);
       b.innerHTML = `${this.picture(id)}<span>${ANIMAL_ROSTER[id].abilityIcon} ${id === 'penguin' ? '🌊' : '🧗'}</span>`;
-      b.onclick = () => this.on.pick(id);
+      press(b, () => !b.disabled && this.on.pick(id));
       cards.append(b);
     }
     show(this.el.picker, true);
+    this.el.all.classList.add('picking');
     (cards.querySelector('.lv-card:not(.now):not(:disabled)') as HTMLElement | null)?.focus();
   }
   closePicker(): void {
     show(this.el.picker, false);
+    this.el.all.classList.remove('picking');
   }
 
   /** Clears the screen for looking around. */

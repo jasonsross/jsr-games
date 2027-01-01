@@ -141,7 +141,7 @@ async function start(): Promise<void> {
     openPicker: () => (sfx.unlock(), setPicking(true)),
     closePicker: () => setPicking(false),
     pick: (id) => (setPicking(false), game.switchTo(id)),
-    wriggle: () => game.wriggle(),
+    wriggle: () => !game.paused && game.wriggle(),
     freeCamera: () => setFree(!orbit.enabled),
     pause: setPaused,
     restart: () => {
@@ -169,6 +169,9 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', resize);
   resize();
+
+  // Phones only allow sound once a finger has been lifted.
+  addEventListener('pointerup', () => sfx.unlock());
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
