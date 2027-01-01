@@ -42,7 +42,7 @@ describe('Rocky Coast', () => {
 
   it('has every path and place to stop open to walk, with no way into an enclosure', () => {
     const reach = swimming.distances(start);
-    const spots = [...LEVEL.safeSpots, ...LEVEL.spots, ...LEVEL.docks.map((d) => [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2])].map(at);
+    const spots = [...LEVEL.spots, ...LEVEL.docks.map((d) => [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2])].map(at);
     for (const p of [...spots, ...LEVEL.paths.flatMap((l) => curve(l.pts, false, 2))]) {
       if (Math.abs(p.z) < ground.halfZ - 1) expect(swimming.walk(p, start), where(p)).toBeLessThan(180);
     }

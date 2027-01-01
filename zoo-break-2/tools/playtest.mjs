@@ -8,6 +8,7 @@
 //   npm run playtest hidden                what hides the player, and where
 //   npm run playtest phone                 a phone screen, with the speed display
 //   npm run playtest fingers               every button, with a thumb held on the stick
+//   npm run playtest water                 the water, as sharp as a phone shows it
 //   npm run playtest hitches               what makes the picture stick during play
 //   npm run playtest models lamp table     these models side by side
 //   npm run playtest motion otter Swim     four moments of one motion, from three sides

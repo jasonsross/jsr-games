@@ -7,8 +7,8 @@ export class SpeedDisplay {
   private last = 0;
   private told = 0;
   private slowest = { fps: 999, at: '' };
-  /** Pictures that came late enough to notice, since you could play. */
-  private late = { n: 0, worst: 0, at: '' };
+  /** Pictures that came late while running, which is when it shows. */
+  private late = { n: 0, of: 0, worst: 0, at: '' };
   private readonly chip: string;
   private started = performance.now();
   /** Seconds from opening the page until you could play, and until the last texture was in. */
@@ -52,13 +52,14 @@ export class SpeedDisplay {
     this.last = 0;
   }
 
-  /** Call after every picture drawn. `now`: when it was due. */
-  frame(now: number): void {
+  /** Call after every picture drawn. `now`: when it was due; `screen`: how often the screen refreshes. */
+  frame(now: number, screen: number, running: boolean): void {
     const ms = this.last ? now - this.last : 9999;
     this.last = now;
-    if (ms > 30 && ms < 1000) {
-      this.late.n++;
-      if (ms > this.late.worst) this.late = { n: this.late.n, worst: ms, at: this.where().join(', ') };
+    if (running && ms < 1000) {
+      this.late.of++;
+      if (ms > 22) this.late.n++;
+      if (ms > 22 && ms > this.late.worst) Object.assign(this.late, { worst: ms, at: this.where().join(', ') });
     }
     // A long gap means the game was in a menu or another tab, not slow.
     if (!this.on || ms > 1000) return void (this.frames.length = 0);
@@ -74,6 +75,6 @@ export class SpeedDisplay {
     const { render, memory } = this.renderer.info;
     const { width, height } = this.renderer.domElement;
     this.el.dataset.pace = fps >= 50 ? 'good' : fps >= 30 ? 'fair' : 'poor';
-    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>${this.late.n} stutters since the start${this.late.n ? `, worst ${Math.round(this.late.worst)} ms at ${this.late.at}` : ''}<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${this.loading()}<br>${width}×${height} · ${this.chip.replace(/</g, '')}`;
+    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>while running: ${this.late.n} late of ${this.late.of}${this.late.n ? `, worst ${Math.round(this.late.worst)} ms at ${this.late.at}` : ''}<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${this.loading()}<br>screen ${screen} Hz · ${width}×${height} · ${this.chip.replace(/</g, '')}`;
   }
 }

@@ -94,7 +94,7 @@ function seaIce(c: Crossing, random: () => number): THREE.BufferGeometry {
 
 /**
  * Everything in the level as simple shapes, for judging size, routes and difficulty.
- * `rest`: only what both looks share, such as the keys' places and the flags.
+ * `rest`: only what both looks share, such as the keys' places.
  */
 export function buildBlocks(ground: Ground, rest = false): Scenery {
   const group = new THREE.Group();
@@ -251,17 +251,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   return key;
   });
 
-  const flags = LEVEL.safeSpots.map(at).map((p) => {
-    const f = new THREE.Group();
-    f.position.set(p.x, ground.landHeight(p.x, p.z), p.z);
-    const ring = add(new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4fd07a', transparent: true, opacity: 0.7 }), 0, 0.05, 0, f);
-    ring.castShadow = false;
-    add(box(0.09, 2, 0.09), WHITE, 0, 0, 0, f);
-    const cloth = add(new THREE.BoxGeometry(0.9, 0.5, 0.05).translate(0.45, 0, 0), paint('#35b55f'), 0, 0.5, 0, f);
-    cloth.name = 'cloth';
-    group.add(f);
-    return f;
-  });
-
-  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
+  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, lighthouse, moving: [...keys, ...exitGate, penDoor, lever], update: () => {} };
 }

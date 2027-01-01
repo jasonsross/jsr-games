@@ -9,7 +9,8 @@ export interface Scenery {
   keys: THREE.Object3D[];
   exitGate: [THREE.Object3D, THREE.Object3D];
   penDoor: THREE.Object3D;
-  flags: THREE.Object3D[];
+  /** Everything of these that moves, for its shadow. */
+  moving: THREE.Object3D[];
   /** Turns faint whatever hides the player. */
   seeThrough: SeeThrough;
   lighthouse: THREE.Object3D;

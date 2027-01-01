@@ -120,66 +120,79 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
   return mat;
 }
 
-/** Sea that gets darker with depth, with ripples, light patterns and foam along every shore. */
-export function waterMaterial(depth: THREE.Texture, sun: THREE.Vector3): THREE.Material {
+/**
+ * Water the way most games do it: a picture of real waves (made by art/water/bake.py) slides over itself at three sizes, and
+ * everything follows from how the surface leans: what it mirrors, where the sun sparkles, how the bottom seems to bend,
+ * and where sunlight gathers in the shallows.
+ */
+export function waterMaterial(depth: THREE.Texture, waves: THREE.Texture, light: THREE.Texture): THREE.Material {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uDepth: { value: depth }, uTime: clock, uSun: { value: sun.clone().normalize() } },
+    uniforms: { uDepth: { value: depth }, uWaves: { value: waves }, uLight: { value: light }, uTime: clock },
     vertexShader: `varying vec3 vAt; void main() { vAt = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uDepth;
+      uniform sampler2D uDepth, uWaves, uLight;
       uniform float uTime;
-      uniform vec3 uSun;
       varying vec3 vAt;
-      ${NOISE}
-      // Thin bright lines, like sunlight on the bottom of a pool
-      float web(vec2 p) {
-        p += .35 * vec2(noise(p * 1.3 + uTime * .22), noise(p * 1.3 - uTime * .2 + 8.));
-        vec2 i = floor(p), f = fract(p);
-        float a = 9., b = 9.;
-        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-          vec2 g = vec2(x, y);
-          float h = hash(i + g);
-          vec2 o = g + .5 + .36 * sin(uTime * .55 + 6.283 * vec2(h, fract(h * 7.3))) - f;
-          float d = dot(o, o);
-          if (d < a) { b = a; a = d; } else b = min(b, d);
-        }
-        return 1. - smoothstep(0., .11, sqrt(b) - sqrt(a));
-      }
+      const mat2 TURN = mat2(.8, .6, -.6, .8);
       void main() {
         vec2 w = vAt.xz;
-        vec2 wob = vec2(noise(w * 1.1 + uTime * .25), noise(w * 1.1 - uTime * .22 + 5.)) - .5;
-        vec4 info = texture2D(uDepth, (w + wob * .12) / ${COVER} + .5);
-        float d = info.r;
-        if (d < .003) discard;
+        // Long swell, waves and ripples, each on its own way
+        vec3 swell = texture2D(uWaves, w / 17. + uTime * vec2(.011, .006)).xyz * 2. - 1.;
+        vec3 wave = texture2D(uWaves, TURN * w / 7.3 + uTime * vec2(-.021, .017)).xyz * 2. - 1.;
+        vec3 ripple = texture2D(uWaves, w * TURN / 3.1 + uTime * vec2(.03, -.041)).xyz * 2. - 1.;
+        vec2 lean = swell.xy * .5 + wave.xy * .55 + ripple.xy * .5;
 
-        vec3 col = mix(vec3(.30, .74, .70), vec3(.05, .42, .56), smoothstep(.05, .55, d));
-        col = mix(col, vec3(.02, .24, .42), smoothstep(.45, 1., d));
-        // The penguins' pool: clear and cold
-        col = mix(col, mix(vec3(.36, .80, .92), vec3(.02, .27, .55), smoothstep(.1, .95, d)), info.b);
-        col *= .93 + .14 * noise(w * .5 + uTime * .05);
-        col += vec3(.45, .62, .55) * web(w * 1.15) * (.17 - .1 * d);
+        vec4 info = texture2D(uDepth, w / ${COVER} + .5);
+        if (info.r < .003) discard;
+        // The bottom seems to move with the waves: not at the very edge, where it would show gaps.
+        info = mix(info, texture2D(uDepth, (w + lean * .5) / ${COVER} + .5), smoothstep(.02, .2, info.r));
+        float d = info.r, cold = info.b;
+        // No big waves in the shallows, or in the pools
+        float calm = mix(smoothstep(.0, .5, d) * .6 + .4, .5, cold);
 
-        // Ripples catching the sky and sun
-        vec2 a = w * 2.1 + vec2(uTime * .5, -uTime * .35), b = w * 4.3 - vec2(uTime * .6, uTime * .45);
-        vec3 n = normalize(vec3((noise(a + .1) - noise(a - .1)) * 1.1 + (noise(b + .1) - noise(b - .1)) * .5, 1., (noise(a + vec2(-.1, .1)) - noise(a + vec2(.1, -.1))) * 1.1));
+        // Red light is lost first, then green: turquoise over sand, deep blue further out
+        vec3 sea = mix(vec3(.008, .17, .33), vec3(.22, .74, .66), exp(-d * vec3(3.4, 2.3, 1.9)));
+        vec3 pool = mix(vec3(.01, .20, .42), vec3(.26, .72, .86), exp(-d * vec3(2.6, 1.7, 1.2)));
+        vec3 col = mix(sea, pool, cold);
+        // Light shining through the tops of the waves
+        col += vec3(.02, .13, .12) * (swell.z * .75 + wave.z * .6) * calm;
+
+        // Sunlight gathered by the surface, dancing on the bottom. Two layers, so it never repeats
+        vec2 bent = w + lean * .3;
+        float dance = min(texture2D(uLight, bent / 5.3 + uTime * vec2(.012, .016)).r, texture2D(uLight, TURN * bent / 4.4 - uTime * vec2(.017, .009)).r);
+        col += vec3(.55, .62, .5) * dance * exp(-d * 2.6) * smoothstep(.02, .12, d);
+
+        // The sky, more of it the flatter you look
+        vec3 n = normalize(vec3(-lean.x * .34 * calm, 1., -lean.y * .34 * calm));
         vec3 v = normalize(cameraPosition - vAt);
-        col = mix(col, vec3(.62, .84, .92), .5 * pow(1. - max(dot(n, v), 0.), 3.));
-        float glint = pow(max(dot(n, normalize(uSun + v)), 0.), 130.);
-        col += vec3(1., .95, .8) * glint * .7;
+        vec3 r = reflect(-v, n);
+        float cloud = texture2D(uLight, r.xz / max(r.y, .25) * .32 + w * .006 + uTime * .002).b;
+        vec3 sky = mix(mix(vec3(.62, .82, .93), vec3(.20, .46, .80), clamp(r.y * 1.15, 0., 1.)), vec3(.98, .98, .96), cloud * .8);
+        float mirror = .05 + .95 * pow(1. - max(dot(n, v), 0.), 3.4);
+        col = mix(col, sky, min(mirror * 1.15, .8));
 
-        // Foam: a soft line on the shore, and waves that wash in and fade
-        float lace = noise(w * 5. + uTime * .3) * .6 + noise(w * 11. - uTime * .2) * .4;
-        float rim = 1. - smoothstep(.02, .075, d + (lace - .5) * .06);
-        float phase = fract(uTime * .16 + noise(w * .3) * .8);
-        float band = abs(d - mix(.34, .03, phase));
-        float wave = (1. - smoothstep(.0, .035, band)) * smoothstep(.38, .62, lace) * sin(phase * 3.14);
-        float ring = smoothstep(.45, .8, info.g + (lace - .5) * .5 + .1 * sin(uTime * 2. + w.x * 3.));
-        float foam = clamp(rim * .95 + wave * .75 + ring * .8, 0., 1.) * (1. - .85 * info.b);
-        col = mix(col, vec3(.97, 1., .98), foam);
+        // Sun on the water: a broad shine, and sparkles on the ripples. This sun stands ahead of you, or you'd never see it
+        vec3 h = normalize(normalize(vec3(-.42, .62, -.66)) + v);
+        vec3 fine = normalize(vec3(-(lean.x + ripple.x * .6) * .34, 1., -(lean.y + ripple.y * .6) * .34));
+        col += vec3(1., .93, .78) * (pow(max(dot(n, h), 0.), 70.) * .1 + pow(max(dot(fine, h), 0.), 900.) * 1.2 * calm);
 
-        gl_FragColor = vec4(col, max(mix(.5, .93, smoothstep(0., .4, d)), foam * .95));
+        // Foam: on the shore, round whatever stands in the water, and in waves that wash in and fade away
+        vec2 drift = lean * .12;
+        float lace = texture2D(uLight, w / 3.7 + drift + uTime * .006).g * .62 + texture2D(uLight, TURN * w / 2.1 - drift - uTime * .009).g * .38;
+        float rim = 1. - smoothstep(.0, .085 + .03 * sin(uTime * 1.1 + w.x * .7), d);
+        float turn = swell.z * .2 + wave.z * .08;
+        float phase = fract(uTime * .12 + turn + w.x * .013);
+        float line = d - mix(.42, .0, phase);
+        // Sharp in front, torn to lace behind
+        float wash = smoothstep(-.02, .0, line) * (1. - smoothstep(.0, .13, line)) * smoothstep(0., .25, phase) * smoothstep(1., .75, phase);
+        float ring = smoothstep(.25, .95, info.g + .1 * sin(uTime * 1.9 + w.x * 3.));
+        float much = clamp(max(rim * .72, max(wash * .5, ring * .58)), 0., 1.) * (1. - .8 * cold);
+        float foam = smoothstep(.95 - much, 1.45 - much, lace + .1) * smoothstep(0., .25, much);
+        col = mix(col, vec3(.93, .97, .96), foam * .92);
+
+        gl_FragColor = vec4(col, max(max(mix(.42, .96, smoothstep(0., .5, d)), foam * .95), mirror));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

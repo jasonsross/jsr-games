@@ -15,6 +15,8 @@ import './level.css';
 import { LevelHud } from './LevelHud';
 import { Nav } from './Nav';
 import { towards } from './pointer';
+import { Pace } from './pace';
+import { Sun } from './shadows';
 import { SpeedDisplay } from './SpeedDisplay';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
@@ -51,20 +53,13 @@ async function start(): Promise<void> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bfe0e8');
   scene.add(new THREE.HemisphereLight('#f3fbff', '#9fae7c', 1.0));
-  const sun = new THREE.DirectionalLight('#fff0d2', 2.3);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(2048);
-  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 2, far: 60 });
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.04;
-  scene.add(sun, sun.target);
+  const sun = new Sun(renderer, '#fff0d2', 2.3, SUN, LEVEL.size[0] / 2, LEVEL.size[1] / 2);
+  scene.add(sun.lights);
   const look = new THREE.Vector3();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 220);
 
@@ -104,7 +99,7 @@ async function start(): Promise<void> {
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  const scenery = parts ? buildFinished(ground, await parts, SUN) : buildBlocks(ground);
+  const scenery = parts ? buildFinished(ground, await parts) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });
@@ -118,10 +113,7 @@ async function start(): Promise<void> {
       orbit.target.copy(look);
       orbit.update();
     }
-    // Shadows over the whole level, instead of sharper ones near the player.
-    const half = on ? 48 : 19;
-    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: on ? 140 : 60 });
-    sun.shadow.camera.updateProjectionMatrix();
+    sun.setWide(on);
   };
   let picking = false;
   const setPicking = (on: boolean) => {
@@ -212,24 +204,23 @@ async function start(): Promise<void> {
     ...game.keepers.filter((k) => Math.hypot(k.pos.x - game.pos.x, k.pos.z - game.pos.z) < 8).map((k) => ({ pos: k.rig.root.position, body: k.rig.root })),
   ];
 
-  // The shadow picture moves with you by whole dots of its own, or the edges of every shadow would crawl.
-  const [sunX, sunY, sunZ] = [0, 1, 2].map(() => new THREE.Vector3());
-  new THREE.Matrix4().lookAt(SUN, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).extractBasis(sunX, sunY, sunZ);
-  const DOT = 38 / 2048;
-  const followSun = () => {
-    const [a, b] = [sunX, sunY].map((axis) => Math.round(look.dot(axis) / DOT) * DOT);
-    sun.target.position.set(0, 0, 0).addScaledVector(sunX, a).addScaledVector(sunY, b).addScaledVector(sunZ, look.dot(sunZ));
-  };
-
-  /** Where the camera was heading, a picture ago. */
+  /** Where you were and where the camera was heading, a picture ago. */
+  const you = { x: 0, z: 0 };
   const heading = { x: 0, z: 0 };
   /**
    * Glides after something that went from `was` to `to` in this time. The sum is exact, so the camera trails you by the
    * same amount however long each picture took: otherwise you'd seem to shake against the ground.
    */
   const trail = (x: number, was: number, to: number, dt: number) => {
-    const gap = (to - was) / dt / 5;
-    return to - gap + (x - was + gap) * Math.exp(-5 * dt);
+    const gap = (to - was) / dt / 10;
+    return to - gap + (x - was + gap) * Math.exp(-10 * dt);
+  };
+  /** Twice, so the camera also speeds up and slows down gently: bumping along a fence or wobbling the stick doesn't shake the view. */
+  const glide = (a: 'x' | 'z', to: number, dt: number) => {
+    const was = heading[a];
+    heading[a] = trail(was, you[a], to, dt);
+    you[a] = to;
+    look[a] = trail(look[a], was, heading[a], dt);
   };
 
   const aim = (dt: number) => {
@@ -237,13 +228,11 @@ async function start(): Promise<void> {
     const zoom = camera.aspect < 0.85 ? 1.4 : camera.aspect < 1.15 ? 1.15 : 1;
     const wide = Math.tan(THREE.MathUtils.degToRad(17)) * 22.4 * zoom * camera.aspect;
     const maxX = Math.max(0, ground.halfX + 1 - wide);
-    look.x = trail(look.x, heading.x, (heading.x = THREE.MathUtils.clamp(game.focus.x, -maxX, maxX)), dt);
-    look.z = trail(look.z, heading.z, (heading.z = THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5)), dt);
+    glide('x', THREE.MathUtils.clamp(game.focus.x, -maxX, maxX), dt);
+    glide('z', THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5), dt);
     look.y = 0.5;
     camera.position.copy(look).addScaledVector(CAMERA, zoom);
     camera.lookAt(look);
-    followSun();
-    sun.position.copy(sun.target.position).add(SUN);
   };
   aim(1e3);
 
@@ -253,6 +242,7 @@ async function start(): Promise<void> {
   const inView: THREE.Object3D[] = [monkey.root, penguin.root];
   const later: { o: THREE.Object3D; away: number }[] = [];
   const ball = new THREE.Sphere();
+  const eyes = new THREE.Matrix4();
   scene.updateMatrixWorld();
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -270,7 +260,35 @@ async function start(): Promise<void> {
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
   hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  // Places are worked out once for both the shadows and the picture.
+  scene.matrixWorldAutoUpdate = false;
+  renderer.info.autoReset = false;
+  // Bodies that bend can't be measured cheaply, so three.js always draws them. Skip whoever is well off the screen.
+  const around = game.around.map((root) => {
+    const parts: THREE.Object3D[] = [];
+    root.traverse((o) => (o as THREE.Mesh).isMesh && parts.push(o));
+    return { root, parts, seen: true };
+  });
+  const skipUnseen = () => {
+    view.setFromProjectionMatrix(eyes.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const a of around) {
+      ball.center.setFromMatrixPosition(a.root.matrixWorld);
+      ball.radius = 4;
+      const seen = view.intersectsSphere(ball);
+      if (seen === a.seen) continue;
+      a.seen = seen;
+      for (const p of a.parts) p.layers.toggle(0);
+    }
+  };
+  const draw = (all = false) => {
+    renderer.info.reset();
+    scene.updateMatrixWorld();
+    if (!all) skipUnseen();
+    sun.drawMoving(look, game.moving);
+    renderer.render(scene, camera);
+  };
   // Draw everything there is once, now, very small: what the graphics chip meets for the first time makes it stop and think.
+  sun.drawStill(scene, game.moving);
   const undo = scenery.seeThrough.rehearse([monkey.root, penguin.root, ...keepers.map((k) => k.root)]);
   const culled: THREE.Object3D[] = [];
   const hidden: THREE.Object3D[] = [];
@@ -281,7 +299,7 @@ async function start(): Promise<void> {
     o.visible = true;
   });
   renderer.setSize(64, 64, false);
-  renderer.render(scene, camera);
+  draw(true);
   for (const o of culled) o.frustumCulled = true;
   for (const o of hidden) o.visible = false;
   undo();
@@ -301,8 +319,6 @@ async function start(): Promise<void> {
     camera.position.add(orbit.target.clone().sub(from));
     orbit.update();
     camera.position.y = Math.max(camera.position.y, 0.6);
-    sun.target.position.set(0, 0, 0);
-    sun.position.copy(SUN).multiplyScalar(2.4);
   };
 
   let time = 0;
@@ -333,8 +349,10 @@ async function start(): Promise<void> {
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, allIn, auto: false, still: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, draw, allIn, auto: false, still: false } });
+  const pace = new Pace();
   renderer.setAnimationLoop((now) => {
+    if (!pace.due(now)) return;
     const dt = THREE.MathUtils.clamp((now - due) / 1000, 0.001, 0.05);
     due = now;
     loader.settle();
@@ -343,8 +361,8 @@ async function start(): Promise<void> {
     const still = game.paused || picking;
     if (still && drawn) return speed.rest();
     if (!still && !held) frame(dt);
-    renderer.render(scene, camera);
-    speed.frame(now);
+    draw();
+    speed.frame(now, pace.screen, !still && Math.hypot(hud.stick.x, hud.stick.y) > 0.3);
     drawn = still;
   });
 }

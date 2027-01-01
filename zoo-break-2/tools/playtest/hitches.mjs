@@ -6,7 +6,7 @@ export default async function ({ run }) {
     L.still = true;
     renderer.setSize(96, 170, false);
     const count = () => [renderer.info.programs.length, renderer.info.memory.geometries, renderer.info.memory.textures];
-    renderer.render(scene, camera);
+    window.__LEVEL__.draw();
     let last = count();
     const start = [...last];
     const news = [];
@@ -14,7 +14,7 @@ export default async function ({ run }) {
     for (const [x, y] of [[10, 8], [10, 20], [24, 24], [30, 13], [44, 10], [47, 25], [25, 28], [48, 30], [10, 48], [10, 54], [24, 52], [36, 55], [47, 66], [37, 71], [20, 70], [30, 46]]) {
       L.put([x, y]);
       for (let i = 0; i < 70; i++) { L.push(Math.sin(i / 9), Math.cos(i / 9)); const t = performance.now(); frame(1 / 30); times.push([+(performance.now() - t).toFixed(1), `${x},${y}`]); if (game.trap) game.wriggle(); }
-      renderer.render(scene, camera);
+      window.__LEVEL__.draw();
       const now = count();
       const d = now.map((n, i) => n - last[i]);
       if (d.some((n) => n > 0)) news.push(`${x},${y}: ${d[0]} shaders, ${d[1]} shapes, ${d[2]} textures`);

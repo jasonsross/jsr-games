@@ -71,7 +71,8 @@ export class Game {
   private netPush = 0;
   private netUsed = false;
   private scene: { t: number; joined: boolean } | null = null;
-  private safeSpot = -1;
+  /** Where the last big thing happened: a key, or the lever. The third catch brings you back here. */
+  private milestone: P = at(LEVEL.start);
   private bubble: { p: Picture; left: number } | null = null;
   private peels: { mesh: THREE.Object3D; pos: P; age: number }[] = [];
   private bits: Bit[] = [];
@@ -120,7 +121,7 @@ export class Game {
     this.pos.set(p.x, 0, p.z);
     this.yaw = Math.PI;
     this.caught = 0;
-    this.safeSpot = -1;
+    this.milestone = { x: p.x, z: p.z };
     this.got = this.keys.map(() => false);
     this.nextKey = -1;
     this.won = this.netUsed = false;
@@ -139,7 +140,6 @@ export class Game {
     s.lever.rotation.z = this.freed ? -0.6 : 0.6;
     s.penDoor.rotation.y = 0;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
-    for (const f of s.flags) f.getObjectByName('cloth')!.position.y = 0.5;
     this.watchers.captive.visible = !this.freed;
     this.watchers.lead(0);
     this.focus.copy(this.pos);
@@ -159,6 +159,16 @@ export class Game {
   private keeperSound(s: KeeperState): void {
     if (s === 'curious') this.sfx.playCurious();
     else if (s === 'chase') this.sfx.playChase();
+  }
+
+  /** Everything that moves about and throws a shadow. */
+  get moving(): THREE.Object3D[] {
+    return [this.rigs.monkey.root, this.rigs.penguin.root, ...this.keepers.map((k) => k.rig.root), this.watchers.group, ...this.scenery.moving];
+  }
+
+  /** Animals and keepers all over the park, most of them out of sight. */
+  get around(): THREE.Object3D[] {
+    return [...this.keepers.map((k) => k.rig.root), ...this.watchers.group.children];
   }
 
   get hasAll(): boolean {
@@ -241,8 +251,14 @@ export class Game {
       return;
     }
     this.hud.sweep(() => {
-      const p = at(this.safeSpot < 0 ? LEVEL.start : LEVEL.safeSpots[this.safeSpot]);
-      this.pos.set(p.x, 0, p.z + 0.7);
+      const p = this.milestone;
+      this.pos.set(p.x, 0, p.z);
+      this.bodyY = this.ground.height(p.x, p.z);
+      this.yaw = 0;
+      this.netUsed = true;
+      this.rockOn = -1;
+      this.burst(p.x, this.bodyY + 1, p.z, ['#ffd54f', '#fff3a1'], 18);
+      this.sfx.playSwitch();
       this.focus.copy(this.pos);
       this.caught = 0;
       this.hud.setCaught(0);
@@ -400,6 +416,7 @@ export class Game {
   private checkPlaces(): void {
     if (this.rockOn === 0 && !this.freed && near(this.pos, this.lever, 1)) {
       this.freed = true;
+      this.milestone = this.ground.climbs[0].foot;
       this.scene = { t: 0, joined: false };
       this.sfx.playGateOpen();
       this.rigs.monkey.playClip('Action', 0.1, true);
@@ -409,6 +426,9 @@ export class Game {
     this.keys.forEach((k, i) => {
       if (this.got[i] || !near(this.pos, k, 1.1) || Math.abs(this.ground.height(k.x, k.z) - this.bodyY) > 0.8) return;
       this.got[i] = true;
+      // Up on the cliff: come back to the foot of the net.
+      const up = this.ground.climbs.find((c) => c.rock.contains(k.x, k.z));
+      this.milestone = up ? up.foot : k;
       this.scenery.keys[i].visible = false;
       this.hud.setKeys(this.got.filter(Boolean).length, this.keys.length);
       this.sfx.playKeyPickup();
@@ -419,13 +439,6 @@ export class Game {
       if (!this.hasAll) this.bubble = { p: 'key', left: 1.2 };
       else this.win();
     }
-    LEVEL.safeSpots.forEach((m, i) => {
-      if (i === this.safeSpot || !near(this.pos, at(m), 1.6)) return;
-      this.safeSpot = i;
-      this.sfx.playSwitch();
-      const p = at(m);
-      this.burst(p.x, 1.6, p.z, ['#4fd07a', '#ffffff'], 12);
-    });
   }
 
   private win(): void {
@@ -542,10 +555,6 @@ export class Game {
     }
     this.ring.visible = !wet && !this.climb && !this.won;
     this.ring.position.set(this.pos.x, this.bodyY + 0.05, this.pos.z);
-    this.scenery.flags.forEach((f, i) => {
-      const cloth = f.getObjectByName('cloth')!;
-      cloth.position.y += ((i === this.safeSpot ? 1.7 : 0.5) - cloth.position.y) * Math.min(1, dt * 5);
-    });
     if (this.freed && !this.options.stroll) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
     if (this.bubble && (this.bubble.left -= dt) <= 0) this.bubble = null;
   }

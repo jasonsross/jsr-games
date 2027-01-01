@@ -23,7 +23,7 @@ A stealth-puzzle adventure for the browser. Designed for ages 4 to 5: clear shap
 - At an obstacle, a picture bubble shows who can help. Tapping it switches straight away.
 - Animals that can't be where you're standing are greyed out (the monkey in deep water). Switching doesn't shake off a chase.
 
-**Getting caught.** The first two times, you wriggle out of the net where you are. The third time, you go back to the last safe spot and the count starts again. You keep keys, levers and rescues, and there's no game over.
+**Getting caught.** The first two times, you wriggle out of the net where you are. The third time, you go back to where you last got a key or pulled a lever (or the start) and the count starts again. You keep keys, levers and rescues, and there's no game over.
 
 **Playable animals**
 

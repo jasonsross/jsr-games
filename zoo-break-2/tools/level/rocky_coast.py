@@ -67,7 +67,7 @@ h["rock"]=[T(q) for q in h["rock"]];h["tower"]=T(h["tower"]);h["lever"]=T(h["lev
 del L["key"]
 L["keys"]=[{"home":"penguins","at":[4.4,19.4]},{"home":"otters","at":[34.9,18.1]},{"home":"puffins","at":[9,58.9]},{"home":"sealions","at":[49.3,66.9]}]
 L["gates"]={"entry":[9.4,0],"exit":[41,79.6]}
-L["safeSpots"]=[S([11.4,3]),[31.9,30],[28.2,50.3],[14.6,55],[24.2,72]]
+L.pop("safeSpots",None)
 del L["bridge"]
 L["buildings"]=[dict(b,at=S(b["at"])) for b in L["buildings"]]
 L["buildings"][0]["at"]=[43.7,2.8]; L["buildings"][1]["at"]=[3.5,3.6]; L["buildings"][2]["at"]=[49.7,30.6]

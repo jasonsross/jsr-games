@@ -24,14 +24,16 @@ export interface Parts {
   kit: Kit;
   grass: THREE.Texture;
   sand: THREE.Texture;
+  waves: THREE.Texture;
+  light: THREE.Texture;
 }
 
 /** Fetches the shapes that the level is made from. `each` is called with the share that's in, up to 1. */
 export async function loadParts(loader: ModelLoader, each: (share: number) => void): Promise<Parts> {
-  const texture = async (name: string) => {
+  const texture = async (name: string, colors = true) => {
     const t = await new THREE.TextureLoader().loadAsync(`./textures/${name}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = THREE.SRGBColorSpace;
+    if (colors) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   };
@@ -42,21 +44,23 @@ export async function loadParts(loader: ModelLoader, each: (share: number) => vo
     each(++done / (names.length + COURTYARD.length));
     return [n, scene] as const;
   };
-  const [grass, sand, ...loaded] = await Promise.all([
+  const [grass, sand, waves, light, ...loaded] = await Promise.all([
     texture('grass'),
     texture('sand_paddock'),
+    texture('water_waves', false),
+    texture('water_light', false),
     ...names.map((n) => load('coast', n)),
     ...COURTYARD.map((n) => load('courtyard', n)),
   ]);
-  return { kit: Object.fromEntries(loaded) as Kit, grass, sand };
+  return { kit: Object.fromEntries(loaded) as Kit, grass, sand, waves, light };
 }
 
 /** The finished look: the same layout as the blocks, dressed by rule from a small kit of models. */
-export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sandTex }: Parts, sun: THREE.Vector3): Scenery {
+export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sandTex, waves, light }: Parts): Scenery {
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
-  plain.group.remove(...plain.keys, plain.lighthouse, plain.lever, plain.penDoor.parent!, ...plain.flags);
+  plain.group.remove(...plain.keys, plain.lighthouse, plain.lever, plain.penDoor.parent!);
   const random = dice(11);
   /** Anything tall enough to hide an animal is seen through. Not gates that move, or what's too thin to hide anyone. */
   const seeThrough = new SeeThrough();
@@ -144,7 +148,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
     ...[-0.8, -0.4, 0, 0.4, 0.8].map((k) => ({ x: boatAt.x + k * 0.95, z: boatAt.z + k * 0.3, r: 0.48 })),
   ];
   const foam = (x: number, z: number) => Math.max(0, ...standing.map((s) => 1 - Math.max(0, Math.hypot(x - s.x, z - s.z) - s.r) / 0.45));
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(LEVEL.size[0] + 88, LEVEL.size[1]).rotateX(-Math.PI / 2), waterMaterial(paintDepth(ground, foam), sun));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(LEVEL.size[0] + 88, LEVEL.size[1]).rotateX(-Math.PI / 2), waterMaterial(paintDepth(ground, foam), waves, light));
   sea.position.y = WATER_Y;
   group.add(sea);
 
@@ -217,6 +221,12 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
     o.scale.set((d.maxX - d.minX) / 2.2, 1, (d.maxZ - d.minZ) / 2.6);
   }
   const boat = put('boat', boatAt.x, WATER_Y + 0.1, boatAt.z, 1.85);
+  // An unseen lid just above the waterline keeps the sea out of the boat: it's there for the depth, not the eye.
+  const hull = new THREE.Box3().setFromObject(kit.boat).getSize(new THREE.Vector3());
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2).scale(hull.x * 0.86, 1, hull.z * 0.86), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  lid.position.y = -0.03;
+  lid.renderOrder = 1;
+  boat.add(lid);
   const floats = buoys.map((b) => put('buoy', b.x, WATER_Y, b.z));
   const ropes: THREE.BufferGeometry[] = [];
   const line = (a: THREE.Vector3, b: THREE.Vector3, drop: number, r = 0.03) => {
@@ -313,7 +323,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   for (const n of ['rock_a', 'rock_b', 'rock_c'] as const) extra.push(...rocks[n].map((s): [Name, Spot] => [n, s]));
   buildLandscape(ground, tools, extra);
 
-  // --- Key, flags, gulls ---
+  // --- Keys, gulls ---
   const keys = LEVEL.keys.map((k) => {
   const key = new THREE.Group();
   key.add(kit.golden_key.clone());
@@ -327,14 +337,6 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   return key;
   });
 
-  const cloths: THREE.Mesh[] = [];
-  for (const f of plain.flags) {
-    group.add(f);
-    const old = f.getObjectByName('cloth') as THREE.Mesh;
-    old.geometry = new THREE.PlaneGeometry(1, 0.52, 10, 1).translate(0.5, 0, 0);
-    old.material = new THREE.MeshStandardMaterial({ color: '#3cb765', roughness: 0.9, side: THREE.DoubleSide });
-    cloths.push(old);
-  }
   const wing = (side: number) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.16, 0, 0, 0.16, side * 0.5, 0.06, -0.02, side * 0.5, 0.06, -0.02, 0, 0, 0.16, side * 0.5, 0.06, 0.12, side * 0.5, 0.06, -0.02, side * 0.5, 0.06, 0.12, side * 0.95, 0, 0.14], 3));
@@ -357,7 +359,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
 
   for (const [n, o] of placed) seeThrough.object(n, o);
   return {
-    group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, lighthouse, moving: [...keys, ...exitGate, penDoor, lever, boat, ...gulls.map((x) => x.g)],
     update(time) {
       clock.value = time;
       updateIce(time);
@@ -369,11 +371,6 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
         b.position.y = WATER_Y + Math.sin(time * 1.4 + i * 2) * 0.05;
         b.rotation.set(Math.sin(time * 1.1 + i) * 0.13, i, Math.cos(time * 1.3 + i * 3) * 0.13);
       });
-      for (const c of cloths) {
-        const pos = c.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(time * 6 - pos.getX(i) * 6) * 0.1 * pos.getX(i));
-        pos.needsUpdate = true;
-      }
       for (const { g, wings, i } of gulls) {
         const a = time * 0.22 + i * 0.55;
         g.position.set(Math.cos(a) * (9 + i * 1.6), 5.4 + i * 0.5 + Math.sin(time * 0.7 + i) * 0.3, -5.5 + Math.sin(a) * (5 + i));
