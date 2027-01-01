@@ -150,7 +150,7 @@ def build_flamingo_rig(obj: bpy.types.Object) -> bpy.types.Object:
             vgs["NeckUpper"].add([v.index], t, "REPLACE")
         # 4. Legs ONLY (z < 0.33*h and strictly under torso y < 0.12*h so tail feathers stay on Body!)
         elif z < h * 0.33 and y < h * 0.12:
-            lname = "Leg_L" if x >= 0 else "Leg_R"
+            lname = "Leg_L" if x >= h * 0.026 else "Leg_R"  # his inner toe reaches past the middle
             if z < h * 0.28:
                 vgs[lname].add([v.index], 1.0, "REPLACE")
             else:

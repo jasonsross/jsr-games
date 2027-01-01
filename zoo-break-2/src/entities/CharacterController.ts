@@ -7,10 +7,11 @@ import {
 } from '../game/SquadAndCatchLogic';
 import { isSightClear, KEEPER, updateChase, type ChaseMemory } from '../game/KeeperAwareness';
 import { fallClip, NET, netFor, netLandsOn, swingDistance } from '../game/KeeperNet';
+import { matchStride, pickGait, STRIDE } from './gait';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
-const ASSET_VER = 'v7';
+const ASSET_VER = 'v8';
 /** Bursts of speed (m/s) come from abilities, not from ordinary movement. */
 const PENGUIN_SLIDE_SPEED = 11.3;
 const ELEPHANT_CHARGE_SPEED = 10;
@@ -50,6 +51,8 @@ interface SquadMember {
   pitch: number;
   currentScale: number;
   hopTimer: number;
+  /** How fast it is really moving, in m/s, evened out over a few frames. */
+  pace: number;
 }
 
 interface TrailPoint {
@@ -67,6 +70,8 @@ interface KeeperAgent {
   /** How far the hoop has opened up for the animal it's catching (1 = carried). */
   hoopFit: number;
   pos: THREE.Vector3;
+  /** Where he was last frame, to tell how fast he's really moving. */
+  lastPos: THREE.Vector3;
   startPos: THREE.Vector3;
   yaw: number;
   startYaw: number;
@@ -334,9 +339,9 @@ export class Phase0Entities {
     cb: GameplayCallbacks
   ) {
     this.members = {
-      monkey: { id: 'monkey', rig: monkeyRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: 1, hopTimer: 0 },
-      penguin: { id: 'penguin', rig: penguinRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: FOLLOWER_SCALE, hopTimer: 0 },
-      elephant: { id: 'elephant', rig: elephantRig, pos: new THREE.Vector3(), yaw: -2.2, pitch: 0, currentScale: 0.86, hopTimer: 0 },
+      monkey: { id: 'monkey', rig: monkeyRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: 1, hopTimer: 0, pace: 0 },
+      penguin: { id: 'penguin', rig: penguinRig, pos: new THREE.Vector3(), yaw: 0.72, pitch: 0, currentScale: FOLLOWER_SCALE, hopTimer: 0, pace: 0 },
+      elephant: { id: 'elephant', rig: elephantRig, pos: new THREE.Vector3(), yaw: -2.2, pitch: 0, currentScale: 0.86, hopTimer: 0, pace: 0 },
     };
     this.exhibits = exhibits;
     this.world = world;
@@ -382,6 +387,7 @@ export class Phase0Entities {
         hoopSize: hoop.scale.clone(),
         hoopFit: 1,
         pos: kCfg.startPos.clone(),
+        lastPos: kCfg.startPos.clone(),
         startPos: kCfg.startPos.clone(),
         yaw: kCfg.startYaw,
         startYaw: kCfg.startYaw,
@@ -904,6 +910,25 @@ export class Phase0Entities {
     );
   }
 
+  /** Walks, runs, swims or stands, with the legs keeping up with the distance covered this frame. */
+  private animateTravel(m: SquadMember, moving: boolean, distance: number, dt: number): void {
+    m.pace += (distance / Math.max(dt, 1e-4) - m.pace) * Math.min(1, dt * 12);
+    const { actions, currentClip } = m.rig;
+    if (actions.Swim && this.world.isInPond(m.pos.x, m.pos.z)) {
+      // Paddles gently to stay afloat.
+      actions.Swim.timeScale = THREE.MathUtils.clamp(m.pace / 3.5, 0.45, 1.6);
+      m.rig.playClip('Swim', 0.22);
+      return;
+    }
+    if (!moving) {
+      m.rig.playClip('Idle', 0.18);
+      return;
+    }
+    const height = ANIMAL_ROSTER[m.id].targetHeight * m.currentScale;
+    matchStride(actions, m.pace, height, STRIDE[m.id]);
+    m.rig.playClip(pickGait(m.pace, height, STRIDE[m.id], currentClip), 0.16);
+  }
+
   /** Moves the keeper's animation on, and opens the net to fit the animal he's swinging at. */
   private animateKeeper(k: KeeperAgent, dt: number): void {
     const pinning = this.trappedByKeeper === k;
@@ -911,6 +936,9 @@ export class Phase0Entities {
     k.hoopFit += (fit - k.hoopFit) * Math.min(1, dt * 14);
     // The mixer skips values that haven't changed, so give it back its own size first.
     k.hoop.scale.copy(k.hoopSize);
+    const pace = Math.hypot(k.pos.x - k.lastPos.x, k.pos.z - k.lastPos.z) / Math.max(dt, 1e-4);
+    k.lastPos.copy(k.pos);
+    matchStride(k.rig.actions, pace, KEEPER_HEIGHT_M, STRIDE.keeper);
     k.rig.mixer.update(dt);
     k.hoopSize.copy(k.hoop.scale);
     k.hoop.scale.multiplyScalar(k.hoopFit);
@@ -1015,6 +1043,9 @@ export class Phase0Entities {
     if (!this.won && !this.logic.isTrapped) {
       let targetVx = 0;
       let targetVz = 0;
+      let moving = true;
+      const fromX = this.playerPos.x;
+      const fromZ = this.playerPos.z;
 
       if (this.slideTimer > 0 && this.activeAnimal === 'penguin') {
         this.slideTimer = Math.max(0, this.slideTimer - safeDt);
@@ -1054,21 +1085,8 @@ export class Phase0Entities {
 
           this.playerYaw = lerpAngle(this.playerYaw, Math.atan2(nx, nz), safeDt * 12);
 
-          const cur = leader.rig.currentClip;
-          if (!cur || cur === 'Idle' || cur === 'Walk' || cur === 'Run') {
-            leader.rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
-          } else {
-            const act = leader.rig.actions[cur];
-            if (!act || !act.isRunning()) {
-              leader.rig.playClip(clamped > 0.72 ? 'Run' : 'Walk', 0.14);
-            }
-          }
-        } else {
-          const act = leader.rig.actions[leader.rig.currentClip];
-          if (leader.rig.currentClip !== 'Action' || !act || !act.isRunning()) {
-            leader.rig.playClip('Idle', 0.18);
-          }
         }
+        moving = mag > 0.05;
 
         const response = Math.hypot(targetVx, targetVz) > 0.1 ? 16 : 14;
         const alpha = Math.min(1, safeDt * response);
@@ -1082,6 +1100,9 @@ export class Phase0Entities {
 
       leader.pos.copy(this.playerPos);
       leader.yaw = this.playerYaw;
+      if (leader.rig.currentClip !== 'Action' || !leader.rig.actions.Action.isRunning()) {
+        this.animateTravel(leader, moving, Math.hypot(this.playerPos.x - fromX, this.playerPos.z - fromZ), safeDt);
+      }
       const slope = this.world.getGroundSlope(
         this.playerPos.x,
         this.playerPos.z,
@@ -1119,9 +1140,10 @@ export class Phase0Entities {
         fm.pos.x += (dx / dist) * step;
         fm.pos.z += (dz / dist) * step;
         fm.yaw = lerpAngle(fm.yaw, Math.atan2(dx, dz), safeDt * 10);
-        fm.rig.playClip(dist > 1.15 ? 'Run' : 'Walk', 0.16);
+        this.animateTravel(fm, true, step, safeDt);
       } else {
-        fm.rig.playClip('Idle', 0.18);
+        // Followers catch up in little bursts, so only stand still once they've really stopped.
+        this.animateTravel(fm, fm.pace > 0.3, 0, safeDt);
       }
 
       const fSlope = this.world.getGroundSlope(fm.pos.x, fm.pos.z, Math.sin(fm.yaw), Math.cos(fm.yaw));

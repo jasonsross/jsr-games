@@ -72,6 +72,7 @@ Put the character's raw files from Drive in `art/raw/` first. The command checks
 ```
 python art/blender/optimize_glbs.py   # compress textures to WebP
 node tools/close-loops.mjs            # characters only: make clips loop smoothly
+node tools/plant-feet.mjs             # animals only: keep feet on the ground
 npm run assets                        # check everything, refresh ASSETS.md
 npm run build
 ```
@@ -79,6 +80,8 @@ npm run build
 `npm run assets` fails on unlisted or missing models, missing clips, loops that jump, or models over budget (20,000 triangles, 2048 px textures, 1.7 MB). List a new model in `art/assets.json` first.
 
 `close-loops.mjs` is needed after every character rebuild: Meshy clips are 30 fps, and exporting at 24 fps cuts off the last part-frame. The tool puts the closing pose back, and removes the empty first frame Blender leaves (a tiny freeze on every loop), without touching anything else.
+
+`plant-feet.mjs` runs after it. It measures the lowest point of the body through each clip and raises or slightly tips the animal so feet neither sink nor float. Keepers' feet are placed by their own script, so it skips them.
 
 ## Which tool for what
 

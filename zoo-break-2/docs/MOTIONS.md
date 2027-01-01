@@ -16,23 +16,28 @@ Split long motions into parts (start, repeat, finish) so timing can change witho
 
 | Who | Keep | Fix or redo | New |
 |---|---|---|---|
-| Monkey | Idle, Banana Toss | Walk, Run | Caught, Celebrate |
-| Penguin | Idle, Belly Slide | Walk, Run | Swim, Caught, Celebrate |
-| Elephant | Idle, Walk, Run | Charge | Waiting for Rescue, Caught, Celebrate |
+| Monkey | Idle, Banana Toss. Rough versions done: Walk, Run | – | Caught, Celebrate |
+| Penguin | Rough versions done: Idle, Walk, Run, Swim, Belly Slide | – | Caught, Celebrate |
+| Elephant | Idle, Walk, Run, Charge | – | Waiting for Rescue, Caught, Celebrate |
 | Keepers (one shared set) | Idle, Walk, Chase, Curious. Rough versions done: Net Swing, Hold Net Down, Slip, Lie Dizzy, Get Up, Stagger | – | Lost Sight, Beaten |
-| Giraffe, Flamingo, Panda | Idle, Cheer | | |
-| Lion, Otter | Idle | Cheer | |
-
-42 motions: 19 to keep, 8 to fix or redo, 15 new.
+| Giraffe, Flamingo, Panda, Lion, Otter | Idle, Cheer | | |
 
 **Notes**
 - Monkey: walks on all fours, runs in a bounding gallop, stands upright when idle. Check the toss once those are done.
-- Fixes: feet must stay on the ground. The charge, and lion and otter cheers sink today; the monkey and penguin glide.
+- Feet stay on the ground: `tools/plant-feet.mjs` does this on every rebuild.
+- Legs keep up with the ground: the game plays Walk and Run at the speed the character is really moving (`src/entities/gait.ts`). If a walk or run is redone with a different stride, update its number there.
+- Penguin: swims whenever it is in the pond.
 - Keepers: hands have finger bones. Motions are worked out separately for each keeper's arms, so fingers close on the pole, palms stay in line with the forearms (about 20° of bend on average, under 40° at the quickest moments), and arms go around the body.
 - Keepers: the net is part of the model, so it shows in the asset viewer. The game only opens it wider for bigger animals.
 - Exhibit animals never leave their spots, so their Walk and Run are to be removed from the finished files.
 - `Action` is to be replaced by the real names above.
 - Later parks: Cheetah, Chameleon, and a sleeping motion for the Sleepy Gate Guard.
+
+## Polish later
+
+- Keepers: wrists bend about 40° for a moment in Net Swing and Slip; the left hand brushes the thigh when an animal breaks free; the chase pole crosses his face from some angles; the Curious finger lands just below the chin; fingertips are blocky; ponytails prop the head up in Lie Dizzy.
+- Keepers: patrolling is faster than their walk was made for, so they take quick steps. A longer stride would look calmer.
+- Elephant: Run is Meshy's, so its feet still slip a little.
 
 ## Reactions to game events
 

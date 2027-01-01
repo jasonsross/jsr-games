@@ -575,7 +575,9 @@ def process_otter():
         set_delta(a, "frontLwr.R", q_local(True, -34.0 * rear, 14.0 * clap, -12.0 * clap))
         set_delta(a, "frontHorselink.R", q_local(True, 22.0 * rear))
         for i, tn in enumerate(["tail_01", "tail1", "tail2", "tail3", "tail4"]):
-            set_delta(a, tn, q_local(True, 6.0 * rear, 0.0, 14.0 * math.sin(2.0 * ph - 0.3 * i)))
+            # Undoes the lean of the hips, so the tail sweeps along the ground and the hind feet stay down.
+            pitch, roll = {0: (30.0, -4.0), 1: (-16.0, 0.0)}.get(i, (0.0, 0.0))
+            set_delta(a, tn, q_local(True, pitch * rear, roll * wag, 9.0 * math.sin(2.0 * ph - 0.3 * i)))
 
     build_seamless_clip(arm, "Idle", 48, idle_fn)
     build_seamless_clip(arm, "Action", 36, cheer_fn)
