@@ -63,6 +63,7 @@ export class Ground {
 
   readonly rounds: Round[] = [
     ...LEVEL.trees.map((t) => ({ ...at(t), r: 0.3 + t[2] * 0.2, tall: true })),
+    ...LEVEL.shoreRocks.map((t) => ({ ...at(t), r: t[2] * 0.8, tall: false })),
     ...LEVEL.tables.map((t) => ({ ...at(t), r: 0.55, tall: false })),
   ];
   readonly boxes: Box[] = [
@@ -81,6 +82,7 @@ export class Ground {
     const half = LEVEL.boardwalk.w / 2;
     for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => this.boardAt(x, z).d > half + 0.15);
     this.addWall(this.rock.pts, true, 0.2);
+    for (const r of LEVEL.ropes) this.addWall(r.map(at), false, 0.1);
     const [s0, s1] = LEVEL.seats.map(at);
     this.walls.push({ a: s0, b: s1, r: 0.55 });
     this.board.forEach((p, i) => {

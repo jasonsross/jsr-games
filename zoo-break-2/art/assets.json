@@ -479,5 +479,202 @@
     "status": "rebuild",
     "source": "courtyard/build_storybook_park_kit.py",
     "note": "Tied to the old layout; becomes part of the level ground"
+  },
+  {
+    "file": "coast/lighthouse.glb",
+    "name": "Lighthouse",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/crag.glb",
+    "name": "Lighthouse rock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Follows the outline in the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/net.glb",
+    "name": "Climbing net",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lever_base.glb",
+    "name": "Lever base",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lever_arm.glb",
+    "name": "Lever arm",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/dock.glb",
+    "name": "Dock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Stretched to fit each dock"
+  },
+  {
+    "file": "coast/plank.glb",
+    "name": "Plank",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Boardwalk, bridge, seats, door"
+  },
+  {
+    "file": "coast/post.glb",
+    "name": "Rope post",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Fences and boardwalk"
+  },
+  {
+    "file": "coast/boat.glb",
+    "name": "Rowing boat",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/buoy.glb",
+    "name": "Buoy",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lifebuoy.glb",
+    "name": "Lifebuoy",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/crate.glb",
+    "name": "Crate",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/barrel.glb",
+    "name": "Barrel",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_a.glb",
+    "name": "Rock, wide",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_b.glb",
+    "name": "Rock, tall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_c.glb",
+    "name": "Rock, small",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Also pebbles"
+  },
+  {
+    "file": "coast/wall_stone_a.glb",
+    "name": "Wall stone 1",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Enclosure walls are stacked from these three"
+  },
+  {
+    "file": "coast/wall_stone_b.glb",
+    "name": "Wall stone 2",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/wall_stone_c.glb",
+    "name": "Wall stone 3",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/tree.glb",
+    "name": "Tree",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Light copy of the courtyard oak"
+  },
+  {
+    "file": "coast/bush.glb",
+    "name": "Bush",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Light copy of the courtyard bush"
+  },
+  {
+    "file": "coast/grass.glb",
+    "name": "Grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/marram.glb",
+    "name": "Beach grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/thrift.glb",
+    "name": "Sea pinks",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/daisy.glb",
+    "name": "Daisies",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/starfish.glb",
+    "name": "Starfish",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/shell.glb",
+    "name": "Shell",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
   }
 ]

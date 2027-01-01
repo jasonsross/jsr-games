@@ -54,7 +54,7 @@ Generated from \`art/assets.json\` by \`npm run assets\`. Edit that file, not th
 **Keep** = good to use. **Rebuild** = still in the game, but due to be replaced in Phase 3.
 Raw files are in Drive \`gamedev/zoobreak/assets/\`; references are in \`gamedev/zoobreak/asset_references/\`.
 `;
-for (const [group, title] of [['playable', 'Playable animals'], ['keeper', 'Zookeepers'], ['exhibit', 'Exhibit animals'], ['courtyard', 'Courtyard']]) {
+for (const [group, title] of [['playable', 'Playable animals'], ['keeper', 'Zookeepers'], ['exhibit', 'Exhibit animals'], ['courtyard', 'Courtyard'], ['coast', 'Rocky Coast']]) {
   doc += `\n## ${title}\n\n| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |\n|---|---|---|---:|---:|---|---|---|\n`;
   for (const r of rows.filter((r) => r.group === group)) {
     doc += `| ${r.name} | \`${path.basename(r.file)}\` | ${r.status === 'keep' ? 'Keep' : '**Rebuild**'} | ${n(r.triangles)} | ${n(r.kb)} | ${r.raw ?? 'made in Blender'} | ${r.reference ?? '–'} | ${r.note ?? ''} |\n`;

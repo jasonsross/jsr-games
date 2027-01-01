@@ -32,28 +32,34 @@ export function ribbon(pts: P[], closed: boolean, half: number, y: (p: P) => num
   return mergeGeometries(parts);
 }
 
-/** Everything in the level as simple shapes, for judging size, routes and difficulty. */
-export function buildBlocks(ground: Ground): Scenery {
+/**
+ * Everything in the level as simple shapes, for judging size, routes and difficulty.
+ * `rest`: only the things that have no finished version yet.
+ */
+export function buildBlocks(ground: Ground, rest = false): Scenery {
+  let finished = true;
   const group = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = group) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
-    parent.add(m);
+    if (!(rest && finished && parent === group)) parent.add(m);
     return m;
   };
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
   const tube = (r0: number, r1: number, h: number, n = 20) => new THREE.CylinderGeometry(r1, r0, h, n).translate(0, h / 2, 0);
 
-  group.add(buildLand(ground, plainLandMaterial(paintCover(ground))));
+  if (!rest) group.add(buildLand(ground, plainLandMaterial(paintCover(ground))));
   const sea = add(new THREE.PlaneGeometry(...(LEVEL.size as [number, number])).rotateX(-Math.PI / 2), SEA.clone(), 0, WATER_Y, 0);
   Object.assign(sea.material, { transparent: true, opacity: 0.82 });
   sea.castShadow = false;
+  finished = false;
   const outside = add(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), paint('#8fb277'), 0, -1.7, 0);
   outside.castShadow = false;
   const { halfX, halfZ } = ground;
   for (const [x, z, w, d] of [[0, -halfZ, 44, 0.6], [0, halfZ, 44, 0.6], [-halfX, 0, 0.6, 46], [halfX, 0, 0.6, 46]]) add(box(w, 1.1, d), DARK, x, -0.3, z);
 
+  finished = true;
   // Enclosures: the walls come from the same list the rules use, so what you see is what stops you.
   const low = ground.walls.filter((w) => w.r === 0.28);
   add(mergeGeometries(low.map((w) => ribbon([w.a, w.b], false, 0.28, () => -0.3, 0.85))), GREY);
@@ -71,10 +77,19 @@ export function buildBlocks(ground: Ground): Scenery {
     rail.forEach((p, i) => i % 3 === 0 && add(box(0.12, 0.6, 0.12), WOOD, p.x, rise(p), p.z));
   }
   for (const d of ground.docks) add(box(d.maxX - d.minX, 0.9, d.maxZ - d.minZ), WOOD, (d.minX + d.maxX) / 2, -0.84, (d.minZ + d.maxZ) / 2);
+  for (const r of LEVEL.ropes) {
+    add(ribbon(r.map(at), false, 0.05, () => 0.45, 0.1), WOOD);
+    for (const p of r.map(at)) add(box(0.16, 0.8, 0.16), WOOD, p.x, 0, p.z);
+  }
+  for (const r of LEVEL.shoreRocks) add(new THREE.DodecahedronGeometry(r[2], 1), ROCK, at(r).x, ground.landHeight(at(r).x, at(r).z) + r[2] * 0.3, at(r).z);
+  finished = false;
   const bridge = at(LEVEL.bridge.at);
+  finished = true;
   const leaf = add(box(LEVEL.bridge.w, 3.4, 0.25), WOOD, bridge.x, 0, bridge.z);
   leaf.rotation.x = 0.2;
+  finished = false;
 
+  finished = true;
   // Lighthouse on its rock
   const outline = new THREE.Shape(ground.rock.pts.map((p) => new THREE.Vector2(p.x, -p.z)));
   add(new THREE.ExtrudeGeometry(outline, { depth: LEVEL.lighthouse.height, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK);
@@ -95,7 +110,7 @@ export function buildBlocks(ground: Ground): Scenery {
   for (let i = 0; i < 5; i++) add(box(0.09, LEVEL.lighthouse.height + 0.15, 0.09), GOLD, -0.7 + i * 0.35, 0, 0, net);
   for (let i = 0; i < 5; i++) add(box(1.55, 0.09, 0.09), GOLD, 0, 0.2 + i * 0.38, 0, net);
   net.rotation.y = Math.atan2(top.x - foot.x, top.z - foot.z) - Math.PI;
-  group.add(net);
+  if (!rest) group.add(net);
 
   const l = at(LEVEL.lighthouse.lever);
   add(box(0.6, 0.3, 0.45), BLACK, l.x, LEVEL.lighthouse.height, l.z);
@@ -106,17 +121,20 @@ export function buildBlocks(ground: Ground): Scenery {
   lever.rotation.z = 0.6;
   group.add(lever);
 
+  finished = false;
   // The door of the penguins' enclosure, on the side nearest the lighthouse
   const pen = ground.enclosures[0].wall.pts;
   const doorAt = pen.reduce((b, p) => (Math.hypot(p.x - t.x, p.z - t.z) < Math.hypot(b.x - t.x, b.z - t.z) ? p : b));
-  const penDoor = add(box(0.16, 1.3, 1.5), RED, doorAt.x, -0.2, doorAt.z);
+  const penDoor: THREE.Object3D = add(box(0.16, 1.3, 1.5), RED, doorAt.x, -0.2, doorAt.z);
 
+  finished = true;
   for (const c of LEVEL.crates.map(at)) add(box(1.1, 1, 1), WOOD, c.x, 0, c.z);
   for (const tree of LEVEL.trees) {
     const p = at(tree);
     add(tube(0.18, 0.14, 0.9, 8), WOOD, p.x, 0, p.z);
     add(new THREE.IcosahedronGeometry(0.55 + tree[2] * 0.55, 1), LEAF, p.x, 1.1 + tree[2] * 0.5, p.z);
   }
+  finished = false;
   const roofs = { cafe: '#d98b5f', shop: '#dcb254', keepers: '#8fa6ae' } as Record<string, string>;
   for (const b of LEVEL.buildings) {
     const p = at(b.at);
@@ -124,9 +142,11 @@ export function buildBlocks(ground: Ground): Scenery {
     add(box(b.size[0] + 0.4, 0.35, b.size[1] + 0.4), paint(roofs[b.name]), p.x, 1.7, p.z);
   }
   for (const p of LEVEL.tables.map(at)) add(tube(0.5, 0.5, 0.65), WHITE, p.x, 0, p.z);
+  finished = true;
   const [s0, s1] = LEVEL.seats.map(at);
   for (let i = 0; i < 3; i++) add(box(s1.x - s0.x, 0.3 + i * 0.25, 0.35), WOOD, (s0.x + s1.x) / 2, 0, s0.z - 0.35 + i * 0.35);
 
+  finished = false;
   const gate = (m: number[]) => {
     const p = at(m);
     for (const side of [-1, 1]) add(box(0.7, 2.4, 0.7), DARK, p.x + side * 2.1, 0, p.z);
@@ -152,7 +172,7 @@ export function buildBlocks(ground: Ground): Scenery {
 
   const flags = LEVEL.safeSpots.map(at).map((p) => {
     const f = new THREE.Group();
-    f.position.set(p.x, 0, p.z);
+    f.position.set(p.x, ground.landHeight(p.x, p.z), p.z);
     const ring = add(new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#4fd07a', transparent: true, opacity: 0.7 }), 0, 0.05, 0, f);
     ring.castShadow = false;
     add(box(0.09, 2, 0.09), WHITE, 0, 0, 0, f);

@@ -246,7 +246,6 @@ export class Game {
     else if (!this.trap && !this.won) {
       this.walk(dt, mx, mz);
       if (!this.options.stroll) this.checkPlaces();
-      else this.checkNet(mx, mz);
     } else this.rigs[this.animal].playClip(this.won ? 'Action' : 'Idle', 0.15);
 
     if (!this.scene) {
@@ -292,7 +291,7 @@ export class Game {
     const went = Math.hypot(this.pos.x - from.x, this.pos.z - from.z) / Math.max(dt, 1e-4);
     this.pace += (went - this.pace) * Math.min(1, dt * 12);
     this.step(push > 0.08);
-    if (!this.options.stroll) this.checkNet(mx, mz);
+    this.checkNet(mx, mz);
   }
 
   private step(moving: boolean): void {

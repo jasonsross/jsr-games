@@ -61,7 +61,8 @@ export class LevelHud {
         f();
       });
     press('ability', on.ability);
-    press('swap', on.openPicker);
+    // On release: opening on touch would let the same tap choose the card that appears under the finger.
+    e.swap.onclick = on.openPicker;
     press('net', on.wriggle);
     e.pauseBtn.onclick = () => on.pause(true);
     e.resume.onclick = () => on.pause(false);
@@ -98,8 +99,11 @@ export class LevelHud {
       });
   }
 
+  private shown: [AnimalId, AnimalId[]] = ['monkey', ['monkey']];
+
   ready(portraits: Record<'monkey' | 'penguin', string>, volume: number, links: string): void {
     this.portraits = portraits;
+    this.setAnimal(...this.shown);
     (this.el.volume as HTMLInputElement).value = String(volume * 100);
     this.el.links.innerHTML = links;
     show(this.el.all, true);
@@ -112,6 +116,7 @@ export class LevelHud {
   }
 
   setAnimal(id: AnimalId, team: AnimalId[]): void {
+    this.shown = [id, team];
     this.el.ability.firstElementChild!.textContent = ANIMAL_ROSTER[id].abilityIcon;
     this.el.ability.setAttribute('aria-label', ANIMAL_ROSTER[id].abilityName);
     this.el.swap.innerHTML = this.picture(id);
@@ -126,6 +131,12 @@ export class LevelHud {
     [...this.el.nets.children].forEach((c, i) => c.classList.toggle('hit', i < times));
     if (times > this.caughtShown) this.el.nets.animate([{ scale: 1.35 }, { scale: 1 }], 500);
     this.caughtShown = times;
+  }
+
+  /** Just looking around: nothing to count. */
+  hideScore(): void {
+    show(this.el.nets, false);
+    show(this.el.key, false);
   }
 
   setKey(has: boolean): void {

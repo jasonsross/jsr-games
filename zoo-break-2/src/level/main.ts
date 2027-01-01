@@ -5,6 +5,7 @@ import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/Characte
 import '../style.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
+import { buildFinished } from './finished';
 import { Game } from './Game';
 import { Ground } from './Ground';
 import { at, LEVEL } from './layout';
@@ -80,7 +81,9 @@ async function start(): Promise<void> {
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  const scenery = buildBlocks(ground);
+  // ?corner: a stroll round the harbour in the finished look, with both animals and no keepers.
+  const corner = new URLSearchParams(location.search).has('corner');
+  const scenery = corner ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
   let game: Game;
   let picking = false;
   const setPicking = (on: boolean) => {
@@ -104,7 +107,7 @@ async function start(): Promise<void> {
     pause: setPaused,
     restart: () => {
       hud.setPaused(false);
-      game.restart();
+      game.restart(corner ? [22, 26.3] : LEVEL.start);
       game.paused = false;
     },
     volume: (v) => {
@@ -112,7 +115,11 @@ async function start(): Promise<void> {
       localStorage.setItem('zb2_volume', String(v));
     },
   });
-  game = new Game(ground, scenery, { monkey, penguin }, otter, keepers, peel, hud, sfx);
+  game = new Game(ground, scenery, { monkey, penguin }, otter, corner ? [] : keepers, peel, hud, sfx, corner ? { stroll: true, bounds: [14, 18.9, 30, 33.7] } : {});
+  if (corner) {
+    game.restart([22, 26.3]);
+    hud.hideScore();
+  }
   scene.add(game.group);
 
   const resize = () => {
@@ -122,7 +129,7 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', resize);
   resize();
-  hud.ready(pictures, volume, '<a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>');
+  hud.ready(pictures, volume, `<a href="./rocky-coast.html${corner ? '' : '?corner'}">${corner ? 'The whole level in plain blocks' : 'The finished harbour corner'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -168,6 +175,10 @@ async function start(): Promise<void> {
     const maxX = Math.max(0, ground.halfX + 1 - wide);
     look.x += (THREE.MathUtils.clamp(game.focus.x, -maxX, maxX) - look.x) * Math.min(1, dt * 5);
     look.z += (THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5) - look.z) * Math.min(1, dt * 5);
+    if (corner) {
+      look.x = THREE.MathUtils.clamp(look.x, -3.5, 4.5);
+      look.z = THREE.MathUtils.clamp(look.z, -6, 0.5);
+    }
     look.y = 0.5;
     camera.position.copy(look).addScaledVector(CAMERA, zoom);
     camera.lookAt(look);
@@ -198,14 +209,20 @@ async function start(): Promise<void> {
     else hud.setBubble(null);
   };
   const clock = new THREE.Clock();
+  /** The still picture behind a menu is already on screen. */
+  let drawn = false;
+  addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
   Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     const held = (window as unknown as { __LEVEL__: { auto: boolean } }).__LEVEL__.auto;
-    if (!game.paused && !picking && !held) frame(dt);
+    const still = game.paused || picking;
+    if (still && drawn) return;
+    if (!still && !held) frame(dt);
     renderer.render(scene, camera);
+    drawn = still;
   });
 }
 

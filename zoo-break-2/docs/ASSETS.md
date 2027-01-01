@@ -59,3 +59,35 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Stone Flowerbed | `flower_bed.glb` | **Rebuild** | 4,300 | 286 | made in Blender | – | Too sparse next to the concept |
 | Boardwalk & Exhibit | `boardwalk_exhibit.glb` | **Rebuild** | 12,548 | 722 | made in Blender | – | One fixed piece tied to the old layout; becomes snap-together parts |
 | Sunken Pond Basin | `pond_basin.glb` | **Rebuild** | 1,644 | 107 | made in Blender | – | Tied to the old layout; becomes part of the level ground |
+
+## Rocky Coast
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Lighthouse | `lighthouse.glb` | Keep | 7,228 | 377 | made in Blender | – |  |
+| Lighthouse rock | `crag.glb` | Keep | 9,000 | 453 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Climbing net | `net.glb` | Keep | 4,536 | 244 | made in Blender | – |  |
+| Lever base | `lever_base.glb` | Keep | 508 | 26 | made in Blender | – |  |
+| Lever arm | `lever_arm.glb` | Keep | 556 | 22 | made in Blender | – |  |
+| Dock | `dock.glb` | Keep | 4,124 | 293 | made in Blender | – | Stretched to fit each dock |
+| Plank | `plank.glb` | Keep | 108 | 7 | made in Blender | – | Boardwalk, bridge, seats, door |
+| Rope post | `post.glb` | Keep | 716 | 39 | made in Blender | – | Fences and boardwalk |
+| Rowing boat | `boat.glb` | Keep | 1,805 | 100 | made in Blender | – |  |
+| Buoy | `buoy.glb` | Keep | 484 | 29 | made in Blender | – |  |
+| Lifebuoy | `lifebuoy.glb` | Keep | 856 | 38 | made in Blender | – |  |
+| Crate | `crate.glb` | Keep | 2,700 | 114 | made in Blender | – |  |
+| Barrel | `barrel.glb` | Keep | 900 | 39 | made in Blender | – |  |
+| Rock, wide | `rock_a.glb` | Keep | 1,400 | 60 | made in Blender | – |  |
+| Rock, tall | `rock_b.glb` | Keep | 1,600 | 75 | made in Blender | – |  |
+| Rock, small | `rock_c.glb` | Keep | 320 | 17 | made in Blender | – | Also pebbles |
+| Wall stone 1 | `wall_stone_a.glb` | Keep | 140 | 12 | made in Blender | – | Enclosure walls are stacked from these three |
+| Wall stone 2 | `wall_stone_b.glb` | Keep | 140 | 12 | made in Blender | – |  |
+| Wall stone 3 | `wall_stone_c.glb` | Keep | 140 | 13 | made in Blender | – |  |
+| Tree | `tree.glb` | Keep | 2,600 | 128 | made in Blender | – | Light copy of the courtyard oak |
+| Bush | `bush.glb` | Keep | 1,500 | 91 | made in Blender | – | Light copy of the courtyard bush |
+| Grass | `grass.glb` | Keep | 96 | 12 | made in Blender | – |  |
+| Beach grass | `marram.glb` | Keep | 156 | 17 | made in Blender | – |  |
+| Sea pinks | `thrift.glb` | Keep | 838 | 45 | made in Blender | – |  |
+| Daisies | `daisy.glb` | Keep | 1,894 | 108 | made in Blender | – |  |
+| Starfish | `starfish.glb` | Keep | 400 | 21 | made in Blender | – |  |
+| Shell | `shell.glb` | Keep | 108 | 9 | made in Blender | – |  |

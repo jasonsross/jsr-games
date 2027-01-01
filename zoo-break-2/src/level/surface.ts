@@ -78,8 +78,11 @@ export function plainLandMaterial(cover: THREE.Texture): THREE.Material {
   return mat;
 }
 
-/** How deep the water is everywhere, for colouring it: 0 at the shore, 1 at 1.2 m. */
-export function paintDepth(ground: Ground, extra?: (x: number, z: number) => number): THREE.DataTexture {
+/**
+ * For colouring the water: red = how deep it is, from 0 at the shore to 1 at 1.2 m;
+ * green = how close to something standing in it, where foam gathers.
+ */
+export function paintDepth(ground: Ground, touching: (x: number, z: number) => number): THREE.DataTexture {
   const w = LEVEL.size[0] * PX;
   const h = LEVEL.size[1] * PX;
   const data = new Uint8Array(w * h * 4);
@@ -87,9 +90,9 @@ export function paintDepth(ground: Ground, extra?: (x: number, z: number) => num
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / PX - ground.halfX;
       const z = (j + 0.5) / PX - ground.halfZ;
-      let depth = (WATER_Y - ground.landHeight(x, z)) / 1.2;
-      if (extra) depth = Math.min(depth, extra(x, z));
-      data.fill(255 * Math.max(0, Math.min(1, depth)), (j * w + i) * 4, (j * w + i) * 4 + 4);
+      const o = (j * w + i) * 4;
+      data[o] = 255 * Math.max(0, Math.min(1, (WATER_Y - ground.landHeight(x, z)) / 1.2));
+      data[o + 1] = 255 * Math.max(0, Math.min(1, touching(x, z)));
     }
   }
   const tex = new THREE.DataTexture(data, w, h);

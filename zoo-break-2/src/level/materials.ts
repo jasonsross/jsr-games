@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { WATER_Y } from './Ground';
+import { LEVEL } from './layout';
+
+/** Shared by everything that moves with the wind or the water. */
+export const clock = { value: 0 };
+
+const NOISE = /* glsl */ `
+  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
+  }`;
+const COVER = `vec2(${LEVEL.size[0]}., ${LEVEL.size[1]}.)`;
+
+/** Grass, sandy paths with a pebbled edge, cobbled square, and sand that darkens where it's wet. */
+export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: THREE.Texture): THREE.Material {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uCover: { value: cover }, uGrass: { value: grass }, uSand: { value: sand }, uTime: clock });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        uniform sampler2D uCover, uGrass, uSand;
+        uniform float uTime;
+        varying vec3 vAt;
+        float wetness;
+        ${NOISE}
+        // Rounded stones: x = how far inside a stone, y = a number for that stone.
+        vec2 stones(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          float a = 9., b = 9., id = 0.;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(x, y);
+            vec2 o = g + .5 + .38 * (vec2(hash(i + g), hash(i + g + 17.)) * 2. - 1.) - f;
+            float d = dot(o, o);
+            if (d < a) { b = a; a = d; id = hash(i + g + 5.); } else if (d < b) b = d;
+          }
+          return vec2(sqrt(b) - sqrt(a), id);
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        vec2 w = vAt.xz;
+        vec2 wobble = vec2(noise(w * 1.7), noise(w * 1.7 + 31.)) - .5 + (vec2(noise(w * 6.), noise(w * 6. + 9.)) - .5) * .4;
+        vec4 c = texture2D(uCover, (w + wobble * .42) / ${COVER} + .5);
+        float shade = texture2D(uCover, w / ${COVER} + .5).a;
+        float big = noise(w * .35) * .6 + noise(w * .9 + 7.) * .4;
+
+        vec3 grass = texture2D(uGrass, w * .3).rgb * mix(vec3(.72, .86, .62), vec3(1.16, 1.12, .8), big);
+        vec3 sand = texture2D(uSand, w * .27).rgb;
+        vec3 beach = sand * vec3(1.24, 1.2, 1.12);
+        vec3 path = sand * mix(vec3(.74, .64, .55), vec3(.93, .83, .73), big);
+
+        float sandy = smoothstep(.3, .7, c.g);
+        vec3 col = mix(grass, beach, sandy);
+        col *= 1. - .22 * smoothstep(0., .5, c.g) * (1. - sandy);
+        // Path, with small stones pressed into its edge
+        float onPath = smoothstep(.42, .62, c.r);
+        float edge = smoothstep(.16, .4, c.r) * (1. - smoothstep(.62, .95, c.r));
+        col = mix(col, path, onPath);
+        vec2 pebble = stones(w * 4.6);
+        float isPebble = smoothstep(.1, .24, pebble.x) * step(.35, pebble.y) * smoothstep(.35, .7, edge);
+        col *= 1. - .3 * edge * (1. - isPebble);
+        col = mix(col, mix(vec3(.42, .36, .29), vec3(.68, .61, .5), pebble.y), isPebble);
+        // Cobbled square
+        float inSquare = smoothstep(.4, .6, c.b) * step(-.25, vAt.y);
+        if (inSquare > 0.) {
+          vec2 cob = stones(w * 2.1 + wobble * .3);
+          float top = smoothstep(.05, .2, cob.x);
+          vec3 stone = mix(vec3(.40, .35, .29), vec3(.62, .55, .45), cob.y) * (.9 + .25 * noise(w * 9.));
+          stone *= .84 + .2 * smoothstep(.1, .5, cob.x);
+          col = mix(col, mix(vec3(.25, .215, .165) * (.7 + .6 * noise(w * 3.)), stone, top), inSquare);
+        }
+        // Wet near the water, and where the last wave reached
+        float reach = .09 + .05 * sin(uTime * 1.1 + w.x * .7) + .04 * noise(w * 2.);
+        wetness = 1. - smoothstep(${WATER_Y.toFixed(2)} + reach, ${WATER_Y.toFixed(2)} + reach + .07, vAt.y);
+        col *= mix(vec3(1.), vec3(.66, .62, .58), wetness);
+        diffuseColor.rgb = col * (1. - .42 * shade);`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .38, wetness);');
+  };
+  return mat;
+}
+
+/** Sea that gets darker with depth, with ripples, light patterns and foam along every shore. */
+export function waterMaterial(depth: THREE.Texture, sun: THREE.Vector3): THREE.Material {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uDepth: { value: depth }, uTime: clock, uSun: { value: sun.clone().normalize() } },
+    vertexShader: `varying vec3 vAt; void main() { vAt = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uDepth;
+      uniform float uTime;
+      uniform vec3 uSun;
+      varying vec3 vAt;
+      ${NOISE}
+      // Thin bright lines, like sunlight on the bottom of a pool
+      float web(vec2 p) {
+        p += .35 * vec2(noise(p * 1.3 + uTime * .22), noise(p * 1.3 - uTime * .2 + 8.));
+        vec2 i = floor(p), f = fract(p);
+        float a = 9., b = 9.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(x, y);
+          float h = hash(i + g);
+          vec2 o = g + .5 + .36 * sin(uTime * .55 + 6.283 * vec2(h, fract(h * 7.3))) - f;
+          float d = dot(o, o);
+          if (d < a) { b = a; a = d; } else b = min(b, d);
+        }
+        return 1. - smoothstep(0., .11, sqrt(b) - sqrt(a));
+      }
+      void main() {
+        vec2 w = vAt.xz;
+        vec2 wob = vec2(noise(w * 1.1 + uTime * .25), noise(w * 1.1 - uTime * .22 + 5.)) - .5;
+        vec4 info = texture2D(uDepth, (w + wob * .12) / ${COVER} + .5);
+        float d = info.r;
+        if (d < .003) discard;
+
+        vec3 col = mix(vec3(.30, .74, .70), vec3(.05, .42, .56), smoothstep(.05, .55, d));
+        col = mix(col, vec3(.02, .24, .42), smoothstep(.45, 1., d));
+        col *= .93 + .14 * noise(w * .5 + uTime * .05);
+        col += vec3(.45, .62, .55) * web(w * 1.15) * (.17 - .1 * d);
+
+        // Ripples catching the sky and sun
+        vec2 a = w * 2.1 + vec2(uTime * .5, -uTime * .35), b = w * 4.3 - vec2(uTime * .6, uTime * .45);
+        vec3 n = normalize(vec3((noise(a + .1) - noise(a - .1)) * 1.1 + (noise(b + .1) - noise(b - .1)) * .5, 1., (noise(a + vec2(-.1, .1)) - noise(a + vec2(.1, -.1))) * 1.1));
+        vec3 v = normalize(cameraPosition - vAt);
+        col = mix(col, vec3(.62, .84, .92), .5 * pow(1. - max(dot(n, v), 0.), 3.));
+        float glint = pow(max(dot(n, normalize(uSun + v)), 0.), 130.);
+        col += vec3(1., .95, .8) * glint * .7;
+
+        // Foam: a soft line on the shore, and waves that wash in and fade
+        float lace = noise(w * 5. + uTime * .3) * .6 + noise(w * 11. - uTime * .2) * .4;
+        float rim = 1. - smoothstep(.02, .075, d + (lace - .5) * .06);
+        float phase = fract(uTime * .16 + noise(w * .3) * .8);
+        float band = abs(d - mix(.34, .03, phase));
+        float wave = (1. - smoothstep(.0, .035, band)) * smoothstep(.38, .62, lace) * sin(phase * 3.14);
+        float ring = smoothstep(.45, .8, info.g + (lace - .5) * .5 + .1 * sin(uTime * 2. + w.x * 3.));
+        float foam = clamp(rim * .95 + wave * .75 + ring * .8, 0., 1.);
+        col = mix(col, vec3(.97, 1., .98), foam);
+
+        gl_FragColor = vec4(col, max(mix(.5, .93, smoothstep(0., .4, d)), foam * .95));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Makes the tops of plants lean with the wind. `amount` is how far, in metres, at 1 m high. */
+export function sway(mat: THREE.Material, amount: number): THREE.Material {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uTime = clock;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
+      '#include <project_vertex>',
+      /* glsl */ `
+      vec4 at = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        at = instanceMatrix * at;
+      #endif
+      at = modelMatrix * at;
+      float gust = sin(uTime * 1.3 + at.x * .35 + at.z * .2) * .6 + sin(uTime * 2.9 + at.x * 1.3 - at.z * .9) * .4;
+      at.xz += vec2(1., .35) * gust * ${amount.toFixed(3)} * max(at.y, 0.);
+      vec4 mvPosition = viewMatrix * at;
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+  };
+  return mat;
+}

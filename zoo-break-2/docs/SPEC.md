@@ -3,9 +3,9 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** campaign and the Rocky Coast layout are planned. **Next:** agree how levels get built, then build Rocky Coast in plain blocks.
+**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), and its harbour corner has a first finished look (`rocky-coast.html?corner`). Both are waiting for review. **Next:** the lighthouse, buildings and animals side by side.
 
-The current prototype still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
+The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
 ## The game
 
@@ -44,7 +44,7 @@ Each has one trick for keepers and one for the level. Keeper tricks are for defe
 - **Search (`?`):** when he loses you, walks to where he last saw you, looks around, then goes back to patrol.
 - **Speeds (m/s):** patrol 2.6, chase 4.15, every animal 4.4. You can stay ahead of a chase, but cover or an ability is what ends it. Tuning is in `src/game/KeeperAwareness.ts` and `src/types.ts`.
 - **Net swing:** a short wind-up (about 0.3 s) before it lands, so Monkey and Penguin can dodge by turning sharply as he swings; running straight on doesn't work. Elephant is too big to dodge and has the charge instead. A miss leaves him off balance for a second. Tuning is in `src/game/KeeperNet.ts`.
-- **For this age:** about three keepers per level, each on a short, obvious loop. Speeds above come from the prototype; expect to slow them. Levers, keys and obstacles sit in safe spots, never where a child has to think while being chased.
+- **For this age:** about three keepers per level, each on a short, obvious loop. Speeds above come from the prototype; Rocky Coast uses patrol 1.9, chase 3.4 and 1.1 s to react, set in its layout file. Levers, keys and obstacles sit in safe spots, never where a child has to think while being chased.
 - Later types: Sleepy Gate Guard, Flashlight Keeper for twilight levels.
 
 **Controls:** WASD or arrows, Space for ability, Tab to switch, Esc to pause. On touch: left joystick, right buttons of at least 48 px.
@@ -69,7 +69,7 @@ New animals start as simple models made in Blender. Later we choose which deserv
 **Every level**
 - Feels like a real zoo: natural enclosure shapes first, with paths that loop around and sometimes through them, places to stop and look, and buildings such as a café.
 - Several ways round and no dead ends, but the same few steps whichever way you go.
-- One landmark in the middle that shows from everywhere and is the first goal.
+- One landmark in the middle as the first goal. The camera looks down, so it isn't always in view: a picture at the edge of the screen points to it.
 - One new idea per level. No collectibles for now.
 
 ### Level 2: Rocky Coast
@@ -114,7 +114,7 @@ Warm storybook diorama, in the spirit of *Link's Awakening* and *Captain Toad*. 
 | Hero props | Fountain, bridge, gate | A few per level |
 | Scatter | Grass, flowers, pebbles | Placed by rules |
 
-One layout file per level (`art/levels/<level>.json`, from Phase 2) is the single description of the place. A Blender script turns it into the visuals, collision, walkable areas, heights and spawn points, and the game loads the result. Today those are typed separately in `CourtyardBuilder.ts`, which is why they drift apart and are slow to change.
+One layout file per level (`art/levels/<level>.json`) is the single description of the place: paths, water, enclosures, keepers' routes, levers, keys. The game works out the land, what's solid and who can stand where from it (`src/level/`), then shows it as plain blocks (`blocks.ts`) or finished (`finished.ts`). Both use the same file, so moving a path moves everything with it. `npm test` checks that the level can be finished, nothing is cut off, and keepers never get stuck.
 
 **Avoiding a copy-paste look**
 - 3 oaks and 3–4 bushes, each varied in rotation, size and tint.
@@ -160,19 +160,19 @@ Drive `gamedev/zoobreak/` holds raw Meshy files (`assets/`) and concept images (
 
 ## Build plan
 
-*Being revised: this table was written for the courtyard as Park 1. Rocky Coast is now built first.*
+Settle the big things first, and review one thing at a time. Each step ends with a preview link.
 
-One phase at a time. Each ends with a preview link and a review.
-
-| Phase | Work | Done when |
+| Step | Work | Done when |
 |---|---|---|
-| 0 Prototype | Movement, switching, keepers, key, gate, all 18 characters | Done |
-| 1 Organize and repair | Spec, folders, portable scripts, asset checks, loop fixes | You're happy with the plan and layout |
-| 2 Plain courtyard | Layout file; paths, pond, boardwalk and heights with simple surfaces | The layout matches the concept and is fun to walk around |
-| 3 Finished art | Rebuild weak props, ground detail, plant variants and planting | A side-by-side with the concept holds up |
-| 4 Life and light | Water, wind, lighting, effects, phone performance | Smooth on a mid-range phone |
-| 5 Complete Park 1 | Keepers, rescues, sound, menus, saving | A 4-year-old can finish it |
-| 6 More parks | Cheetah, Chameleon, new layouts and times of day, finale | Campaign can be played through |
+| Done | Prototype, asset checks, character motions | |
+| 1 Does it play well? | All of Rocky Coast in plain blocks | You're happy with the size, paths, difficulty and keepers |
+| 2 Does it look right? | One small corner, finished | You're happy with the style, colour and detail |
+| 3 Are the pieces good? | Lighthouse, buildings and animals side by side | We've chosen which, if any, need Meshy |
+| 4 Put it together | The approved style on the approved layout | The whole level is finished |
+| 5 Polish | Lighting, sound, small details, phone speed | A 4-year-old can finish it, smoothly on a mid-range phone |
+| Then | The other levels, in the same five steps | The campaign can be played through |
+
+Steps 1 and 2 can run at the same time. Step 4 waits for both.
 
 **Working efficiently**
 - Settle the layout before detailing it.
