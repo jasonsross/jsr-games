@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast's layout is agreed and playable in plain blocks (`rocky-coast.html`), with a key at each animal's home. The penguins' enclosure is the first one in the realistic finish (`rocky-coast.html?finished`) and is waiting for review. Both have a free camera: the 🎥 button or C. **Next:** sea lions, otters and puffins to the same standard, then buildings, gates and outer walls.
+**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), with a key at each animal's home. The penguins' enclosure is approved in the realistic finish (`rocky-coast.html?finished`). The puffins and sea lions now share one sea cove with a bridge of floating sea ice across it, in plain blocks and waiting for review. Both versions have a free camera: the 🎥 button or C. **Next:** the whole cove in the realistic finish, with proper sea lion and puffin models, then the otters, then buildings, gates and outer walls.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
@@ -87,16 +87,15 @@ The gate needs four keys, one at each animal's home, so you see most of the map.
 5. Key on top of the puffin cliff (monkey).
 6. Key behind the sea lions, then the gate.
 
-One lever and no bridge. Length comes from space, paths, keepers and the walk round the keys. Six keepers, each on his own loop, three on each side of the water. Getting caught never loses a key.
+Three ways up the far side: round the cliff, over the ice bridge, or round past the sea lions. The bridge is quickest but misses both keys. It is always open: one lever in the level. Length comes from space, paths, keepers and the walk round the keys. Six keepers, each on his own loop, three on each side of the water. Getting caught never loses a key.
 
 **What each enclosure needs.** They should look like a good zoo built them for that animal. The blocks set aside the space; the realism pass makes them real.
 
 | Animal | In the layout now | To add in the realism pass |
 |---|---|---|
-| Penguins | **Done, for review:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
-| Sea lions | About three times the old size, big pool, rock in the middle to haul out on, visitor seats | Smooth sea-worn rock, underwater window, wet rock and splashes, feeding platform |
+| Penguins | **Done:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
 | Otters | Stream with two pools, logs, a den | Reeds, ferns, mossy logs, pebbly banks, a small waterfall |
-| Puffins | Tall cliff with turf on top, pool below | Layered cliff with ledges, burrows in the turf, sea pinks, white streaks on the rock |
+| Puffins and sea lions | One cold sea cove in blocks: a tall turf-topped cliff with ledges over deep water on the left, a long swim, flat rocks and a beach on the right, floating sea ice to walk across between | Layered grey cliff with burrows, sea pinks and white streaks; dark water, shingle, wet rocks, kelp; a natural bridge of cracked sea ice floating on the water, never an arch or built bridge; netting under it, because sea lions can eat seabirds |
 
 ## To decide later
 

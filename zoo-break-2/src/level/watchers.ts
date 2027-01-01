@@ -28,7 +28,7 @@ interface Watcher {
   y: number;
   phase: number;
   /** Goes round and round instead of standing still. */
-  round?: { pts: P[]; speed: number; length: number };
+  round?: { pts: (P & { y?: number })[]; speed: number; length: number };
 }
 
 /** The animals watching from their enclosures. They cheer when something good happens. */
@@ -95,15 +95,32 @@ export class Watchers {
     round([[12.2, 14.4], [15, 15.2], [17.3, 17.5], [16.9, 17.9], [14.7, 15.8], [12.2, 14.9]], 0.5, 'Walk');
     place(copy(otter), [29.9, 16.8], -0.5, undefined, otter);
     place(copy(otter), [40.6, 20.2], -2.2, undefined, otter);
-    place(seaLion(), [37.4, 57.9], 0.3, 0.85);
-    place(seaLion(), [32.4, 56.4], -0.5);
-    place(seaLion(), [36.8, 62.8], 0.9);
-    place(seaLion(), [41.8, 63], -0.9);
-    place(puffin(), [13, 59.6], 0.5, 2.8);
+    place(seaLion(), [36.9, 58.5], 0.3, 1.0);
+    place(seaLion(), [40.6, 57.4], -0.6, 0.4);
+    place(seaLion(), [36.6, 64.4], 0.9);
+    place(seaLion(), [39.4, 64.2], -0.3);
+    place(seaLion(), [41.4, 63.6], -0.9);
+    place(puffin(), [12.6, 59.2], 0.5, 2.8);
     place(puffin(), [7.8, 60], 0.2, 2.8);
-    place(puffin(), [12.2, 65.4], -0.4, 2.8);
-    place(puffin(), [15.4, 69.2], 0.5, 1.4);
-    place(puffin(), [19, 57.6], 0.9);
+    place(puffin(), [12, 65.4], -0.4, 2.8);
+    place(puffin(), [12.9, 62.6], 0.7, 2.8);
+    place(puffin(), [15.6, 59.6], 0.5, 0.5);
+    place(puffin(), [16.1, 60.9], 0.9, 0.5);
+    place(puffin(), [15.2, 64], 0.8, 1.5);
+    place(puffin(), [21.4, 67.9], 0.2);
+    // Always something going on in the cove: sea lions racing round, puffins dropping off the cliff to dive
+    const lap = (body: THREE.Object3D, pts: number[][], speed: number, from = 0) => {
+      place(body, pts[0], 0, 0);
+      const line = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(at(p).x, p[2], at(p).z)), true);
+      const length = Math.round(line.getLength() / 0.2);
+      const spaced = line.getSpacedPoints(length);
+      this.all[this.all.length - 1].round = { pts: [...spaced.slice(Math.floor(from * length), length), ...spaced.slice(0, Math.floor(from * length))], speed, length };
+    };
+    const swim = WATER_Y - 0.25;
+    const laps = [[30.2, 58, swim], [33, 56, swim], [38.4, 55.4, swim - 0.5], [43, 56.6, swim], [43.4, 59.8, swim], [39.4, 61.2, swim - 0.5], [34.6, 61.2, swim], [30.6, 62, swim]];
+    for (const from of [0, 0.12, 0.55]) lap(seaLion(), laps, 2.4, from);
+    const dive = [[14, 62.8, 2.85], [15.6, 62.9, 3.1], [17, 62.8, 1.7], [18, 62.6, -0.5], [19.6, 61.6, -1], [20.8, 60, -0.7], [21, 58.6, -0.35], [20.4, 58, -0.35], [18.6, 58.6, 0.5], [16.8, 59.6, 2.2], [14.6, 60.8, 3.3], [13.2, 61.9, 2.85]];
+    for (const from of [0, 0.36, 0.7]) lap(puffin(), dive, 1.7, from);
   }
 
   cheer(seconds: number): void {
@@ -127,6 +144,7 @@ export class Watchers {
         const f = k % 1;
         w.body.position.x = p.x + (q.x - p.x) * f;
         w.body.position.z = p.z + (q.z - p.z) * f;
+        if (p.y !== undefined && q.y !== undefined) w.y = p.y + (q.y - p.y) * f;
         const turn = Math.atan2(q.x - p.x, q.z - p.z) - w.body.rotation.y;
         w.body.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5);
       }

@@ -34,6 +34,16 @@ export interface Wall {
   r: number;
 }
 
+/** A way over water with a rail along each side. `runs` is how far along each point of the line is. */
+export interface Crossing {
+  line: P[];
+  rails: P[][];
+  runs: number[];
+  length: number;
+  w: number;
+  height: (along: number) => number;
+}
+
 function box(x0: number, y0: number, x1: number, y1: number, tall: boolean): Box {
   const a = at([x0, y0]);
   const b = at([x1, y1]);
@@ -72,8 +82,25 @@ export class Ground {
   readonly cliff = this.climbs[1].rock;
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
   readonly docks = LEVEL.docks.map((d) => box(d[0], d[1], d[2], d[3], false));
-  readonly board = curve(LEVEL.boardwalk.pts);
-  private readonly boardLength = this.board.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - this.board[i].x, p.z - this.board[i].z), 0);
+  /** Ways over an enclosure: the otters' boardwalk, then the sea ice floating across the cove. */
+  readonly crossings: Crossing[] = [LEVEL.boardwalk, LEVEL.iceBridge].map((c) => {
+    const line = curve(c.pts);
+    const rails: P[][] = [[], []];
+    const runs = [0];
+    line.forEach((p, i) => {
+      const q = line[Math.min(i + 1, line.length - 1)];
+      const o = line[Math.max(i - 1, 0)];
+      if (i) runs.push(runs[i - 1] + Math.hypot(p.x - o.x, p.z - o.z));
+      const len = Math.hypot(q.x - o.x, q.z - o.z) || 1;
+      const nx = (-(q.z - o.z) / len) * (c.w / 2);
+      const nz = ((q.x - o.x) / len) * (c.w / 2);
+      rails[0].push({ x: p.x + nx, z: p.z + nz });
+      rails[1].push({ x: p.x - nx, z: p.z - nz });
+    });
+    const length = runs[runs.length - 1];
+    const ramp = 'ramp' in c ? (c.ramp as number) : 1.7;
+    return { line, rails, runs, length, w: c.w, height: (along) => c.height * smooth(0, ramp, Math.min(along, length - along)) + 0.03 };
+  });
 
   readonly rounds: Round[] = [
     ...LEVEL.trees.map((t) => ({ ...at(t), r: 0.3 + t[2] * 0.2, tall: true })),
@@ -85,30 +112,18 @@ export class Ground {
     ...LEVEL.crates.map(([x, y]) => box(x - 0.55, y - 0.5, x + 0.55, y + 0.5, true)),
   ];
   readonly walls: Wall[] = [];
-  /** Both edges of the boardwalk, for its handrails. */
-  readonly rails: P[][] = [[], []];
 
   readonly cols = LEVEL.size[0] * RES + 1;
   readonly rows = LEVEL.size[1] * RES + 1;
   private readonly heights = new Float32Array(this.cols * this.rows);
 
   constructor() {
-    const half = LEVEL.boardwalk.w / 2;
-    for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => this.boardAt(x, z).d > half + 0.15);
+    for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => !this.crossingAt(x, z, 0.15));
     for (const c of this.climbs) this.addWall(c.rock.pts, true, 0.2);
     for (const r of LEVEL.ropes) this.addWall(r.map(at), false, 0.1);
     const [s0, s1] = LEVEL.seats.map(at);
     this.walls.push({ a: s0, b: s1, r: 0.55 });
-    this.board.forEach((p, i) => {
-      const q = this.board[Math.min(i + 1, this.board.length - 1)];
-      const o = this.board[Math.max(i - 1, 0)];
-      const len = Math.hypot(q.x - o.x, q.z - o.z) || 1;
-      const nx = (-(q.z - o.z) / len) * half;
-      const nz = ((q.x - o.x) / len) * half;
-      this.rails[0].push({ x: p.x + nx, z: p.z + nz });
-      this.rails[1].push({ x: p.x - nx, z: p.z - nz });
-    });
-    for (const rail of this.rails) this.addWall(rail, false, 0.1);
+    for (const rail of this.crossings.flatMap((c) => c.rails)) this.addWall(rail, false, 0.1);
     for (let j = 0; j < this.rows; j++) {
       for (let i = 0; i < this.cols; i++) {
         this.heights[j * this.cols + i] = this.land(i / RES - this.halfX, j / RES - this.halfZ);
@@ -124,24 +139,20 @@ export class Ground {
     }
   }
 
-  /** Nearest point on the boardwalk's middle line, and how far along it that is. */
-  private boardAt(x: number, z: number): { d: number; along: number } {
-    let best = { d: Infinity, along: 0 };
-    let run = 0;
-    for (let i = 0; i < this.board.length - 1; i++) {
-      const a = this.board[i];
-      const b = this.board[i + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const hit = distToSegment(x, z, a, b);
-      if (hit.d < best.d) best = { d: hit.d, along: run + hit.t * len };
-      run += len;
+  /** The crossing here, if any, and how far along its middle line this is. */
+  private crossingAt(x: number, z: number, margin = 0): { crossing: Crossing; along: number } | null {
+    for (const crossing of this.crossings) {
+      let best = Infinity;
+      let along = 0;
+      for (let i = 0; i < crossing.line.length - 1; i++) {
+        const hit = distToSegment(x, z, crossing.line[i], crossing.line[i + 1]);
+        if (hit.d >= best) continue;
+        best = hit.d;
+        along = crossing.runs[i] + hit.t * (crossing.runs[i + 1] - crossing.runs[i]);
+      }
+      if (best <= crossing.w / 2 + margin) return { crossing, along };
     }
-    return best;
-  }
-
-  /** Height of the boardwalk `along` metres from its start: a ramp at each end. */
-  boardHeight(along: number): number {
-    return LEVEL.boardwalk.height * smooth(0, 1.7, Math.min(along, this.boardLength - along)) + 0.03;
+    return null;
   }
 
   private land(x: number, z: number): number {
@@ -157,14 +168,15 @@ export class Ground {
         // Snow lies unevenly and drifts up towards the walls; the pool is deep, with a steep edge.
         floor += 0.05 * Math.sin(x * 1.9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * 1.6) + 0.16 * smooth(0.1, 0.5, inside) * (1 - smooth(0.5, 1.5, inside));
         floor -= 1.25 * smooth(-0.12, 0.5, enc.pool!.depth(x, z, 2));
-      } else if (enc.pool) floor -= 0.95 * smooth(-0.35, 1.1, enc.pool.depth(x, z, 2));
+      } else if (enc.land === 'shingle') floor -= 1.25 * smooth(-0.5, 1.6, enc.pool!.depth(x, z, 3));
+      else if (enc.pool) floor -= 0.95 * smooth(-0.35, 1.1, enc.pool.depth(x, z, 2));
       if (enc.stream) floor -= 0.6 * smooth(-0.35, 0.6, enc.stream.w / 2 - enc.stream.line.distance(x, z, 3));
       y = floor;
     }
     return y;
   }
 
-  /** The land itself, ignoring docks, boardwalk and rock. */
+  /** The land itself, ignoring docks, crossings and rock. */
   landHeight(x: number, z: number): number {
     const u = Math.max(0, Math.min(this.cols - 1.001, (x + this.halfX) * RES));
     const v = Math.max(0, Math.min(this.rows - 1.001, (z + this.halfZ) * RES));
@@ -178,8 +190,8 @@ export class Ground {
   height(x: number, z: number): number {
     if (this.docks.some((d) => inBox(d, x, z))) return 0.06;
     for (const c of this.climbs) if (c.rock.contains(x, z)) return c.height;
-    const b = this.boardAt(x, z);
-    if (b.d < LEVEL.boardwalk.w / 2 && b.along > 0 && b.along < this.boardLength) return this.boardHeight(b.along);
+    const on = this.crossingAt(x, z);
+    if (on && on.along > 0 && on.along < on.crossing.length) return Math.max(on.crossing.height(on.along), this.landHeight(x, z));
     return this.landHeight(x, z);
   }
 
@@ -187,9 +199,9 @@ export class Ground {
     return this.height(x, z) < WADE_Y;
   }
 
-  /** Inside an enclosure, off the boardwalk. Nobody playing should ever be here. */
+  /** Inside an enclosure, off its crossing. Nobody playing should ever be here. */
   isEnclosed(x: number, z: number): boolean {
-    return this.enclosures.some((e) => e.wall.contains(x, z)) && this.boardAt(x, z).d > LEVEL.boardwalk.w / 2;
+    return this.enclosures.some((e) => e.wall.contains(x, z)) && !this.crossingAt(x, z);
   }
 
   private canBe(x: number, z: number, swims: boolean): boolean {

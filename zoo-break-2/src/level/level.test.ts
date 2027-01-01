@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ground } from './Ground';
+import { Ground, WATER_Y } from './Ground';
 import { at, curve, LEVEL } from './layout';
 import { Nav } from './Nav';
 
@@ -29,7 +29,7 @@ describe('Rocky Coast', () => {
   });
 
   it('has a key at every animal home, two on each side, and the gate comes last', () => {
-    expect(LEVEL.keys.map((k) => k.home).sort()).toEqual(LEVEL.enclosures.map((e) => e.id).sort());
+    expect(LEVEL.keys.map((k) => k.home).sort()).toEqual(['otters', 'penguins', 'puffins', 'sealions']);
     const on = (home: string) => at(LEVEL.keys.find((k) => k.home === home)!.at);
     for (const home of ['penguins', 'otters']) expect(onFoot.walk(start, on(home)), home).toBeLessThan(45);
     expect(onFoot.walk(landing, on('sealions'))).toBeLessThan(55);
@@ -53,6 +53,22 @@ describe('Rocky Coast', () => {
     expect(ground.height(mid.x, mid.z)).toBeCloseTo(LEVEL.boardwalk.height + 0.03, 2);
   });
 
+  it('lets you cross the cove on the ice, which floats just above deep water', () => {
+    const [south, north] = [at([24.8, 50.4]), at([26.3, 69.6])];
+    const bridge = ground.crossings[1];
+    const mid = bridge.line[Math.floor(bridge.line.length / 2)];
+    expect(onFoot.walk(south, mid)).toBeLessThan(12);
+    expect(onFoot.walk(south, north)).toBeLessThan(23);
+    expect(ground.isWater(mid.x, mid.z)).toBe(false);
+    expect(ground.height(mid.x, mid.z) - WATER_Y).toBeLessThan(0.35);
+    expect(ground.landHeight(mid.x, mid.z)).toBeLessThan(-1);
+    // Each side of the cove can also be walked round without it, past its key.
+    for (const home of ['puffins', 'sealions']) {
+      const way = at(home === 'puffins' ? [3.2, 62] : [49.7, 60]);
+      expect(onFoot.walk(south, way) + onFoot.walk(way, north), home).toBeLessThan(75);
+    }
+  });
+
   it('keeps keepers on open ground all the way round', () => {
     const stuck: string[] = [];
     for (const [i, route] of LEVEL.keepers.routes.entries()) {
@@ -68,7 +84,7 @@ describe('Rocky Coast', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const p = { ...start };
     for (let i = 0; i < 60000; i++) {
-      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 18.1]), at([11.8, 8.8])][(i / 200) % 4]);
+      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 18.1]), at([11.8, 8.8]), at([25.3, 59])][(i / 200) % 5]);
       const dir = Math.floor(i / 40) * 2.4 + random();
       ground.move(p, Math.sin(dir) * 0.15, Math.cos(dir) * 0.15, 0.46, false);
       if (ground.isWater(p.x, p.z) || ground.isEnclosed(p.x, p.z) || ground.climbs.some((c) => c.rock.contains(p.x, p.z))) {

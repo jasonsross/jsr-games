@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WATER_Y, type Ground } from './Ground';
+import { WATER_Y, type Crossing, type Ground } from './Ground';
 import { at, LEVEL, type P } from './layout';
 import type { Scenery } from './Scenery';
 import { buildLand, paintCover, plainLandMaterial } from './surface';
@@ -16,6 +16,7 @@ const WHITE = paint('#f4f0e6');
 const GOLD = paint('#f2b72f');
 const BLACK = paint('#33312d');
 const ICE = paint('#cfe6f2');
+const FROST = new THREE.MeshStandardMaterial({ color: '#c6e7f7', roughness: 0.4, flatShading: true });
 const SEA = paint('#58aacb');
 
 /** A low wall, rail or edge following a line. */
@@ -29,6 +30,51 @@ export function ribbon(pts: P[], closed: boolean, half: number, y: (p: P) => num
     g.rotateY(Math.atan2(b.x - a.x, b.z - a.z));
     g.translate((a.x + b.x) / 2, (y(a) + y(b)) / 2 + height / 2, (a.z + b.z) / 2);
     parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+
+/** Sheet ice along a crossing: uneven plates, cracked apart and floating, with open water in the cracks. */
+function seaIce(c: Crossing, random: () => number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const spot = (along: number, across: number): P => {
+    const i = Math.max(0, Math.min(c.line.length - 1, c.runs.findIndex((r) => r >= along)));
+    const k = 0.5 - across / c.w;
+    return { x: c.rails[0][i].x * (1 - k) + c.rails[1][i].x * k, z: c.rails[0][i].z * (1 - k) + c.rails[1][i].z * k };
+  };
+  const plate = (pts: P[], top: number) => {
+    const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const mz = pts.reduce((s, p) => s + p.z, 0) / pts.length;
+    const inset = pts.map((p) => {
+      const k = 1 - 0.05 / Math.hypot(p.x - mx, p.z - mz);
+      return new THREE.Vector2(mx + (p.x - mx) * k, -(mz + (p.z - mz) * k));
+    });
+    parts.push(new THREE.ExtrudeGeometry(new THREE.Shape(inset), { depth: 0.34, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).rotateX(-Math.PI / 2).translate(0, top - 0.39, 0));
+  };
+  // Each cut across the ice: its left edge, where it splits, its right edge
+  const cut = (along: number) => [-1, 0, 1].map((side) => spot(along + (random() - 0.5) * 0.7, side ? side * (c.w / 2 + 0.25 + random() * 0.75) : (random() - 0.5) * 1.5));
+  let a = cut(1.3);
+  for (let along = 1.3; along < c.length - 1.6; ) {
+    const step = 1.3 + random() * 0.9;
+    const b = cut(Math.min(along + step, c.length - 1.2));
+    const top = () => c.height(c.length / 2) - 0.01 - random() * 0.025;
+    // A corner knocked outwards on the open side keeps the edge from looking ruled.
+    const jut = (side: number) => spot(along + step / 2, side * (c.w / 2 + 0.5 + random() * 0.8));
+    if (random() < 0.3) plate([a[0], a[2], jut(1), b[2], b[0], jut(-1)], top());
+    else {
+      plate([a[0], a[1], b[1], b[0], jut(-1)], top());
+      plate([a[1], a[2], jut(1), b[2], b[1]], top());
+    }
+    a = b;
+    along += step;
+  }
+  // Bits that have broken off and drifted
+  for (let i = 0; i < 14; i++) {
+    const side = i % 2 ? 1 : -1;
+    const m = spot(3.4 + random() * (c.length - 6.8), side * (c.w / 2 + 1.5 + random()));
+    const r = 0.22 + random() * 0.45;
+    const n = 5 + (i % 3);
+    plate(Array.from({ length: n }, (_, k) => ({ x: m.x + Math.cos((k / n) * 6.283) * r * (0.75 + random() * 0.5), z: m.z + Math.sin((k / n) * 6.283) * r * (0.75 + random() * 0.5) })), WATER_Y + 0.12);
   }
   return mergeGeometries(parts);
 }
@@ -64,18 +110,14 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   // Enclosures: the walls come from the same list the rules use, so what you see is what stops you.
   const low = ground.walls.filter((w) => w.r === 0.28);
   add(mergeGeometries(low.map((w) => ribbon([w.a, w.b], false, 0.28, () => -0.3, 0.85))), GREY);
-  for (const e of ground.enclosures) for (const r of e.rocks) add(new THREE.DodecahedronGeometry(r.r, 1), e.land === 'snow' ? ICE : ROCK, r.x, ground.landHeight(r.x, r.z) + r.r * 0.25, r.z);
+  for (const e of ground.enclosures) for (const r of e.rocks) add(new THREE.DodecahedronGeometry(r.r, 1), e.land === 'snow' ? ICE : ROCK, r.x, Math.max(ground.landHeight(r.x, r.z) + r.r * 0.25, WATER_Y + r.r * 0.05), r.z);
 
-  const run = [0];
-  ground.board.slice(1).forEach((p, i) => run.push(run[i] + Math.hypot(p.x - ground.board[i].x, p.z - ground.board[i].z)));
-  const rise = (p: P) => {
-    const i = [ground.board, ...ground.rails].map((l) => l.indexOf(p)).find((n) => n >= 0)!;
-    return ground.boardHeight(run[i]);
-  };
-  add(ribbon(ground.board, false, LEVEL.boardwalk.w / 2, (p) => rise(p) - 0.14, 0.14), WOOD);
-  for (const rail of ground.rails) {
-    add(ribbon(rail, false, 0.05, (p) => rise(p) + 0.5, 0.1), WOOD);
-    rail.forEach((p, i) => i % 3 === 0 && add(box(0.12, 0.6, 0.12), WOOD, p.x, rise(p), p.z));
+  const over = (c: Crossing, lift: number) => (p: P) => c.height(c.runs[[c.line, ...c.rails].map((l) => l.indexOf(p)).find((n) => n >= 0)!]) + lift;
+  const [walk, ice] = ground.crossings;
+  add(ribbon(walk.line, false, walk.w / 2, over(walk, -0.14), 0.14), WOOD);
+  for (const rail of walk.rails) {
+    add(ribbon(rail, false, 0.05, over(walk, 0.5), 0.1), WOOD);
+    rail.forEach((p, i) => i % 3 === 0 && add(box(0.12, 0.6, 0.12), WOOD, p.x, over(walk, 0)(p), p.z));
   }
   for (const d of ground.docks) add(box(d.maxX - d.minX, 0.9, d.maxZ - d.minZ), WOOD, (d.minX + d.maxX) / 2, -0.84, (d.minZ + d.maxZ) / 2);
   for (const r of LEVEL.ropes) {
@@ -84,9 +126,20 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   }
   for (const r of LEVEL.shoreRocks) add(new THREE.DodecahedronGeometry(r[2], 1), ROCK, at(r).x, ground.landHeight(at(r).x, at(r).z) + r[2] * 0.3, at(r).z);
   finished = false;
+  // The ice bridge: flat sea ice lying on the water, with broken chunks pushed up along both edges
+  let seed = 11;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  add(seaIce(ice, random), FROST);
+  for (const rail of ice.rails) {
+    rail.forEach((p, i) => {
+      const r = 0.13 + random() * 0.2;
+      if (i % 2 && r < 0.24) return;
+      add(new THREE.DodecahedronGeometry(r, 0), FROST, p.x, over(ice, r * 0.3)(p), p.z).rotation.set(random() * 6, random() * 6, 0);
+    });
+  }
   // The puffins' cliff, with turf on top
   const cliff = new THREE.Shape(ground.cliff.pts.map((p) => new THREE.Vector2(p.x, -p.z)));
-  add(new THREE.ExtrudeGeometry(cliff, { depth: LEVEL.cliff.height + 0.3, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK, 0, -0.3, 0);
+  add(new THREE.ExtrudeGeometry(cliff, { depth: LEVEL.cliff.height + 1.8, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK, 0, -1.8, 0);
   add(new THREE.ShapeGeometry(cliff).rotateX(-Math.PI / 2), LEAF, 0, LEVEL.cliff.height + 0.01, 0);
   // What the otters need: logs over the stream and a den
   for (const e of LEVEL.enclosures) {
@@ -99,7 +152,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     }
     for (const l of ('ledges' in e && e.ledges) || []) {
       const shape = new THREE.Shape(l.pts.map(at).map((p) => new THREE.Vector2(p.x, -p.z)));
-      add(new THREE.ExtrudeGeometry(shape, { depth: l.h + 0.3, bevelEnabled: false }).rotateX(-Math.PI / 2), ICE, 0, -0.3, 0);
+      add(new THREE.ExtrudeGeometry(shape, { depth: l.h + 1.8, bevelEnabled: false }).rotateX(-Math.PI / 2), e.land === 'snow' ? ICE : ROCK, 0, -1.8, 0);
     }
     if ('den' in e && e.den) {
       const p = at(e.den);

@@ -118,7 +118,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
   const rocks: Record<'rock_a' | 'rock_b' | 'rock_c', Spot[]> = { rock_a: [], rock_b: [], rock_c: [] };
   for (const r of ground.enclosures.flatMap((e) => (e.land === 'snow' ? [] : e.rocks))) {
-    rocks[random() < 0.6 ? 'rock_a' : 'rock_b'].push({ x: r.x, y: ground.landHeight(r.x, r.z) + r.r * 0.1, z: r.z, turn: random() * 6, size: r.r });
+    rocks[random() < 0.6 ? 'rock_a' : 'rock_b'].push({ x: r.x, y: Math.max(ground.landHeight(r.x, r.z) + r.r * 0.1, WATER_Y - r.r * 0.3), z: r.z, turn: random() * 6, size: r.r });
   }
   for (const r of LEVEL.shoreRocks) {
     const p = at(r);
@@ -182,29 +182,30 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   line(new THREE.Vector3(boatAt.x + 1.2, WATER_Y + 0.5, boatAt.z + 0.3), new THREE.Vector3(ground.docks[0].minX - 0.02, 0.45, ground.docks[0].minZ + 0.2), 0.12, 0.022);
 
   // --- Boardwalk ---
+  const walk = ground.crossings[0];
   const planks: Spot[] = [];
   let along = 0;
   let next = 0.1;
-  for (let i = 1; i < ground.board.length; i++) {
-    const a = ground.board[i - 1];
-    const b = ground.board[i];
+  for (let i = 1; i < walk.line.length; i++) {
+    const a = walk.line[i - 1];
+    const b = walk.line[i];
     const len = Math.hypot(b.x - a.x, b.z - a.z);
     while (next < along + len) {
       const k = (next - along) / len;
-      const y = ground.boardHeight(next);
+      const y = walk.height(next);
       planks.push({ x: a.x + (b.x - a.x) * k, y: y + (random() - 0.5) * 0.015, z: a.z + (b.z - a.z) * k, turn: Math.atan2(b.x - a.x, b.z - a.z) + (random() - 0.5) * 0.03, size: [LEVEL.boardwalk.w + 0.1 + random() * 0.08, 1, 1] });
       next += 0.285;
     }
     along += len;
   }
   many('plank', planks);
-  for (const rail of ground.rails) {
+  for (const rail of walk.rails) {
     let run = 0;
     let last: THREE.Vector3 | null = null;
     rail.forEach((p, i) => {
       if (i) run += Math.hypot(p.x - rail[i - 1].x, p.z - rail[i - 1].z);
       if (i % 4 && i !== rail.length - 1) return;
-      const y = ground.boardHeight(Math.min(run, along) * (along / Math.max(along, run)));
+      const y = walk.height(Math.min(run, along) * (along / Math.max(along, run)));
       posts.push({ x: p.x, y: y - 0.05, z: p.z, turn: random() * 6, size: 0.95 });
       const here = new THREE.Vector3(p.x, y + 0.56, p.z);
       if (last) line(last, here, 0.07);
