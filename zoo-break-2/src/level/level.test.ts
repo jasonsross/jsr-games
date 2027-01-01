@@ -6,51 +6,42 @@ import { Nav } from './Nav';
 const ground = new Ground();
 const onFoot = new Nav(ground, 0.46);
 const swimming = new Nav(ground, 0.46, true);
-ground.bridgeDown = true;
-const bridged = new Nav(ground, 0.46);
-ground.bridgeDown = false;
 const start = at(LEVEL.start);
 const net = at(LEVEL.lighthouse.net.foot);
-const dock = at([25.1, 30]);
-const island = at(LEVEL.bridge.lever);
-const pier = at([45, 30]);
+const dock = at([25.1, 34.8]);
+const landing = at([22.4, 46]);
 const cliff = at(LEVEL.cliff.net.foot);
 const exit = at(LEVEL.gates.exit);
 const where = (p: { x: number; z: number }) => `${(p.x + ground.halfX).toFixed(1)}, ${(ground.halfZ - p.z).toFixed(1)}`;
 
 describe('Rocky Coast', () => {
-  it('can be finished: net, dock, swim to the island and pier, over the bridge to the cliff and gate', () => {
-    expect(onFoot.walk(start, net)).toBeLessThan(40);
-    expect(onFoot.walk(net, dock)).toBeLessThan(18);
-    expect(swimming.walk(dock, island)).toBeLessThan(16);
-    expect(swimming.walk(island, pier)).toBeLessThan(18);
-    expect(bridged.walk(pier, cliff)).toBeLessThan(55);
-    expect(bridged.walk(cliff, exit)).toBeLessThan(50);
+  it('can be finished: to the net and dock, swim over, then to the cliff and gate', () => {
+    expect(onFoot.walk(start, net)).toBeLessThan(45);
+    expect(onFoot.walk(net, dock)).toBeLessThan(20);
+    expect(swimming.walk(dock, landing)).toBeLessThan(20);
+    expect(onFoot.walk(landing, cliff)).toBeLessThan(30);
+    expect(onFoot.walk(cliff, exit)).toBeLessThan(65);
   });
 
-  it('needs the penguin for the island, and the bridge for the far side', () => {
-    expect(onFoot.walk(start, island)).toBe(Infinity);
+  it('needs the penguin: nobody gets to the far side on foot', () => {
+    expect(onFoot.walk(start, landing)).toBe(Infinity);
     expect(onFoot.walk(start, exit)).toBe(Infinity);
-    expect(swimming.walk(start, exit)).toBe(Infinity);
   });
 
   it('has every path and place to stop open to walk, with no way into an enclosure', () => {
-    ground.bridgeDown = true;
-    const all = new Nav(ground, 0.46, true);
-    ground.bridgeDown = false;
-    const reach = all.distances(start);
+    const reach = swimming.distances(start);
     const spots = [...LEVEL.safeSpots, ...LEVEL.spots, ...LEVEL.docks.map((d) => [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2])].map(at);
     for (const p of [...spots, ...LEVEL.paths.flatMap((l) => curve(l.pts, false, 2))]) {
-      if (Math.abs(p.z) < ground.halfZ - 1) expect(all.walk(p, start), where(p)).toBeLessThan(140);
+      if (Math.abs(p.z) < ground.halfZ - 1) expect(swimming.walk(p, start), where(p)).toBeLessThan(180);
     }
     expect([...reach].filter((d) => d < Infinity).length).toBeGreaterThan(5000);
     for (const e of LEVEL.enclosures) expect(ground.isEnclosed(at(e.rocks[0]).x, at(e.rocks[0]).z)).toBe(true);
   });
 
   it('lets you cross the boardwalk and go round every enclosure', () => {
-    const mid = at([34.9, 15.7]);
-    expect(onFoot.walk(at([35, 6.4]), mid)).toBeLessThan(12);
-    expect(onFoot.walk(mid, at([36.9, 24.4]))).toBeLessThan(12);
+    const mid = at([34.9, 18.1]);
+    expect(onFoot.walk(at([35, 7.5]), mid)).toBeLessThan(12);
+    expect(onFoot.walk(mid, at([36.9, 28.2]))).toBeLessThan(12);
     expect(ground.height(mid.x, mid.z)).toBeCloseTo(LEVEL.boardwalk.height + 0.03, 2);
   });
 
@@ -69,7 +60,7 @@ describe('Rocky Coast', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const p = { ...start };
     for (let i = 0; i < 60000; i++) {
-      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 15.7]), at([11.8, 7.6])][(i / 200) % 4]);
+      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 18.1]), at([11.8, 8.8])][(i / 200) % 4]);
       const dir = Math.floor(i / 40) * 2.4 + random();
       ground.move(p, Math.sin(dir) * 0.15, Math.cos(dir) * 0.15, 0.46, false);
       if (ground.isWater(p.x, p.z) || ground.isEnclosed(p.x, p.z) || ground.climbs.some((c) => c.rock.contains(p.x, p.z))) {

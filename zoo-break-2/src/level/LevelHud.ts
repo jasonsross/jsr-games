@@ -4,7 +4,6 @@ import { ANIMAL_ROSTER, type AnimalId } from '../types';
 export const PICTURE = {
   lighthouse: '<svg viewBox="0 0 40 40"><path d="M14 36 17 14h6l3 22z" fill="#fff"/><path d="m16.400 18-.8 6h8.800l-.8-6zM15 29l-.9 7h11.800L25 29z" fill="#d9412f"/><path d="M17 8h6v6h-6z" fill="#ffd54a"/><path d="M15 8 20 3l5 5z" fill="#d9412f"/><path d="M27 10l9-4v9zM13 10 4 6v9z" fill="#ffd54a" opacity=".75"/></svg>',
   lever: '<svg viewBox="0 0 40 40"><path d="M6 28h28v7H6z" fill="#4a4640"/><path d="m19 28 8-17" stroke="#4a4640" stroke-width="4"/><circle cx="28" cy="9" r="6" fill="#e5482f"/></svg>',
-  bridge: '<svg viewBox="0 0 40 40"><path d="M2 31q4-4 9 0t9 0 9 0 9 0v6H2z" fill="#58aacb"/><path d="M3 23q17-13 34 0v5q-17-13-34 0z" fill="#a8753f"/><path d="M6 21v-8m9 4V9m10 8V9m9 12v-8M5 13q15-9 30 0" fill="none" stroke="#7a5230" stroke-width="2.400"/></svg>',
   key: '🔑',
   gate: '<svg viewBox="0 0 40 40"><path d="M5 35V9h5v26zm25 0V9h5v26z" fill="#8a6a4b"/><path d="M12 35V16q8-9 16 0v19M16 35V13m4 22V11m4 24V13" fill="none" stroke="#f0b429" stroke-width="2.600"/></svg>',
 } as const;

@@ -64,12 +64,6 @@ export class Ground {
   }));
   readonly rock = this.climbs[0].rock;
   readonly cliff = this.climbs[1].rock;
-  readonly quay = LEVEL.quay.map((q) => curve(q));
-  /** The part of the bridge that lifts. */
-  readonly bridge = box(LEVEL.bridge.x - LEVEL.bridge.w / 2, LEVEL.bridge.from, LEVEL.bridge.x + LEVEL.bridge.w / 2, LEVEL.bridge.to, false);
-  bridgeDown = false;
-  /** The raised bridge stands across its gap in the harbour wall. */
-  private readonly bridgeWall: Wall = { a: { x: this.bridge.minX, z: this.bridge.minZ }, b: { x: this.bridge.maxX, z: this.bridge.minZ }, r: 0.25 };
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
   readonly docks = LEVEL.docks.map((d) => box(d[0], d[1], d[2], d[3], false));
   readonly board = curve(LEVEL.boardwalk.pts);
@@ -96,7 +90,6 @@ export class Ground {
     const half = LEVEL.boardwalk.w / 2;
     for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => this.boardAt(x, z).d > half + 0.15);
     for (const c of this.climbs) this.addWall(c.rock.pts, true, 0.2);
-    for (const q of this.quay) this.addWall(q, false, 0.25);
     for (const r of LEVEL.ropes) this.addWall(r.map(at), false, 0.1);
     const [s0, s1] = LEVEL.seats.map(at);
     this.walls.push({ a: s0, b: s1, r: 0.55 });
@@ -174,7 +167,6 @@ export class Ground {
   /** What feet stand on. */
   height(x: number, z: number): number {
     if (this.docks.some((d) => inBox(d, x, z))) return 0.06;
-    if (this.bridgeDown && inBox(this.bridge, x, z)) return 0.06;
     for (const c of this.climbs) if (c.rock.contains(x, z)) return c.height;
     const b = this.boardAt(x, z);
     if (b.d < LEVEL.boardwalk.w / 2 && b.along > 0 && b.along < this.boardLength) return this.boardHeight(b.along);
@@ -221,7 +213,7 @@ export class Ground {
   private pushOut(pos: P, r: number): void {
     for (let pass = 0; pass < 2; pass++) {
       for (const c of this.rounds) this.pushFrom(pos, c.x, c.z, c.r + r);
-      for (const w of this.bridgeDown ? this.walls : [...this.walls, this.bridgeWall]) {
+      for (const w of this.walls) {
         const hit = distToSegment(pos.x, pos.z, w.a, w.b);
         if (hit.d < w.r + r) this.pushFrom(pos, hit.x, hit.z, w.r + r);
       }

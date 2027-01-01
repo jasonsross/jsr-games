@@ -46,7 +46,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
-  plain.group.remove(plain.key, plain.lighthouse, plain.lever, plain.penDoor, plain.bridge, ...plain.flags);
+  plain.group.remove(plain.key, plain.lighthouse, plain.lever, plain.penDoor, ...plain.flags);
   const random = dice(11);
 
   const put = (n: Name, x: number, y: number, z: number, turn = 0, size = 1, parent: THREE.Object3D = group) => {
@@ -89,8 +89,8 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   // --- Land and water ---
   const cover = paintCover(ground);
   group.add(buildLand(ground, landMaterial(cover, grassTex, sandTex)));
-  const boatAt = at([21.4, 31.6]);
-  const buoys = [[29.4, 32.6], [14.6, 33], [38.6, 31.6], [49, 33], [8, 32.4]].map(at);
+  const boatAt = at([20.8, 36.4]);
+  const buoys = [[28.6, 39], [14.6, 39], [38.6, 37.4], [48.6, 41], [7, 39], [36.4, 44], [24, 41.6]].map(at);
   const standing = [
     ...ground.docks.flatMap((d) => [[d.minX, d.minZ], [d.maxX, d.minZ], [d.minX, d.maxZ], [d.maxX, d.maxZ]].map(([x, z]) => ({ x, z, r: 0.2 }))),
     ...LEVEL.shoreRocks.map((r) => ({ ...at(r), r: r[2] * 0.85 })),
@@ -158,7 +158,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
 
   // --- Harbour ---
   for (const d of ground.docks) {
-    const o = put('dock', (d.minX + d.maxX) / 2, 0, (d.minZ + d.maxZ) / 2);
+    const o = put('dock', (d.minX + d.maxX) / 2, 0, (d.minZ + d.maxZ) / 2, d.maxZ < at(LEVEL.island.at).z ? Math.PI : 0);
     o.scale.set((d.maxX - d.minX) / 2.2, 1, (d.maxZ - d.minZ) / 2.6);
   }
   const boat = put('boat', boatAt.x, WATER_Y + 0.1, boatAt.z, 1.85);
@@ -236,15 +236,6 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
   for (const z of [-0.85, 0.85]) put('post', penDoor.position.x, -0.15, penDoor.position.z + z, 0, 1.7);
   group.add(penDoor);
-  // The lifting half of the bridge, hinged at the far wall
-  const bridge = new THREE.Group();
-  bridge.position.set(at([LEVEL.bridge.x, 0]).x, -0.04, ground.bridge.minZ);
-  boards(Array.from({ length: 15 }, (_, i) => [0, 0.1, 0.15 + i * 0.285, LEVEL.bridge.w, 1, 0]), bridge);
-  for (const x of [-0.95, 0.95]) {
-    const beam = put('plank', x, 0.02, 2.1, Math.PI / 2, 1, bridge);
-    beam.scale.set(4.1, 1.6, 0.6);
-  }
-  group.add(bridge);
   // Seats facing the sea lions, each row higher than the one in front
   const [s0, s1] = LEVEL.seats.map(at);
   for (let row = 0; row < 3; row++) {
@@ -257,7 +248,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     put('crate', c.x, 0, c.z, (random() - 0.5) * 0.25, 1.12);
     if (i % 2 === 0) put('barrel', c.x + 0.05, 0.99, c.z, random() * 6, 0.62);
   });
-  const ring = at([28.8, 29.2]);
+  const ring = at([28.8, 33.8]);
   put('lifebuoy', ring.x, -0.05, ring.z + 0.5, 0.15, 1.05);
 
   // --- Plants ---
@@ -270,7 +261,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   };
   const pens = ground.enclosures;
   const plants: Record<'grass' | 'marram' | 'thrift' | 'daisy' | 'starfish' | 'shell' | 'rock_c', Spot[]> = { grass: [], marram: [], thrift: [], daisy: [], starfish: [], shell: [], rock_c: rocks.rock_c };
-  const tries = light ? 5200 : 11000;
+  const tries = (light ? 2.6 : 5.4) * LEVEL.size[0] * LEVEL.size[1];
   for (let i = 0; i < tries; i++) {
     const x = (random() - 0.5) * (LEVEL.size[0] - 1.4);
     const z = (random() - 0.5) * (LEVEL.size[1] - 1.4);
@@ -377,7 +368,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   });
 
   return {
-    group, lever, key, bridge, bridgeLever: plain.bridgeLever, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, lever, key, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
     update(time) {
       clock.value = time;
       glow.scale.setScalar(2.1 + Math.sin(time * 2.2) * 0.35);

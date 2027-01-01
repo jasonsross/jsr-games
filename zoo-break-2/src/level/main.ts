@@ -72,13 +72,13 @@ async function start(): Promise<void> {
   const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
   const fill = document.getElementById('loader-fill')!;
   let done = 0;
-  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 8) * 100}%`), v));
+  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 10) * 100}%`), v));
   const [monkey, penguin, otter, peel, ...keepers] = await Promise.all([
     counted(load('monkey', ANIMAL_ROSTER.monkey.targetHeight)),
     counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight)),
     counted(load('otter', 0.95)),
     counted(loader.loadAsync('./models/courtyard/banana_peel.glb').then((g) => g.scene as THREE.Object3D)),
-    ...['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female'].map((k) => counted(load(k, KEEPER_HEIGHT_M))),
+    ...['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper'].map((k) => counted(load(k, KEEPER_HEIGHT_M))),
   ] as const);
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
@@ -101,7 +101,7 @@ async function start(): Promise<void> {
       orbit.update();
     }
     // Shadows over the whole level, instead of sharper ones near the player.
-    const half = on ? 40 : 19;
+    const half = on ? 48 : 19;
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: on ? 140 : 60 });
     sun.shadow.camera.updateProjectionMatrix();
   };
@@ -251,10 +251,7 @@ async function start(): Promise<void> {
   let drawn = false;
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
-  const wasDown = ground.bridgeDown;
-  ground.bridgeDown = true;
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  ground.bridgeDown = wasDown;
   Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);

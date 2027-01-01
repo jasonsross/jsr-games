@@ -84,21 +84,6 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   }
   for (const r of LEVEL.shoreRocks) add(new THREE.DodecahedronGeometry(r[2], 1), ROCK, at(r).x, ground.landHeight(at(r).x, at(r).z) + r[2] * 0.3, at(r).z);
   finished = false;
-  // The harbour wall on the far side, too high to get out of the water
-  for (const q of ground.quay) {
-    add(ribbon(q, false, 0.25, () => -1.4, 1.65), GREY);
-    add(ribbon(q, false, 0.05, () => 0.75, 0.1), WOOD);
-    q.forEach((p, i) => i % 5 === 0 && add(box(0.16, 0.7, 0.16), WOOD, p.x, 0.2, p.z));
-  }
-  // The lifting half of the bridge, hinged at the far wall
-  const b = ground.bridge;
-  const long = b.maxZ - b.minZ;
-  const bridge = new THREE.Group();
-  bridge.position.set((b.minX + b.maxX) / 2, -0.08, b.minZ);
-  add(box(b.maxX - b.minX, 0.14, long), WOOD, 0, 0, long / 2, bridge);
-  for (const side of [-1, 1]) add(box(0.14, 0.45, long), DARK, side * (LEVEL.bridge.w / 2 - 0.07), 0.1, long / 2, bridge);
-  for (const side of [-1, 1]) add(box(0.5, 2.2, 0.5), RED, bridge.position.x + side * (LEVEL.bridge.w / 2 + 0.3), 0, b.minZ);
-  group.add(bridge);
   // The puffins' cliff, with turf on top
   const cliff = new THREE.Shape(ground.cliff.pts.map((p) => new THREE.Vector2(p.x, -p.z)));
   add(new THREE.ExtrudeGeometry(cliff, { depth: LEVEL.cliff.height + 0.3, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK, 0, -0.3, 0);
@@ -140,8 +125,8 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   if (!rest || c) group.add(net);
   });
 
-  const makeLever = (m: number[], y: number) => {
-  const l = at(m);
+  const y = LEVEL.lighthouse.height;
+  const l = at(LEVEL.lighthouse.lever);
   add(box(0.6, 0.3, 0.45), BLACK, l.x, y, l.z);
   const lever = new THREE.Group();
   lever.position.set(l.x, y + 0.25, l.z);
@@ -149,11 +134,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   add(new THREE.SphereGeometry(0.19, 16, 12), RED, 0, 1, 0, lever);
   lever.rotation.z = 0.6;
   group.add(lever);
-  return lever;
-  };
-  const lever = makeLever(LEVEL.lighthouse.lever, LEVEL.lighthouse.height);
   finished = false;
-  const bridgeLever = makeLever(LEVEL.bridge.lever, 0.1);
 
   // The door of the penguins' enclosure, on the side nearest the lighthouse
   const pen = ground.enclosures[0].wall.pts;
@@ -168,7 +149,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     add(new THREE.IcosahedronGeometry(0.55 + tree[2] * 0.55, 1), LEAF, p.x, 1.1 + tree[2] * 0.5, p.z);
   }
   finished = false;
-  const roofs = { cafe: '#d98b5f', shop: '#dcb254', keepers: '#8fa6ae' } as Record<string, string>;
+  const roofs = { cafe: '#d98b5f', shop: '#dcb254', keepers: '#8fa6ae', kiosk: '#d9776b' } as Record<string, string>;
   for (const b of LEVEL.buildings) {
     const p = at(b.at);
     add(box(b.size[0], 1.7, b.size[1]), WHITE, p.x, 0, p.z);
@@ -215,5 +196,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     return f;
   });
 
-  return { group, lever, key, bridge, bridgeLever, exitGate, penDoor, flags, lighthouse, update: () => {} };
+  return { group, lever, key, exitGate, penDoor, flags, lighthouse, update: () => {} };
 }
