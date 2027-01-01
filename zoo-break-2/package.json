@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test": "vitest run",
+    "playtest": "node tools/playtest.mjs",
     "assets": "node tools/check-assets.mjs",
     "rebuild": "node tools/rebuild.mjs",
     "build": "tsc --noEmit && vite build",

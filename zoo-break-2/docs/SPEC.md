@@ -122,7 +122,7 @@ Noted, not agreed.
 
 Warm storybook diorama, in the spirit of *Link's Awakening* and *Captain Toad*. Target image: [`art/references/levels/courtyard.jpg`](../art/references/levels/courtyard.jpg) (Drive: `option-c-zoo-ref.jpg`).
 
-- Fixed angled camera, about 35° down and turned 45°.
+- Fixed camera looking north, 38° down.
 - Curved cobble paths with rounded curbs; grass and soil that blend together.
 - Uneven clusters of plants, never even rows or bare lawn.
 - Each park has its own time of day: morning, midday, golden afternoon, twilight.
@@ -131,20 +131,7 @@ Warm storybook diorama, in the spirit of *Link's Awakening* and *Captain Toad*. 
 
 ## How levels are built
 
-| Layer | What it is | Repetition |
-|---|---|---|
-| Ground | Paths, grass, banks, pond shapes | Unique to each level |
-| Kit | Fence, wall, boardwalk and curb pieces that snap together | Reused freely |
-| Hero props | Fountain, bridge, gate | A few per level |
-| Scatter | Grass, flowers, pebbles | Placed by rules |
-
-One layout file per level (`art/levels/<level>.json`) is the single description of the place: paths, water, enclosures, keepers' routes, levers, keys. The game works out the land, what's solid and who can stand where from it (`src/level/`), then shows it as plain blocks (`blocks.ts`) or finished (`finished.ts`). Both use the same file, so moving a path moves everything with it. `npm test` checks that the level can be finished, nothing is cut off, and keepers never get stuck.
-
-**Avoiding a copy-paste look**
-- 3 oaks and 3–4 bushes, each varied in rotation, size and tint.
-- Hide joins with grass and flowers.
-- Matching lamps and fence panels are fine.
-- Draw repeated objects as one batch (instancing).
+The steps, rules, checks and lessons are in [LEVELS.md](LEVELS.md). In short: one layout file describes the place; the game works out land, water and what's solid from it, and shows it as plain blocks or finished art. Moving a path moves everything with it.
 
 **Made in Blender or live in the game?**
 
@@ -155,7 +142,7 @@ One layout file per level (`art/levels/<level>.json`) is the single description 
 | Soft contact shading, baked in | Sun shadows |
 | Lamps, gates, keys | Glow, opening, sparkles, splashes |
 
-Blender marks where water goes; the game animates it. Phones get a lighter version.
+Blender marks where water goes; the game animates it. Phones get the same detail as computers until one shows it's too slow.
 
 ## Technology
 
@@ -167,7 +154,7 @@ Blender marks where water goes; the game animates it. Phones get a lighter versi
 
 ```
 zoo-break-2/
-  docs/          this spec, the pipeline, the asset list
+  docs/          this spec, how to build levels, the asset pipeline, the asset list
   art/
     assets.json  every model: source, state, notes
     references/  concept images needed for level work
@@ -175,7 +162,7 @@ zoo-break-2/
       legacy/    superseded scripts, for reference
     fixes/       hand-made repairs, such as a repainted texture
     raw/         raw downloads (not in git; originals are in Drive)
-  tools/         asset checks and repairs
+  tools/         asset checks and repairs, layout tools, automatic play-throughs
   public/        finished models and textures the game loads
   src/           game code
 ```

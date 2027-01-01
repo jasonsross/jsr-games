@@ -1,0 +1,79 @@
+// Plays and photographs a level in a real browser, without anyone at the keys.
+//
+//   npm run playtest                       play it through: every key, the lever, the gate
+//   npm run playtest keepers               getting caught, keepers' rounds, chases
+//   npm run playtest stroll                walk everywhere in ?finished
+//   npm run playtest look 30,8 41,75       stand here and here, and take the game's own picture
+//   npm run playtest map                   the whole level from above
+//   npm run playtest hidden                what hides the player, and where
+//   npm run playtest models lamp table     these models side by side
+//   add --finished or --blocks to choose the view
+//
+// Pictures go to art/_previews/playtest. Needs Playwright with Chromium (`npm i -g playwright`).
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const root = path.resolve(import.meta.dirname, '..');
+const out = path.join(root, 'art/_previews/playtest');
+fs.mkdirSync(out, { recursive: true });
+const args = process.argv.slice(2);
+const view = args.includes('--blocks') ? '?blocks' : args.includes('--finished') ? '?finished' : '';
+const [name = 'play', ...rest] = args.filter((a) => !a.startsWith('--'));
+const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
+
+const vite = await createServer({ root, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+await vite.listen();
+const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
+let failed = false;
+page.on('pageerror', (e) => ((failed = true), console.log('PAGE ERROR', e.message)));
+page.on('console', (m) => m.type() === 'error' && ((failed = true), console.log('ERROR', m.text().slice(0, 400))));
+const shot = async (file) => {
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(out, `${file}.png`) });
+  console.log(`picture: art/_previews/playtest/${file}.png`);
+};
+try {
+  const script = await import(`./playtest/${name}.mjs`);
+  if (script.needsLevel !== false) {
+    await page.goto(`${url}/rocky-coast.html${view || script.view || ''}`);
+    await page.waitForFunction(() => window.__LEVEL__, null, { timeout: 40000 });
+    await page.evaluate(() => {
+      const L = window.__LEVEL__;
+      L.auto = true;
+      L.push = (x, z) => Object.assign(L.stick, { x, y: z });
+      L.wait = (s) => { for (let i = 0; i < s * 60; i++) L.frame(1 / 60); };
+      /** Walks to a place on the map by pushing the stick, going round things as a player would. */
+      L.go = (m, max = 60, stop = () => false) => {
+        const g = L.game;
+        const t = L.at(m);
+        const field = L.nav(g.animal).distances(t);
+        let s = 0;
+        while (s < max && !stop() && Math.hypot(g.pos.x - t.x, g.pos.z - t.z) >= 0.35) {
+          const a = L.nav(g.animal).next(g.pos, t, field);
+          const [dx, dz] = [a.x - g.pos.x, a.z - g.pos.z];
+          const l = Math.hypot(dx, dz) || 1;
+          L.push(dx / l, dz / l);
+          L.frame(1 / 60);
+          s += 1 / 60;
+          if (g.trap) g.wriggle();
+        }
+        L.push(0, 0);
+        return { seconds: +s.toFixed(1), at: L.map(g.pos), caught: g.caught };
+      };
+      L.map = (p) => [+(p.x + L.LEVEL.size[0] / 2).toFixed(1), +(L.LEVEL.size[1] / 2 - p.z).toFixed(1)];
+      L.put = (m) => { const p = L.at(m); L.game.pos.x = p.x; L.game.pos.z = p.z; L.game.focus.copy(L.game.pos); };
+    });
+  }
+  if ((await script.default({ page, run: (f, a) => page.evaluate(f, a), shot, args: rest, url })) === false) failed = true;
+} catch (e) {
+  failed = true;
+  console.log(e);
+}
+await browser.close();
+await vite.close();
+process.exit(failed ? 1 : 0);
