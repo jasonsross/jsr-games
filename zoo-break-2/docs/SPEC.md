@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), and its harbour corner has a first finished look (`rocky-coast.html?corner`). Both are waiting for review. **Next:** the lighthouse, buildings and animals side by side.
+**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), and the first finished look can be walked around (`rocky-coast.html?finished`; buildings, gates and outer walls are still plain). Both have a free camera: the 🎥 button or C. Both are waiting for review. **Next:** the lighthouse, buildings and animals side by side.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 

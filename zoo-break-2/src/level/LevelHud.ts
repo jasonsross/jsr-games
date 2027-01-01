@@ -17,6 +17,7 @@ export interface HudEvents {
   wriggle: () => void;
   pause: (on: boolean) => void;
   restart: () => void;
+  freeCamera: () => void;
   volume: (v: number) => void;
 }
 
@@ -35,6 +36,8 @@ export class LevelHud {
       `<div class="lv off" data-id="all">
         <div class="lv-top"><div class="lv-pill" data-id="nets" aria-label="Times caught"><i></i><i></i><i></i></div><div class="lv-pill" data-id="key" aria-label="Key">🔑</div></div>
         <button class="lv-round lv-pause" data-id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M11 9h6v22h-6zM23 9h6v22h-6z" fill="#3a2a16"/></svg></button>
+        <button class="lv-round lv-free" data-id="free" aria-label="Free camera">🎥</button>
+        <div class="lv-help">Drag to turn · right-drag or two fingers to move · scroll or pinch to zoom</div>
         <div class="lv-goal" data-id="goal"><b data-id="goalArrow"></b><span data-id="goalPic"></span></div>
         <button class="lv-bubble off" data-id="bubble" aria-label="Switch animal"></button>
         <div class="lv-stick" data-id="stick" aria-hidden="true"><i></i></div>
@@ -64,6 +67,10 @@ export class LevelHud {
     // On release: opening on touch would let the same tap choose the card that appears under the finger.
     e.swap.onclick = on.openPicker;
     press('net', on.wriggle);
+    e.free.onclick = () => {
+      on.freeCamera();
+      e.free.blur();
+    };
     e.pauseBtn.onclick = () => on.pause(true);
     e.resume.onclick = () => on.pause(false);
     e.again.onclick = e.again2.onclick = () => on.restart();
@@ -197,6 +204,13 @@ export class LevelHud {
   }
   closePicker(): void {
     show(this.el.picker, false);
+  }
+
+  /** Clears the screen for looking around. */
+  setFree(on: boolean): void {
+    this.el.all.classList.toggle('free', on);
+    this.el.free.setAttribute('aria-label', on ? 'Back to the game' : 'Free camera');
+    this.el.free.textContent = on ? '✕' : '🎥';
   }
 
   setPaused(on: boolean): void {

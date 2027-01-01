@@ -49,3 +49,7 @@
 .lv-leaves.go { animation: lv-sweep 1s ease-in-out; }
 @keyframes lv-sweep { 0%, 100% { clip-path: circle(0 at 50% 50%); } 40%, 60% { clip-path: circle(110% at 50% 50%); } }
 @media (prefers-reduced-motion: reduce) { .lv * { animation-duration: 2s !important; } .lv-leaves.go { animation-duration: 1s !important; } }
+.lv-free { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 64px); right: max(14px, env(safe-area-inset-right)); width: 52px; height: 52px; font-size: 24px !important; }
+.lv.free > :not(.lv-free, .lv-help, .lv-leaves) { display: none !important; }
+.lv-help { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: 86vw; box-sizing: border-box; padding: 9px 18px; border-radius: 20px; background: #fffaebe0; font-size: 15px; font-weight: 500; text-align: center; display: none; }
+.lv.free .lv-help { display: block; }

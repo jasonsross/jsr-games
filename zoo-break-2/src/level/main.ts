@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SoundFX } from '../audio/SoundFX';
 import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/CharacterController';
@@ -60,7 +61,8 @@ async function start(): Promise<void> {
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 120);
+  const look = new THREE.Vector3();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 220);
 
   const sfx = new SoundFX();
   const volume = Number(localStorage.getItem('zb2_volume') ?? 0.7);
@@ -81,13 +83,31 @@ async function start(): Promise<void> {
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  // ?corner: a stroll round the harbour in the finished look, with both animals and no keepers.
-  const corner = new URLSearchParams(location.search).has('corner');
-  const scenery = corner ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
+  // ?finished: walk round the whole level in the finished look, with both animals and no keepers.
+  const query = new URLSearchParams(location.search);
+  const finished = query.has('finished') || query.has('corner');
+  const scenery = finished ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
   let game: Game;
+  const orbit = new OrbitControls(camera, canvas);
+  Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });
+  /** Free camera: look at the level from anywhere. The level carries on, but nobody chases you. */
+  const setFree = (on: boolean) => {
+    if (on && (game.busy || game.paused || picking)) return;
+    orbit.enabled = game.hidden = on;
+    hud.setFree(on);
+    hud.stick.x = hud.stick.y = 0;
+    if (on) {
+      orbit.target.copy(look);
+      orbit.update();
+    }
+    // Shadows over the whole level, instead of sharper ones near the player.
+    const half = on ? 34 : 19;
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: on ? 130 : 60 });
+    sun.shadow.camera.updateProjectionMatrix();
+  };
   let picking = false;
   const setPicking = (on: boolean) => {
-    if (on && (game.paused || game.won || game.team.length < 2)) return;
+    if (on && (orbit.enabled || game.paused || game.won || game.team.length < 2)) return;
     picking = on;
     if (on) hud.openPicker(game.team, game.animal, (id) => game.canPlay(id));
     else hud.closePicker();
@@ -104,10 +124,11 @@ async function start(): Promise<void> {
     closePicker: () => setPicking(false),
     pick: (id) => (setPicking(false), game.switchTo(id)),
     wriggle: () => game.wriggle(),
+    freeCamera: () => setFree(!orbit.enabled),
     pause: setPaused,
     restart: () => {
       hud.setPaused(false);
-      game.restart(corner ? [22, 26.3] : LEVEL.start);
+      game.restart();
       game.paused = false;
     },
     volume: (v) => {
@@ -115,9 +136,8 @@ async function start(): Promise<void> {
       localStorage.setItem('zb2_volume', String(v));
     },
   });
-  game = new Game(ground, scenery, { monkey, penguin }, otter, corner ? [] : keepers, peel, hud, sfx, corner ? { stroll: true, bounds: [14, 18.9, 30, 33.7] } : {});
-  if (corner) {
-    game.restart([22, 26.3]);
+  game = new Game(ground, scenery, { monkey, penguin }, otter, finished ? [] : keepers, peel, hud, sfx, finished ? { stroll: true } : {});
+  if (finished) {
     hud.hideScore();
   }
   scene.add(game.group);
@@ -129,11 +149,13 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', resize);
   resize();
-  hud.ready(pictures, volume, `<a href="./rocky-coast.html${corner ? '' : '?corner'}">${corner ? 'The whole level in plain blocks' : 'The finished harbour corner'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  hud.ready(pictures, volume, `<a href="./rocky-coast.html${finished ? '' : '?finished'}">${finished ? 'The whole level in plain blocks' : 'Walk round the finished look'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
     sfx.unlock();
+    if (orbit.enabled && e.code === 'Escape') return setFree(false);
+    if (e.code === 'KeyC' && !e.repeat) return setFree(!orbit.enabled);
     if (e.code === 'Escape') return picking ? setPicking(false) : setPaused(!game.paused);
     if (picking) {
       if (e.code === 'Tab') e.preventDefault();
@@ -146,6 +168,10 @@ async function start(): Promise<void> {
     if (game.paused) return;
     if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
     if (e.repeat) return;
+    if (orbit.enabled) {
+      keys.add(e.code);
+      return;
+    }
     if (e.code === 'Space') game.act();
     else if (e.code === 'Tab' || e.code === 'KeyQ') setPicking(true);
     keys.add(e.code);
@@ -154,7 +180,6 @@ async function start(): Promise<void> {
   addEventListener('blur', () => keys.clear());
 
   const held = (...codes: string[]) => Number(codes.some((c) => keys.has(c)));
-  const look = new THREE.Vector3();
   const v = new THREE.Vector3();
   const onScreen = (x: number, y: number, z: number) => {
     v.set(x, y, z).project(camera);
@@ -175,10 +200,6 @@ async function start(): Promise<void> {
     const maxX = Math.max(0, ground.halfX + 1 - wide);
     look.x += (THREE.MathUtils.clamp(game.focus.x, -maxX, maxX) - look.x) * Math.min(1, dt * 5);
     look.z += (THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5) - look.z) * Math.min(1, dt * 5);
-    if (corner) {
-      look.x = THREE.MathUtils.clamp(look.x, -3.5, 4.5);
-      look.z = THREE.MathUtils.clamp(look.z, -6, 0.5);
-    }
     look.y = 0.5;
     camera.position.copy(look).addScaledVector(CAMERA, zoom);
     camera.lookAt(look);
@@ -187,14 +208,31 @@ async function start(): Promise<void> {
   };
   aim(1e3);
 
+  /** Keys slide the free camera along the ground, faster from further away. */
+  const fly = (dt: number, mx: number, mz: number) => {
+    const away = camera.position.clone().sub(orbit.target);
+    const turn = Math.atan2(away.x, away.z);
+    const speed = (4 + away.length() * 0.7) * dt;
+    const from = orbit.target.clone();
+    orbit.target.x = THREE.MathUtils.clamp(from.x + (mx * Math.cos(turn) + mz * Math.sin(turn)) * speed, -ground.halfX, ground.halfX);
+    orbit.target.z = THREE.MathUtils.clamp(from.z + (mz * Math.cos(turn) - mx * Math.sin(turn)) * speed, -ground.halfZ, ground.halfZ);
+    camera.position.add(orbit.target.clone().sub(from));
+    orbit.update();
+    camera.position.y = Math.max(camera.position.y, 0.6);
+    sun.target.position.set(0, 0, 0);
+    sun.position.copy(SUN).multiplyScalar(2.4);
+  };
+
   let time = 0;
   const frame = (dt: number) => {
     time += dt;
     const mx = hud.stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const mz = hud.stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
-    game.update(dt, time, mx, mz);
-    aim(dt);
-    const behind = Math.abs(game.pos.x - tower.x) < 1.6 && game.pos.z < tower.z && game.pos.z > tower.z - 8.5;
+    const free = orbit.enabled;
+    game.update(dt, time, free ? 0 : mx, free ? 0 : mz);
+    if (free) fly(dt, mx, mz);
+    else aim(dt);
+    const behind = !free && Math.abs(game.pos.x - tower.x) < 1.6 && game.pos.z < tower.z && game.pos.z > tower.z - 8.5;
     fade += ((behind ? 0.3 : 1) - fade) * Math.min(1, dt * 6);
     for (const m of towerMats) {
       m.transparent = fade < 0.99;
@@ -214,7 +252,7 @@ async function start(): Promise<void> {
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     const held = (window as unknown as { __LEVEL__: { auto: boolean } }).__LEVEL__.auto;

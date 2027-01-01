@@ -18,8 +18,6 @@ const FLOAT = WATER_Y - 0.28;
 const CLIMB_TIME = 1.5;
 
 export interface GameOptions {
-  /** Keeps the player inside this part of the map: [x0, y0, x1, y1]. */
-  bounds?: number[];
   /** Nothing to do but look around, with every animal. */
   stroll?: boolean;
 }
@@ -48,6 +46,8 @@ export class Game {
   freed = false;
   won = false;
   paused = false;
+  /** Keepers ignore the player while the free camera is on. */
+  hidden = false;
   onRock = false;
   readonly keepers: Keeper[];
   private readonly watchers: Watchers;
@@ -62,6 +62,7 @@ export class Game {
   private slide = 0;
   private climb: { t: number; up: boolean } | null = null;
   /** Just finished climbing: step away before doing it again. */
+  private netPush = 0;
   private netUsed = false;
   private scene: { t: number; joined: boolean } | null = null;
   private safeSpot = -1;
@@ -151,11 +152,16 @@ export class Game {
   }
 
   private quarry(): Quarry {
-    const busy = !!this.trap || !!this.climb || !!this.scene || this.won || this.safe > 0;
+    const busy = !!this.trap || !!this.climb || !!this.scene || this.won || this.hidden || this.safe > 0;
     return { id: this.animal, pos: this.pos, noticeable: !busy, nettable: !busy && !this.onRock && !this.swimming && this.slide <= 0 };
   }
 
   // --- Things the player does ---
+
+  /** In the middle of something that shouldn't be interrupted. */
+  get busy(): boolean {
+    return !!this.trap || !!this.climb || !!this.scene || this.won;
+  }
 
   canPlay(id: AnimalId): boolean {
     return id === 'penguin' ? !this.onRock : !this.swimming;
@@ -285,13 +291,12 @@ export class Game {
     const wet = this.onRock
       ? (this.moveOnRock(this.vx * dt, this.vz * dt), false)
       : this.ground.move(this.pos, this.vx * dt, this.vz * dt, stats.radius, swims);
-    this.keepInBounds();
     if (wet && push > 0.3) this.bubble = { p: this.team.includes('penguin') ? 'penguin' : 'lighthouse', left: 1.6 };
     if (!wasWet && this.swimming) this.splash();
     const went = Math.hypot(this.pos.x - from.x, this.pos.z - from.z) / Math.max(dt, 1e-4);
     this.pace += (went - this.pace) * Math.min(1, dt * 12);
     this.step(push > 0.08);
-    this.checkNet(mx, mz);
+    this.checkNet(dt, mx, mz);
   }
 
   private step(moving: boolean): void {
@@ -327,17 +332,8 @@ export class Game {
     }
   }
 
-  private keepInBounds(): void {
-    if (!this.options.bounds) return;
-    const [x0, y0, x1, y1] = this.options.bounds;
-    const a = at([x0, y1]);
-    const b = at([x1, y0]);
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, a.x, b.x);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, a.z, b.z);
-  }
-
   /** Walking into the rope net climbs it. */
-  private checkNet(mx: number, mz: number): void {
+  private checkNet(dt: number, mx: number, mz: number): void {
     const { foot, top } = this.net;
     const end = this.onRock ? top : foot;
     const other = this.onRock ? foot : top;
@@ -345,7 +341,9 @@ export class Game {
     if (!atNet) this.netUsed = false;
     const d = Math.hypot(other.x - end.x, other.z - end.z);
     const towards = (mx * (other.x - end.x) + mz * (other.z - end.z)) / d;
-    if (!atNet || towards < 0.45) return;
+    // Pushing straight at it for a moment, so walking past doesn't start a climb.
+    this.netPush = atNet && towards > 0.8 * Math.hypot(mx, mz) && towards > 0.3 ? this.netPush + dt : 0;
+    if (this.netPush < 0.18) return;
     if (this.animal !== 'monkey') this.bubble = { p: 'monkey', left: 1.6 };
     else if (!this.netUsed) this.climb = { t: 0, up: !this.onRock };
   }
