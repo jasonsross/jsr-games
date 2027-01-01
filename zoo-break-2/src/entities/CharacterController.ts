@@ -10,7 +10,7 @@ import { fallClip, NET, netFor, netLandsOn, swingDistance } from '../game/Keeper
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import type { CourtyardWorld } from '../world/CourtyardBuilder';
 
-const ASSET_VER = 'v6';
+const ASSET_VER = 'v7';
 /** Bursts of speed (m/s) come from abilities, not from ordinary movement. */
 const PENGUIN_SLIDE_SPEED = 11.3;
 const ELEPHANT_CHARGE_SPEED = 10;

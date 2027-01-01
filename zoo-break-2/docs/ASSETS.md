@@ -19,14 +19,14 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
-| Zookeeper Male 1 | `zookeeper.glb` | Keep | 15,625 | 1,427 | zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male.jpg |  |
-| Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 15,668 | 1,384 | zookeeper_male_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-2.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 15,618 | 1,460 | zookeeper_male_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-3.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 15,347 | 1,408 | zookeeper_male_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-4.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Female 1 | `zookeeper_female.glb` | Keep | 15,605 | 1,455 | zookeeper_female_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Female 2 | `zookeeper_female_2.glb` | Keep | 16,007 | 1,522 | zookeeper_female_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-2.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Female 3 | `zookeeper_female_3.glb` | Keep | 15,123 | 1,452 | zookeeper_female_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-3.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
-| Zookeeper Female 4 | `zookeeper_female_4.glb` | Keep | 15,316 | 1,440 | zookeeper_female_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-4.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Male 1 | `zookeeper.glb` | Keep | 15,625 | 1,424 | zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male.jpg |  |
+| Zookeeper Male 2 | `zookeeper_male_2.glb` | Keep | 15,668 | 1,385 | zookeeper_male_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-2.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Male 3 | `zookeeper_male_3.glb` | Keep | 15,618 | 1,459 | zookeeper_male_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-3.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Male 4 | `zookeeper_male_4.glb` | Keep | 15,347 | 1,407 | zookeeper_male_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-male-4.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Female 1 | `zookeeper_female.glb` | Keep | 15,605 | 1,453 | zookeeper_female_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Female 2 | `zookeeper_female_2.glb` | Keep | 16,007 | 1,519 | zookeeper_female_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-2.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Female 3 | `zookeeper_female_3.glb` | Keep | 15,123 | 1,453 | zookeeper_female_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-3.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
+| Zookeeper Female 4 | `zookeeper_female_4.glb` | Keep | 15,316 | 1,438 | zookeeper_female_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb | char-zookeeper-female-4.jpg | Uses Male 1's skeleton; hands and motions fitted to this keeper |
 
 ## Exhibit animals
 

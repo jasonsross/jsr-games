@@ -28,7 +28,7 @@ Split long motions into parts (start, repeat, finish) so timing can change witho
 **Notes**
 - Monkey: walks on all fours, runs in a bounding gallop, stands upright when idle. Check the toss once those are done.
 - Fixes: feet must stay on the ground. The charge, and lion and otter cheers sink today; the monkey and penguin glide.
-- Keepers: hands have finger bones. Motions are worked out separately for each keeper's arms, so fingers close on the pole and wrists stay in a comfortable range.
+- Keepers: hands have finger bones. Motions are worked out separately for each keeper's arms, so fingers close on the pole, palms stay in line with the forearms (about 20° of bend on average, under 40° at the quickest moments), and arms go around the body.
 - Keepers: the net is part of the model, so it shows in the asset viewer. The game only opens it wider for bigger animals.
 - Exhibit animals never leave their spots, so their Walk and Run are to be removed from the finished files.
 - `Action` is to be replaced by the real names above.

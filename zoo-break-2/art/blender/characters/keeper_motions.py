@@ -142,6 +142,11 @@ def about(axis, angle):
         np.stack([t * x * z - s * y, t * y * z + s * x, t * z * z + c], -1)], -2)
 
 
+def shortest(a, b):
+    """The smallest rotation that turns direction `a` into direction `b`."""
+    return np.array(Vector(a).rotation_difference(Vector(b)).to_matrix())
+
+
 ROLLS = np.radians(np.arange(0, 360, 7.5))     # how the hand is turned around the pole
 SWINGS = np.radians(np.arange(-82.5, 83, 7.5))  # how the elbow swings about the shoulder-to-wrist line
 
@@ -159,9 +164,11 @@ class Arm:
         side = np.cross((0, 1.0, 0), c - a)  # with the elbow pointing back, the forearm isn't twisted
         self.upper_rest, self.fore_rest = frames(b - a, side).T, frames(c - b, side).T
         self.wrist_rest, self.fore_axis = c, unit(c - b)
-        # Bending the wrist up and down is easy; bending it sideways is not.
-        self.sideways = unit(hand.palm - hand.palm @ self.fore_axis * self.fore_axis)
-        self.updown = np.cross(self.fore_axis, self.sideways)
+        # His hands are modelled bent back at the wrist. `straight` lines the palm up with the forearm.
+        self.straight = shortest(hand.fwd, self.fore_axis)
+        palm = self.straight @ hand.palm
+        self.palm = unit(palm - palm @ self.fore_axis * self.fore_axis)
+        self.edge = np.cross(self.fore_axis, self.palm)
 
     def place(self, shoulder, wrist, elbow, swing):
         to = wrist - shoulder
@@ -178,17 +185,23 @@ class Arm:
         return joint, upper, fore, (full - dist)[..., 0]
 
     def bend(self, fore, hand):
-        """Split the wrist into twist, up-down and sideways angles (radians)."""
-        m = np.swapaxes(fore, -1, -2) @ hand
+        """Forearm twist, and how far the wrist bends towards the palm and towards its edge.
+
+        In radians. Zero is a hand in line with the forearm, and a hand folded right back is pi.
+        """
+        m = np.swapaxes(fore, -1, -2) @ hand @ self.straight.T
         w = np.sqrt(np.clip(1 + np.trace(m, axis1=-2, axis2=-1), 1e-9, None)) / 2
         v = np.stack([m[..., 2, 1] - m[..., 1, 2], m[..., 0, 2] - m[..., 2, 0], m[..., 1, 0] - m[..., 0, 1]], -1) / (4 * w[..., None])
         twist = 2 * np.arctan2(v @ self.fore_axis, w)
         twist = (twist + np.pi) % (2 * np.pi) - np.pi
-        untwist = m @ about(self.fore_axis, -twist)
-        bent = untwist @ self.fore_axis
-        return twist, np.arcsin(np.clip(bent @ self.sideways, -1, 1)), np.arcsin(np.clip(bent @ self.updown, -1, 1))
+        way = (m @ about(self.fore_axis, -twist)) @ self.fore_axis
+        angle = np.arccos(np.clip(way @ self.fore_axis, -1, 1))
+        scale = angle / np.maximum(np.sin(angle), 1e-3)
+        flex, edge = way @ self.palm * scale, way @ self.edge * scale
+        # Nearly folded back, the direction is lost: count all of it as flex.
+        return twist, np.where(angle > 2.8, angle, flex), np.where(angle > 2.8, 0, edge)
 
-    def holds(self, shoulder, chest, spine, grip, pole, elbow):
+    def holds(self, shoulder, chest, spine, grip, pole, elbow, body):
         """How hard every way of holding the pole is, for many poses at once."""
         h, n = self.hand, len(grip)
         side = steady_frames(pole)
@@ -201,19 +214,26 @@ class Arm:
         twist, flex, tilt = self.bend(fore, hold[:, :, None])
         local = (joint - spine[:, None, None]) @ chest[:, None]
         close = np.clip(0.155 - np.hypot(local[..., 0], local[..., 1] * 1.1), 0, None)
-        cost = ((twist / 0.9) ** 2 + np.clip(np.abs(twist) - 1.4, 0, None) ** 2 * 30
-                + (flex / 0.7) ** 2 + np.clip(np.abs(flex) - 0.9, 0, None) ** 2 * 30
-                + (tilt / 0.35) ** 2 + np.clip(np.abs(tilt) - 0.45, 0, None) ** 2 * 40
+        through = 0  # the forearm goes around his body
+        end = shoulder[:, None, None] + unit(wrist - shoulder[:, None])[:, :, None] * near[..., None]
+        for part in (0.35, 0.7, 1.0, 1.4):
+            at = joint + (end - joint) * part
+            for b in range(body.shape[1]):
+                deep = (at - body[:, None, None, b, :, 3]) @ body[:, None, b, :, :3]
+                through = through + (np.clip(1 - np.linalg.norm(deep, axis=-1), 0, None) / 0.10) ** 2
+        cost = (through + (twist / 0.9) ** 2 + np.clip(np.abs(twist) - 1.4, 0, None) ** 2 * 30
+                + (flex / 0.35) ** 2 + np.clip(np.abs(flex) - 0.45, 0, None) ** 2 * 60
+                + (tilt / 0.30) ** 2 + np.clip(np.abs(tilt) - 0.40, 0, None) ** 2 * 60
                 + (SWINGS / 0.8) ** 2 + (close / 0.02) ** 2 + (short / 0.004) ** 2
                 + (np.clip(self.folded - near, 0, None) / 0.012) ** 2)
         # Nothing goes through the ground.
         cost = cost + (np.clip(0.03 - joint[..., 2], 0, None) / 0.006) ** 2 + (np.clip(0.025 - wrist[:, :, None, 2], 0, None) / 0.006) ** 2
         return cost, side, rest
 
-    def grip(self, shoulder, chest, spine, grip, pole, elbow, loop):
+    def grip(self, shoulder, chest, spine, grip, pole, elbow, body, loop):
         """Hold the pole at `grip`, thumb towards `pole`, through a whole motion."""
         h = self.hand
-        cost, side, rest = self.holds(shoulder, chest, spine, grip, pole, elbow)
+        cost, side, rest = self.holds(shoulder, chest, spine, grip, pole, elbow, body)
         roll, swing = self.smoothest(cost, loop)
         hold = side @ about(np.array([0, 1.0, 0]), roll) @ rest
         wrist = grip + np.einsum("nij,j->ni", hold, self.wrist_rest - h.grip)
@@ -260,13 +280,17 @@ class Keeper(Pose):
         super().__init__(arm)
         group = mesh.vertex_groups[M + "Head"].index
         skull = [mesh.matrix_world @ v.co for v in mesh.data.vertices if any(g.group == group and g.weight > 0.5 for g in v.groups)]
-        own = {mesh.vertex_groups[n].index: n for n in (M + "Hips", M + "Spine", M + "Spine1", M + "Spine2", M + "Head")}
+        own = {mesh.vertex_groups[M + n].index: M + n for n in ("Hips", "Spine", "Spine1", "Spine2", "Head", "LeftUpLeg", "RightUpLeg")}
         groups = [max(v.groups, key=lambda g: g.weight).group for v in mesh.data.vertices]
-        self.torso = {}
+        self.torso, self.solid = {}, {}
         for i, n in own.items():
             points = [mesh.matrix_world @ v.co for v, g in zip(mesh.data.vertices, groups) if g == i]
             if points:
-                self.torso[n] = np.array(points)[::5] - np.array(self.head[n])
+                if "Leg" not in n:
+                    self.torso[n] = np.array(points)[::5] - np.array(self.head[n])
+                if not n.endswith("Head"):  # a solid oval for each part of his body, as wide as he is plus his arm
+                    low, high = np.percentile(points, (4, 96), axis=0)
+                    self.solid[n] = (low + high) / 2 - np.array(self.head[n]), (high - low) / 2 * (1, 1, 1.5) + 0.022
         self.eased = {}
         self.skull = np.array(skull) - np.array(self.head[M + "Head"])  # hair included
         self.hands = hands
@@ -274,6 +298,14 @@ class Keeper(Pose):
 
     def torso_points(self):
         return np.concatenate([p @ np.array(self.d(n)).T + np.array(self.pos(n)) for n, p in self.torso.items()])
+
+    def ovals(self):
+        """His body as ovals. For each: axes scaled so that 1 is the surface, and the centre."""
+        out = []
+        for n, (centre, size) in self.solid.items():
+            turned = np.array(self.d(n))
+            out.append(np.column_stack([turned / size, np.array(self.pos(n)) + turned @ centre]))
+        return np.array(out)
 
     def chest_point(self, x, y, z):
         """A point fixed to his chest, given where it is when he stands straight."""
@@ -352,7 +384,7 @@ HANDS_APART = -0.074  # the left hand holds the pole this far behind the right
 
 
 def reaches(k: Keeper, states, side):
-    """What one arm has to do in each pose: shoulder, chest, spine, grip, pole direction, elbow hint."""
+    """What one arm has to do in each pose: shoulder, chest, spine, grip, pole direction, elbow hint, body."""
     rows = []
     for st in states:
         k.load(st)
@@ -362,7 +394,7 @@ def reaches(k: Keeper, states, side):
         chest = k.d(M + "Spine2")
         hint = chest @ Vector((side * 0.75, 0.30, -0.75))
         spine = k.chest_point(0, 0, 0.55)
-        rows.append([np.array(x) for x in (k.pos(k.arms[side].names[0]), chest, spine, grip, way, hint)])
+        rows.append([np.array(x) for x in (k.pos(k.arms[side].names[0]), chest, spine, grip, way, hint)] + [k.ovals()])
     return [np.array(c) for c in zip(*rows)]
 
 
@@ -370,13 +402,16 @@ def ease(k: Keeper, s):
     """Shift a key pose a little so that this keeper's own arms hold the net comfortably."""
     pinned = s["flat"] == 1
     name = "pinned" if pinned else (s["grip"], s["net"])
-    size = np.array((0.03, 0.03, 0.02, 7, 8) if pinned else (0.03, 0.03, 0.03, 10, 12))
+    size = np.array((0.03, 0.03, 0.02, 8, 8, 7) if pinned else (0.03, 0.03, 0.03, 15, 20))
 
     def shifted(d):
         d = [float(x) for x in d]
         if pinned:  # the hoop must stay where the game expects it
-            (gx, gy, gz), (hx, hy, hz), (pitch, roll, yaw) = s["grip"], s["hips"], s["body"]
-            return {**s, "grip": (gx + d[0], gy, gz), "hips": (hx, hy + d[1], hz + d[2]), "body": (pitch + d[3], roll, yaw + d[4])}
+            (gx, gy, gz), (hx, hy, hz), (pitch, roll, yaw), (lift, swing, turned) = s["grip"], s["hips"], s["body"], s["net"]
+            old, new = math.radians(lift), math.radians(lift + d[5])  # tip the pole about the hoop
+            gy, gz = gy + NET["pole"] * (math.cos(old) - math.cos(new)), gz + NET["pole"] * (math.sin(old) - math.sin(new))
+            return {**s, "grip": (gx + d[0], gy, gz), "hips": (hx, hy + d[1], hz + d[2]), "body": (pitch + d[3], roll, yaw + d[4]),
+                    "net": (lift + d[5], swing, turned)}
         (x, y, z), (lift, swing, roll) = s["grip"], s["net"]
         return {**s, "grip": (x + d[0], y + d[1], z + d[2]), "net": (lift + d[3], swing + d[4], roll)}
 
@@ -391,8 +426,7 @@ def ease(k: Keeper, s):
             low = min(o[2], (o + way * NET["pole"])[2], (o - way * NET["butt"])[2])
             body = k.torso_points() - o
             clear = np.linalg.norm(body - np.clip(body @ way, -NET["butt"], NET["pole"])[:, None] * way, axis=1).min()
-            room = np.linalg.norm(body - way * HANDS_APART, axis=1).min() if s["both"] >= 0.9 else 1
-            extra.append((max(0, 0.016 - clear) / 0.004) ** 2 + (max(0, 0.080 - room) / 0.012) ** 2 + (k.short / 0.004) ** 2 + (0 if pinned else (max(0, 0.02 - low) / 0.006) ** 2))
+            extra.append((max(0, 0.016 - clear) / 0.004) ** 2 + (k.short / 0.004) ** 2 + (0 if pinned else (max(0, 0.02 - low) / 0.006) ** 2))
         total = np.array(extra) + 0.4 * ((np.array(shifts) / size) ** 2).sum(1)
         for side in (-1, 1) if s["both"] >= 0.9 else (-1,):
             total += k.arms[side].holds(*reaches(k, states, side))[0].reshape(len(shifts), -1).min(1)
@@ -400,10 +434,10 @@ def ease(k: Keeper, s):
 
     if name not in k.eased:
         rng = np.random.default_rng(1)
-        best, spread = np.zeros(5), size * 0.7
+        best, spread = np.zeros(len(size)), size * 0.7
         score = strain([best])[0]
         for _ in range(9):
-            tries = np.clip(best + rng.normal(size=(40, 5)) * spread, -1.6 * size, 1.6 * size)
+            tries = np.clip(best + rng.normal(size=(50, len(size))) * spread, -1.6 * size, 1.6 * size)
             scores = strain(tries)
             if scores.min() < score:
                 best, score = tries[scores.argmin()], scores.min()
@@ -431,6 +465,17 @@ def solve_arms(k: Keeper, states, loop):
     return done
 
 
+def in_line(fore, hand, a, most):
+    """Turn a hand until it is within `most` degrees of straight with its forearm."""
+    arm, fingers = fore @ Vector(a.fore_axis), hand @ Vector(a.hand.fwd)
+    off = math.degrees(fingers.angle(arm))
+    return hand if off <= most else turn_by(fingers.cross(arm), off - most) @ hand
+
+
+def turn_by(axis, degrees):
+    return Quaternion(axis.normalized(), math.radians(degrees)).to_matrix()
+
+
 def pose_left(k: Keeper, held, way):
     """The left arm: on the pole, on his hip, at his chin, flat on the ground, or hanging free."""
     want = k.left
@@ -439,7 +484,7 @@ def pose_left(k: Keeper, held, way):
     both = want["both"]
     if want.get("keep"):  # Meshy's own arm swing
         up, fore, hand = (k.d(a.names[q]) for q in (0, 1, 3))
-        k.set_arm(1, up, fore, blend(fore, hand, 0.5))
+        k.set_arm(1, up, fore, blend(fore @ mat(a.straight), hand, 0.25))
         k.fingers(1, {"relaxed": 1})
         return
     options = []
@@ -447,7 +492,7 @@ def pose_left(k: Keeper, held, way):
     aim = lambda fingers, palm: frame(fingers, palm) @ rest
     def along(at, hint):  # where the fingers point if the wrist stays straight
         fore = a.place(np.array(k.pos(a.names[0])), np.array(at), np.array(hint), np.array(0.0))[2]
-        return Vector(fore @ h.fwd)
+        return Vector(fore @ a.fore_axis)
     free = max(0.0, 1 - want["hip"] - want["chin"] - want["plant"])
     target = k.chest_point(*want["left"])
     if free > 0:
@@ -461,6 +506,10 @@ def pose_left(k: Keeper, held, way):
         hint = chest @ Vector((0.55, -0.35, -0.85))
         fingers = along(at, hint) + head @ Vector((-0.50, -0.05, 0.75))
         turned = aim(fingers, head @ Vector((-0.45, 0.85, -0.3)))
+        for _ in range(4):  # keep the wrist straight while the fingertip stays on his chin
+            at = chin - turned @ Vector(h.tip("Index", "point"))
+            fore = mat(a.place(np.array(k.pos(a.names[0])), np.array(at), np.array(hint), np.array(0.0))[2])
+            turned = in_line(fore, turned, a, 12)
         options.append((want["chin"], chin - turned @ Vector(h.tip("Index", "point")), hint, turned, "point"))
     if want["plant"] > 0:
         at, hint = Vector((target.x, target.y, 0.046)), Vector((0.6, 0.5, 0.6))
@@ -475,11 +524,12 @@ def pose_left(k: Keeper, held, way):
     k.raise_shoulder(1, wrist, 0.8)
     solved = a.place(np.array(k.pos(a.names[0])), np.array(wrist), np.array(elbow), np.array(0.0))
     upper, fore = mat(solved[1]), mat(solved[2])
-    loose = fore @ Quaternion(Vector(a.updown), math.radians(want["flop"])).to_matrix()
+    loose = fore @ Quaternion(Vector(a.edge), math.radians(want["flop"])).to_matrix() @ mat(a.straight)
     for w, _, _, turned, _ in options:
         this = loose if turned is None else turned
         done += w
         hand = this if hand is None else blend(hand, this, w / done)
+    hand = in_line(fore, hand, a, 15 + 5 * want["plant"])
     if both > 0 and held:
         upper, fore, hand = (blend(x, y, both) for x, y in zip((upper, fore, hand), held))
         shapes = {n: w * (1 - both) for n, w in shapes.items()}
@@ -501,16 +551,16 @@ STAND = dict(
 )
 # The net held up high, clear of his face.
 CHASE = {**STAND, "body": (10, 0, 0), "grip": (-0.180, -0.090, 0.530), "net": (107, -14, 0)}
-# Leaning on the net, hoop flat on the ground ahead.
+# Bent over the net, arms straight down to the pole, hoop flat on the ground ahead.
 PINNED = dict(
-    hips=(0, 0.01, 0.400), body=(22, 0, 7), bend=20, head=(13, 0, 2),
-    lf=(0.09, -0.14, 0, 0, 10), rf=(-0.10, 0.16, 0, 28, 14),
-    grip=(-0.035, -0.175, 0.437), world=1, net=(228, -1, 0), flat=1, size=NET["big"], both=1,
+    hips=(0, 0.035, 0.425), body=(45, 0, 5), bend=18, head=(20, 0, 2),
+    lf=(0.135, -0.045, 0, 0, 16), rf=(-0.13, 0.10, 0, 12, 20),
+    grip=(0.015, -0.063, 0.298), world=1, net=(210, -1, 0), flat=1, size=NET["big"], both=1,
 )
 LYING = dict(
     hips=(0, 0.06, 0.105), body=(-88, 0, 0), bend=5, head=(-72, 0, 0),
     lf=(0.12, -0.30, 0.075, -35, 28), rf=(-0.10, -0.20, 0.0, 0, 14),
-    grip=(-0.220, 0.078, 0.536), world=0, net=(180, -134, 0), flat=0, size=1.0, left=(0.30, 0.0, 0.66), both=0, plant=1,
+    grip=(-0.320, 0.078, 0.570), world=0, net=(180, -165, 0), flat=0, size=1.0, left=(0.30, 0.0, 0.66), both=0, plant=1,
 )
 
 
@@ -628,14 +678,14 @@ def net_swing():
     """Over his right shoulder, then over and down. The hoop lands at 0.30 s."""
     return motion(
         (0.00, dict(body=(10, 0, -6), bend=8, hips=(0, 0, 0.44), lf=(0.085, -0.06, 0, 0, 8), rf=(-0.09, 0.10, 0, 20, 10),
-                    grip=(-0.182, -0.090, 0.520), net=(118, -25, 0), both=0.5, head=(4, 0, 0))),
+                    grip=(-0.182, -0.090, 0.520), net=(118, -25, 0), left=(0.15, -0.175, 0.50), head=(4, 0, 0))),
         (0.13, dict(body=(8, -3, -27), bend=-6, hips=(-0.012, 0.04, 0.44), grip=(-0.093, -0.178, 0.741), net=(47, -3, 0), both=1,
                     lf=(0.09, -0.19, 0.06, -12, 8), rf=(-0.10, 0.13, 0, 6, 16), size=1.15, head=(2, 0, -4))),
         (0.18, dict(body=(11, 0, -14), bend=4, grip=(-0.020, -0.215, 0.706), net=(80, 2, 0), size=1.3)),
         (0.22, dict(body=(14, 0, -4), bend=12, hips=(0, 0.01, 0.42), grip=(-0.013, -0.285, 0.608), net=(128, -10, 0), size=1.5,
                     lf=(0.09, -0.17, 0.02, -6, 10), flat=0.35)),
-        (0.30, {**PINNED, "body": (28, 0, 8), "bend": 24, "hips": (0, -0.005, 0.382), "head": (14, 0, 0)}),
-        (0.38, {**PINNED, "body": (25, 0, 7), "bend": 22, "hips": (0, 0.005, 0.391)}),
+        (0.30, {**PINNED, "body": (50, 0, 6), "bend": 21, "hips": (0, 0.022, 0.408), "head": (21, 0, 0)}),
+        (0.38, {**PINNED, "body": (47, 0, 5), "bend": 20, "hips": (0, 0.031, 0.417)}),
         (0.50, PINNED),
     )
 
@@ -645,9 +695,9 @@ def hold_net():
     lean = lambda **k: {**PINNED, **k}
     return motion(
         (0.00, PINNED),
-        (0.22, lean(hips=(0.014, 0.022, 0.405), body=(19, 4, 11), grip=(-0.031, -0.169, 0.441), head=(13, 6, 6))),
-        (0.45, lean(hips=(-0.004, 0.0, 0.390), body=(25, 0, 5), grip=(-0.035, -0.180, 0.433), head=(14, -2, 2))),
-        (0.68, lean(hips=(-0.010, 0.016, 0.403), body=(20, -4, 6), grip=(-0.039, -0.169, 0.441), head=(13, -7, -4))),
+        (0.22, lean(hips=(0.014, 0.046, 0.429), body=(42, 4, 9), grip=(0.019, -0.057, 0.301), head=(20, 6, 6))),
+        (0.45, lean(hips=(-0.004, 0.026, 0.416), body=(48, 0, 3), grip=(0.015, -0.067, 0.294), head=(21, -2, 2))),
+        (0.68, lean(hips=(-0.010, 0.040, 0.428), body=(43, -4, 4), grip=(0.011, -0.057, 0.301), head=(20, -7, -4))),
         (0.90, PINNED),
     )
 
@@ -661,11 +711,11 @@ def slip():
         (0.24, dict(body=(-52, 0, 4), bend=26, hips=(0, 0.06, 0.45), lf=(0.10, -0.40, 0.42, -62, 6), rf=(-0.09, -0.30, 0.24, -40, 8),
                     grip=(-0.350, -0.070, 0.770), net=(74, -70, 0), left=(0.31, -0.06, 0.80), flop=-35, head=(-14, 0, 0))),
         (0.36, dict(body=(-80, 0, 0), bend=22, hips=(0, 0.07, 0.25), lf=(0.11, -0.36, 0.44, -75, 8), rf=(-0.10, -0.33, 0.33, -60, 10),
-                    grip=(-0.276, 0.060, 0.630), net=(115, -109, 0), left=(0.32, -0.02, 0.74), flop=-10, head=(-46, 0, 0))),
+                    grip=(-0.330, 0.050, 0.640), net=(110, -125, 0), left=(0.32, -0.02, 0.74), flop=-10, head=(-46, 0, 0))),
         (0.44, {**LYING, "bend": 16, "lf": (0.11, -0.34, 0.34, -72, 10), "rf": (-0.10, -0.32, 0.24, -55, 12),
-                "head": (-70, 0, 0), "net": (172, -128, 0)}),
+                "head": (-70, 0, 0), "net": (172, -155, 0)}),
         (0.56, {**LYING, "hips": (0, 0.06, 0.165), "bend": 12, "head": (-58, 0, 0), "lf": (0.115, -0.37, 0.16, -60, 16),
-                "rf": (-0.10, -0.29, 0.10, -30, 12), "net": (176, -132, 0), "plant": 0.6}),
+                "rf": (-0.10, -0.29, 0.10, -30, 12), "net": (176, -162, 0), "plant": 0.6}),
         (0.70, {**LYING, "lf": (0.12, -0.33, 0.10, -45, 24)}),
         (0.9, LYING),
     )
@@ -687,8 +737,8 @@ def get_up():
     """Sits up, gathers his feet, pushes up with one hand and shakes it off."""
     return motion(
         (0.00, LYING),
-        (0.28, dict(hips=(0, 0.05, 0.115), body=(-32, 0, 0), bend=24, head=(6, 0, 0), left=(0.24, 0.10, 0.44), grip=(-0.202, -0.014, 0.486),
-                    net=(145, -73, 0), lf=(0.11, -0.27, 0.02, -10, 14), rf=(-0.10, -0.20, 0, 0, 12))),
+        (0.28, dict(hips=(0, 0.05, 0.115), body=(-32, 0, 0), bend=24, head=(6, 0, 0), left=(0.24, 0.10, 0.44), grip=(-0.262, -0.060, 0.500),
+                    net=(140, -95, 0), lf=(0.11, -0.27, 0.02, -10, 14), rf=(-0.10, -0.20, 0, 0, 12))),
         (0.42, dict(hips=(0.01, 0.01, 0.16), body=(12, 5, 3), bend=24, head=(16, 0, 0), plant=0.35, left=(0.24, 0.02, 0.43),
                     lf=(0.11, -0.19, 0.01, 2, 14), rf=(-0.10, -0.12, 0, 14, 12))),
         (0.52, dict(hips=(0.01, -0.02, 0.21), body=(34, 6, 4), bend=20, head=(20, 0, 0), lf=(0.11, -0.13, 0, 10, 14), rf=(-0.10, -0.07, 0, 24, 12),
