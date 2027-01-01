@@ -4,17 +4,39 @@ Written from building Rocky Coast, so the next level takes the short way. What t
 
 ## The steps
 
-Show the result after each step and agree it before starting the next. Most wasted work on Rocky Coast came from decorating something before its size or shape was settled.
+Five rounds. Each ends with one preview link and one list of notes from the user, all fixed together. Don't start a round before the last one is agreed: most wasted work on Rocky Coast came from decorating something before its size or shape was settled.
 
-| | Step | Agree before moving on |
-|---|---|---|
-| 1 | **Plan in words.** Place and climate, the animal to free, at least three spectator animals, what each needs, where the keys are, what the one big moment is | The idea |
-| 2 | **Draw the layout** in `art/levels/<level>.json` and play it in plain shapes (`?blocks`) | Size, paths, keepers, difficulty |
-| 3 | **Finish one corner** with real models | Style and level of detail |
-| 4 | **One enclosure at a time**, starting with the animal you free | Each enclosure |
-| 5 | **Plants**, chosen for the climate, with a different mix in each area | |
-| 6 | **Buildings, gates, outer wall, the land outside** | The whole level |
-| 7 | **Polish:** surfaces, movement, light, sound, speed on a real phone | Done |
+| | Round | Claude shows | The user decides |
+|---|---|---|---|
+| 1 | **Brief** | The form below, filled in, and a drawn map | The idea, the animals, the one big moment |
+| 2 | **Plain shapes** (`?blocks`) | The whole level, playable to the end | Size, routes, keepers, difficulty. Best tested with a child |
+| 3 | **Look** | One finished corner, and every new animal, plant and building side by side | Style, and which models need another go |
+| 4 | **Finished level** | Everything in place: enclosures, plants, gates, outer wall, the land outside | One list of fixes |
+| 5 | **Polish** | Fixes, movement, light, speed on a real phone | Done |
+
+**The brief**
+
+| | |
+|---|---|
+| Place, climate, time of day | |
+| The one new idea | |
+| The big moment | |
+| Landmark | |
+| Animal to free, and its trick | |
+| Animals watching (at least three), and what each needs | |
+| Keys and the lever: where, and who can reach them | |
+| Two or more ways round | |
+| Keepers: how many, which loops | |
+| Plants and ground for each area | |
+| Reused from earlier levels / new to make | |
+
+**Keeping it quick**
+- **Only people can judge sound, feel and fun.** Claude can't hear. If the user doesn't like something of that kind twice, stop and make it simpler or leave it out; don't keep searching.
+- Say before starting if something is likely to take long or might not work, and offer a simpler version next to it.
+- Reuse first. New models are for what makes this place different.
+- One try at each new model, all shown together in round 3, then improve only the ones picked.
+- All the checks below run once at the end of a round. Between rounds, run only the check for what changed.
+- Start a fresh session for each round. Read this file and the level's brief first.
 
 ## Rules
 
@@ -63,7 +85,7 @@ Show the result after each step and agree it before starting the next. Most wast
 
 **Reuse for the next level:** ground, water, wind, walls, gates, lamps, tables, signs (a new picture each), the land outside, keepers and all the tools. **Make new:** enclosures, plants, houses in that place's style, one landmark.
 
-`Ground.ts` still has Rocky Coast's harbour, island and lighthouse in it, and the code loads that one layout. Level 3 starts by making those optional.
+**Before the next level:** the code loads one layout, and a harbour, island, lighthouse and cliff are built into it (`layout.ts`, `Ground.ts`, `Game.ts`, `blocks.ts`, `finished.ts`). Making those optional, and choosing the level by name, comes first. Rocky Coast must still pass every check afterwards.
 
 ## Making models
 
@@ -76,7 +98,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
 - **Buttons:** children hold the stick and press with the other hand, so every button uses `press` in `LevelHud.ts`, never `onclick`. Check with `npm run playtest fingers`.
 - **A rescue hands over control:** the camera follows the freed animal out of its gate, and from there you are that animal. It never vanishes. Keepers go to the far end of their rounds first.
-- **Sounds:** animals and people are real recordings (`art/sounds`), and each must be recognised by `art/sounds/check.py` before it goes in. Never make a voice out of waves: it sounds like a robot. Never turn a man or child into a woman by changing the speed: it sounds weird. The monkey is a cute "ooo ooo aaa aaa", never a scream. Sea lions and puffins stay quiet until there is a good recording. The rest is made in `Sounds.ts`. Hear them all in `sounds.html`. No music and no constant background (wind, waves, gulls) for now. Only animals on the screen speak or cheer.
+- **Sounds:** few and simple: key, lever, gate, win, splash, swimming, net, caught, wriggling free, slipping, and one "uh-oh" when a keeper sees you. All are made in `Sounds.ts`; hear them in `sounds.html`. No voices, footsteps, music or background. Claude can't hear, so it never hunts for or invents voices: the user picks a recording and Claude puts it in.
 - **Shadows:** what stands still has its shadow drawn once, before the level starts (`shadows.ts`). Anything that moves must be in `moving` (the scenery's list, or `Game.moving`), or its shadow stays behind.
 - **Water:** drawn from two repeating pictures that `art/water/bake.py` makes from simulated waves. No drawn-on line patterns: they look like cracks. See it at phone sharpness with `npm run playtest water`.
 - **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.

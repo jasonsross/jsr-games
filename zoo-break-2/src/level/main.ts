@@ -65,7 +65,6 @@ async function start(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 220);
 
   const sfx = new Sounds();
-  void sfx.load();
   const volume = Number(localStorage.getItem('zb2_volume') ?? 0.7);
   sfx.setSettings(volume);
 

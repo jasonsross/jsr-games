@@ -9,7 +9,7 @@ import type { LevelHud, Picture } from './LevelHud';
 import { Marks } from './marks';
 import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
-import { speaks, type From, type Person, type Sounds, type Surface } from './Sounds';
+import { type From, type Sounds } from './Sounds';
 import { groundKind } from './surface';
 import { Watchers, type Wild } from './watchers';
 
@@ -37,8 +37,6 @@ const near = (p: P, q: P, d: number) => Math.hypot(p.x - q.x, p.z - q.z) < d;
 const BIT = new THREE.IcosahedronGeometry(0.11, 0);
 /** How far each animal goes between one footstep and the next, in metres. */
 const PACE: Record<Hero, number> = { monkey: 0.55, penguin: 0.42 };
-/** The six keepers' voices, each a little higher or lower. */
-const VOICES: readonly (readonly [Person, number])[] = [['man', 1], ['woman', 1], ['man', 0.94], ['woman', 1.03], ['man', 1.05], ['man', 0.97]];
 const LEAVES = ['#6fae4e', '#4f8f3a', '#a4c75a'];
 
 /** The rules of a level. */
@@ -90,9 +88,7 @@ export class Game {
   private stepped = 0;
   private strokes = 0;
   private clockNow = 0;
-  /** Seconds until one of the animals in view says something. */
-  private chatter = 3;
-  private readonly lastHey = new Map<Keeper, number>();
+  private readonly lastSpotted = new Map<Keeper, number>();
   private readonly keeperSteps = new Map<Keeper, { x: number; z: number; side: number }>();
   private readonly bitMats = new Map<string, THREE.MeshStandardMaterial>();
   private readonly ring: THREE.Mesh;
@@ -191,41 +187,25 @@ export class Game {
   }
 
   private keeperSound(k: Keeper, s: KeeperState, before: KeeperState): void {
-    const [who, pitch] = VOICES[this.keepers?.indexOf(k) ?? 0];
-    const from = { ...this.from(k.pos), pitch };
-    if (s === 'curious') this.sfx.hm(who, from);
-    else if (s === 'swing') this.sfx.net(from);
-    else if (s === 'chase' && before !== 'stagger' && this.clockNow - (this.lastHey.get(k) ?? -9) > 4) {
-      this.lastHey.set(k, this.clockNow);
-      this.sfx.hey(who, from);
+    const from = this.from(k.pos);
+    if (s === 'swing') this.sfx.net(from);
+    else if (s === 'chase' && before !== 'stagger' && this.clockNow - (this.lastSpotted.get(k) ?? -9) > 4) {
+      this.lastSpotted.set(k, this.clockNow);
+      this.sfx.spotted(from);
     }
   }
 
-  /** The animals in view cheer, a few of them out loud. */
-  private cheer(seconds: number, loud = true): void {
+  /** The animals in view cheer. */
+  private cheer(seconds: number): void {
     this.watchers.cheer(seconds, this.inView);
-    if (!loud) return;
-    const kinds = new Map(this.watchers.seen(this.inView).filter((w) => speaks(w.kind)).map((w) => [w.kind, w]));
-    [...kinds.values()].forEach((w, i) => setTimeout(() => this.sfx.call(w.kind, this.from(w.at)), 450 + i * 400));
-    this.chatter = 6;
   }
 
-  /** Now and then one of the animals in view says something. One at a time, so it never gets noisy. */
-  private chat(dt: number): void {
-    if ((this.chatter -= dt) > 0 || this.won) return;
-    this.chatter = 3.5 + Math.random() * 4;
-    const near = this.watchers.seen(this.inView).filter((w) => speaks(w.kind) && this.from(w.at).vol > 0.25);
-    const w = near[Math.floor(Math.random() * near.length)];
-    if (w) this.sfx.call(w.kind, { pan: this.from(w.at).pan, vol: this.from(w.at).vol * 0.45 });
-  }
-
-  private surface(x: number, z: number): Surface {
-    if (this.onRock) return this.rockOn === 0 ? 'stone' : 'grass';
+  private snowy(x: number, z: number): boolean {
     const kind = this.ground.built(x, z);
-    return kind === 'ice' ? 'snow' : (kind ?? groundKind(this.scenery.cover, x, z));
+    return !this.onRock && (kind === 'ice' || (!kind && groundKind(this.scenery.cover, x, z) === 'snow'));
   }
 
-  /** Footsteps and prints, strokes and rings, by how far the animal went. */
+  /** Prints, strokes and rings, by how far the animal went. */
   private leaveMarks(went: number, dt: number): void {
     this.stepped += dt;
     this.walked += went;
@@ -242,9 +222,7 @@ export class Game {
     if (this.slide > 0 || this.walked < PACE[this.animal] || this.stepped < 0.16) return;
     this.walked = this.stepped = 0;
     this.foot = -this.foot;
-    const on = this.surface(x, z);
-    this.sfx.step(on, { vol: this.animal === 'penguin' ? 0.7 : 0.85, pan: this.foot * 0.08 });
-    if (on === 'snow') this.marks.print(this.animal, x, this.ground.height(x, z), z, this.yaw, this.foot);
+    if (this.snowy(x, z)) this.marks.print(this.animal, x, this.ground.height(x, z), z, this.yaw, this.foot);
   }
 
   private keeperPrints(): void {
@@ -303,7 +281,6 @@ export class Game {
     this.bubble = null;
     this.showHero();
     this.burst(this.pos.x, this.bodyY + 0.6, this.pos.z, LEAVES, 18);
-    this.sfx.swap(this.animal);
     this.hud.setAnimal(this.animal, this.team);
     return true;
   }
@@ -316,7 +293,6 @@ export class Game {
     rig.playClip('Action', 0.08, true);
     if (this.animal === 'penguin') {
       this.slide = 0.72;
-      this.sfx.slide();
       if (this.swimming) this.splash(0.6);
       return;
     }
@@ -326,7 +302,6 @@ export class Game {
     mesh.position.set(spot.x, this.ground.height(spot.x, spot.z) + 0.02, spot.z);
     this.group.add(mesh);
     this.peels.push({ mesh, pos: spot, age: 0 });
-    this.sfx.peel();
   }
 
   wriggle(): void {
@@ -356,7 +331,6 @@ export class Game {
       this.netUsed = true;
       this.rockOn = -1;
       this.burst(p.x, this.bodyY + 1, p.z, ['#ffd54f', '#fff3a1'], 18);
-      this.sfx.swap(this.animal);
       this.focus.copy(this.pos);
       this.caught = 0;
       this.hud.setCaught(0);
@@ -383,7 +357,6 @@ export class Game {
     this.hud.setCooldown(this.cooldown[this.animal] / ANIMAL_ROSTER[this.animal].abilityCooldown);
     this.safe = Math.max(0, this.safe - dt);
     this.clockNow = time;
-    this.chat(dt);
     this.keeperPrints();
     this.marks.update(time, dt);
 
@@ -589,7 +562,6 @@ export class Game {
       this.rigs.penguin.playClip('Idle', 0);
       this.burst(pen.x, pen.y + 0.7, pen.z, ['#ffd54f', '#fff3a1'], 22);
       this.sfx.escape();
-      this.sfx.call('penguin');
       this.hud.setAnimal(this.animal, this.team);
       this.hud.showSwap();
     }
@@ -606,8 +578,8 @@ export class Game {
       if (k) {
         k.slip(4);
         this.burst(k.pos.x, 2, k.pos.z, ['#ffe066'], 14);
-        this.sfx.whoops(VOICES[this.keepers.indexOf(k)][0], this.from(k.pos));
-        this.cheer(2, false);
+        this.sfx.whoops(this.from(k.pos));
+        this.cheer(2);
       }
       if (!k && p.age < 20) return true;
       this.group.remove(p.mesh);

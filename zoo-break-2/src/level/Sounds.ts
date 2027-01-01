@@ -1,11 +1,5 @@
-/**
- * Every sound of a level. Animals and people are recordings, cut by art/sounds/make.py; the rest is made on the spot from
- * simple waves and hiss. Listen to them in sounds.html.
- */
+/** Every sound of a level, made on the spot from simple waves and hiss. No voices and no footsteps: see LEVELS.md. Listen in sounds.html. */
 
-export type Animal = 'monkey' | 'penguin' | 'otter' | 'sea_lion' | 'puffin';
-export type Person = 'man' | 'woman';
-export type Surface = 'sand' | 'grass' | 'snow' | 'wood' | 'stone';
 type Path = readonly (readonly [seconds: number, hz: number])[];
 /** How loud, from left (-1) to right (1), and how much higher than usual. */
 export interface From {
@@ -13,13 +7,6 @@ export interface From {
   pan?: number;
   pitch?: number;
 }
-
-/** How many recordings there are of each voice. Sea lions and puffins stay quiet until there's a good one of them. */
-const TAKES = { monkey: 3, penguin: 3, otter: 3, hey_man: 2, hey_woman: 1, hm_man: 1, hm_woman: 1, whoa_man: 1, whoa_woman: 1 };
-type Voice = keyof typeof TAKES;
-export const speaks = (who: Animal): who is Animal & Voice => who in TAKES;
-
-const VOLUME = { monkey: 0.42, penguin: 0.34, otter: 0.34 } as Record<Voice, number>;
 
 /** Turns everything up together. */
 const LOUD = 3.2;
@@ -30,41 +17,6 @@ export class Sounds {
   private hiss!: AudioBuffer;
   private volume = 0.7;
   private woken = 0;
-  private readonly takes = new Map<string, AudioBuffer>();
-  private readonly lastTake = new Map<Voice, number>();
-
-  /** Fetches the recordings. A voice that fails to load is just silent. */
-  async load(): Promise<void> {
-    // Unpacking them needs no touch first, unlike playing them.
-    const unpack = new OfflineAudioContext(1, 1, 44100);
-    await Promise.all(Object.entries(TAKES).flatMap(([v, n]) => Array.from({ length: n }, async (_, i) => {
-      const name = `${v}_${i + 1}`;
-      try {
-        const r = await fetch(`./sounds/${name}.mp3`);
-        if (r.ok) this.takes.set(name, await unpack.decodeAudioData(await r.arrayBuffer()));
-      } catch { /* silent */ }
-    })));
-  }
-
-  /** Plays a recording: never the same one twice running, and each time a touch higher or lower, as a real voice is. */
-  private say(v: Voice, from: From, vol: number, take?: number): void {
-    const p = this.place(from);
-    if (!p) return;
-    const n = TAKES[v];
-    const last = this.lastTake.get(v) ?? -1;
-    const i = take ?? (n < 2 ? 0 : last < 0 ? Math.floor(Math.random() * n) : (last + 1 + Math.floor(Math.random() * (n - 1))) % n);
-    const buffer = this.takes.get(`${v}_${i + 1}`);
-    if (!buffer) return;
-    this.lastTake.set(v, i);
-    const s = p.ctx.createBufferSource();
-    const g = p.ctx.createGain();
-    s.buffer = buffer;
-    s.playbackRate.value = (from.pitch ?? 1) * (0.97 + Math.random() * 0.06);
-    g.gain.value = vol;
-    s.connect(g).connect(p.to);
-    s.start(p.t);
-  }
-
   setSettings(volume: number): void {
     this.volume = Math.max(0, Math.min(1, volume));
     if (this.ctx) this.out.gain.value = this.volume * LOUD;
@@ -190,32 +142,7 @@ export class Sounds {
     buzz.stop(t + dur + 0.05);
   }
 
-  // --- Animals ---
-
-  call(who: Animal, from: From = {}, take?: number): void {
-    // The monkey's other two are for choosing between, in sounds.html.
-    if (speaks(who)) this.say(who, from, VOLUME[who], take ?? (who === 'monkey' ? 0 : undefined));
-  }
-
   // --- The player ---
-
-  step(on: Surface, from: From = {}): void {
-    const p = this.place({ ...from, vol: (from.vol ?? 1) * (1.5 + Math.random() * 0.6) });
-    if (!p) return;
-    const j = 0.88 + Math.random() * 0.24;
-    if (on === 'sand') this.puff(p, 0, 0.09, [[0, 1100 * j], [0.09, 500]], 0.1, 'lowpass', 0.5, 0.015);
-    else if (on === 'grass') this.puff(p, 0, 0.08, [[0, 3200 * j], [0.08, 2200]], 0.05, 'bandpass', 0.8, 0.02);
-    else if (on === 'snow') {
-      // Crunching: a few grains giving way one after the other
-      for (let i = 0; i < 4; i++) this.puff(p, i * 0.022 + Math.random() * 0.01, 0.035, [[0, (1400 + Math.random() * 1800) * j]], 0.11, 'bandpass', 2.5, 0.004);
-    } else if (on === 'wood') {
-      this.tone(p, 0, 0.09, [[0, 210 * j], [0.09, 135]], 0.17, 'sine', 0.003);
-      this.tone(p, 0, 0.035, [[0, 530 * j]], 0.05, 'triangle', 0.002);
-    } else {
-      this.puff(p, 0, 0.035, [[0, 2300 * j]], 0.09, 'bandpass', 3, 0.002);
-      this.tone(p, 0, 0.04, [[0, 340 * j], [0.04, 240]], 0.05, 'sine', 0.002);
-    }
-  }
 
   private bubbles(p: NonNullable<ReturnType<Sounds['place']>>, n: number, over: number, vol: number): void {
     for (let i = 0; i < n; i++) {
@@ -238,40 +165,21 @@ export class Sounds {
     this.puff(p, 0, 0.26, [[0, 420], [0.1, 950], [0.26, 480]], 0.2, 'bandpass', 0.9, 0.07);
     this.bubbles(p, 2, 0.18, 0.035);
   }
-  slide(): void {
-    const p = this.place({});
-    if (p) this.puff(p, 0, 0.7, [[0, 380], [0.18, 1700], [0.7, 420]], 0.42, 'bandpass', 1.1, 0.08);
-  }
-  /** Changing places with a friend: leaves rustle, then whoever it is speaks up. */
-  swap(to: Animal): void {
-    const p = this.place({});
-    if (!p) return;
-    for (let i = 0; i < 4; i++) this.puff(p, i * 0.04, 0.09, [[0, 2600 + Math.random() * 1800]], 0.08, 'bandpass', 0.9, 0.015);
-    setTimeout(() => this.call(to, { vol: 0.8 }, 0), 130);
-  }
-  peel(): void {
-    const p = this.place({});
-    if (!p) return;
-    this.tone(p, 0, 0.1, [[0, 360], [0.1, 190]], 0.2);
-    this.puff(p, 0.05, 0.07, [[0, 900]], 0.1, 'lowpass');
-  }
-
   // --- Keepers ---
 
-  /** "Huh?" */
-  hm(who: Person, from: From = {}): void {
-    this.say(`hm_${who}`, from, 0.4);
-  }
-  hey(who: Person, from: From = {}): void {
-    this.say(`hey_${who}`, from, 0.46);
+  /** "Uh-oh": a keeper has seen you. */
+  spotted(from: From = {}): void {
+    const p = this.place(from);
+    if (!p) return;
+    this.tone(p, 0, 0.16, [[0, 440]], 0.24, 'triangle', 0.01);
+    this.tone(p, 0.19, 0.3, [[0, 311]], 0.26, 'triangle', 0.01);
   }
   net(from: From = {}): void {
     const p = this.place(from);
     if (p) this.puff(p, 0, 0.3, [[0, 450], [0.16, 2300], [0.3, 700]], 0.42, 'bandpass', 1.4, 0.1);
   }
-  /** A cry, a slide whistle up and down, then a bump. */
-  whoops(who: Person, from: From = {}): void {
-    this.say(`whoa_${who}`, from, 0.42);
+  /** A slide whistle up and down, then a bump. */
+  whoops(from: From = {}): void {
     const p = this.place(from);
     if (!p) return;
     this.tone(p, 0, 0.3, [[0, 520], [0.24, 1500]], 0.16, 'sine', 0.03);

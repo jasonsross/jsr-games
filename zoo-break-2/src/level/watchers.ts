@@ -4,7 +4,7 @@ import type { AnimatedRig } from '../entities/CharacterController';
 import { topOf } from './cove';
 import { WATER_Y, type Ground } from './Ground';
 import { at, curve, type P } from './layout';
-import type { Animal } from './Sounds';
+type Animal = 'penguin' | 'otter' | 'puffin' | 'sea_lion';
 
 export const WILD = ['puffin', 'puffin_fly', 'sea_lion', 'sea_lion_rest', 'sea_lion_swim'] as const;
 export type Wild = Record<(typeof WILD)[number], THREE.Object3D>;
@@ -164,11 +164,6 @@ export class Watchers {
     // A waddle on top of whatever it's doing
     w.body.rotation.x = k > 0 && k < 1 ? 0.1 : 0;
     return w.body.position;
-  }
-
-  /** Whoever you can see right now. */
-  seen(inView: (p: THREE.Vector3) => boolean): { kind: Animal; at: THREE.Vector3 }[] {
-    return this.all.filter((w) => w.body.visible && inView(w.body.position)).map((w) => ({ kind: w.kind, at: w.body.position }));
   }
 
   /** Only those you can see cheer: a party going on somewhere else would be a riddle. */

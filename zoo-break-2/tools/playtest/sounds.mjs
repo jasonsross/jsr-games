@@ -9,15 +9,12 @@ export default async function ({ page, url }) {
   const all = await page.evaluate(async () => {
     const { Sounds } = await import('/src/level/Sounds.ts');
     const list = {
-      monkey: (s) => s.call('monkey'), penguin: (s) => s.call('penguin'), otter: (s) => s.call('otter'),
-      ...Object.fromEntries(['sand', 'grass', 'snow', 'wood', 'stone'].map((on) => [`step_${on}`, (s) => s.step(on)])),
-      splash: (s) => s.splash(), paddle: (s) => s.paddle(), slide: (s) => s.slide(), peel: (s) => s.peel(), hm: (s) => s.hm('man'), hm_woman: (s) => s.hm('woman'), hey: (s) => s.hey('man'), hey_woman: (s) => s.hey('woman'),
-      net: (s) => s.net(), whoops: (s) => s.whoops('man'), whoops_woman: (s) => s.whoops('woman'), caught: (s) => s.caught(), wriggle: (s) => s.wriggle(0.6), escape: (s) => s.escape(), key1: (s) => s.key(1), key4: (s) => s.key(4),
+      splash: (s) => s.splash(), paddle: (s) => s.paddle(), spotted: (s) => s.spotted(),
+      net: (s) => s.net(), whoops: (s) => s.whoops(), caught: (s) => s.caught(), wriggle: (s) => s.wriggle(0.6), escape: (s) => s.escape(), key1: (s) => s.key(1), key4: (s) => s.key(4),
       lever: (s) => s.lever(), creak: (s) => s.creak(), win: (s) => s.win(),
     };
     const s = new Sounds();
     s.setSettings(0.7);
-    await s.load();
     const out = [];
     for (const [name, play] of Object.entries(list)) {
       const ctx = new OfflineAudioContext(1, 32000 * 3, 32000);

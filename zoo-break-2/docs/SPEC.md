@@ -171,22 +171,12 @@ Drive `gamedev/zoobreak/` holds raw Meshy files (`assets/`) and concept images (
 
 ## Build plan
 
-Settle the big things first, and review one thing at a time. Each step ends with a preview link.
+Every level goes through the five rounds in [LEVELS.md](LEVELS.md): brief, plain shapes, look, finished level, polish.
 
-| Step | Work | Done when |
-|---|---|---|
-| Done | Prototype, asset checks, character motions | |
-| 1 Does it play well? | All of Rocky Coast in plain blocks (`?blocks`) | You're happy with the size, paths, difficulty and keepers |
-| 2 Does it look right? | One small corner, finished | You're happy with the style, colour and detail |
-| 3 Are the pieces good? | Lighthouse, buildings and animals side by side | We've chosen which, if any, need Meshy |
-| 4 Put it together | The approved style on the approved layout | The whole level is finished |
-| 5 Polish | Lighting, sound, small details, phone speed | A 4-year-old can finish it, smoothly on a mid-range phone |
-| Then | The other levels, in the same five steps | The campaign can be played through |
-
-Steps 1 and 2 can run at the same time. Step 4 waits for both.
-
-**Working efficiently**
-- Settle the layout before detailing it.
-- Run `npm run assets` for technical checks; save image reviews for looks.
-- Rebuild one piece at a time.
-- Start a fresh session for each phase and read this file first.
+| | State |
+|---|---|
+| Prototype, asset checks, character motions | Done |
+| Rocky Coast (level 2) | In polish |
+| Code that can load more than one level | Next |
+| Bamboo Jungle (level 1) | After that, starting with its brief |
+| Levels 3 to 6 | Later |
