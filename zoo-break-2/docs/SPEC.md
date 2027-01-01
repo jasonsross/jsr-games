@@ -57,7 +57,7 @@ One zoo, crossed area by area towards the front gate. Each level is an area with
 
 | Level | Area | Rescue | Animals watching (*new model needed*) |
 |---|---|---|---|
-| 1 | Bamboo Jungle | None: learn to move, sneak, climb and use a key as the monkey | Panda, *red panda, peacock* |
+| 1 | Bamboo Jungle | None: learn to move, sneak, climb and use a key as the monkey | Panda, *red panda, peacock, rhino* |
 | 2 | Rocky Coast | Penguin | Otter, *sea lion, puffin* |
 | 3 | Savanna | Elephant | Giraffe, flamingo, *zebra* |
 | 4 | Big Cat Canyon | Cheetah | Lion, *tiger, leopard* |
@@ -178,5 +178,5 @@ Every level goes through the five rounds in [LEVELS.md](LEVELS.md): brief, plain
 | Prototype, asset checks, character motions | Done |
 | Rocky Coast (level 2) | In polish |
 | Code that can load more than one level | Done |
-| Bamboo Jungle (level 1) | Next, starting with its brief |
+| [Bamboo Jungle](levels/bamboo-jungle.md) (level 1) | Playable in plain shapes, for review |
 | Levels 3 to 6 | Later |

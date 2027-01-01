@@ -55,6 +55,8 @@ export class Game {
   /** The key being pointed at, kept until it's picked up so the pointer never dithers. */
   readonly guide: Guide;
   private aim: Goal | null = null;
+  /** The gate you started behind has swung open. */
+  private out = false;
   freed = false;
   won = false;
   /** From 0 to 1 while the camera comes in close for the celebration. */
@@ -132,7 +134,7 @@ export class Game {
       this.sfx.splash({ ...this.from(p), vol: this.from(p).vol * 0.35 });
     };
     const nav = new Nav(ground, 0.45);
-    this.guide = new Guide(ground, this.keys, this.exit);
+    this.guide = new Guide(ground, this.keys, this.exit, LEVEL.keysInOrder);
     this.keepers = keeperRigs.map(
       (rig, i) =>
         new Keeper(rig, LEVEL.keepers.routes[i], ground, nav, {
@@ -171,6 +173,7 @@ export class Game {
     for (const k of s.keys) k.visible = true;
     if (s.lever) s.lever.rotation.z = this.freed ? -0.6 : 0.6;
     if (s.penDoor) s.penDoor.rotation.y = 0;
+    this.out = false;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
     this.marks.clear();
     if (this.watchers.captive) {
@@ -310,7 +313,7 @@ export class Game {
     const spot = { x: this.pos.x - Math.sin(this.yaw) * 0.7, z: this.pos.z - Math.cos(this.yaw) * 0.7 };
     const mesh = this.peel.clone();
     mesh.scale.setScalar(1.5);
-    mesh.position.set(spot.x, this.ground.height(spot.x, spot.z) + 0.02, spot.z);
+    mesh.position.set(spot.x, this.footing(spot.x, spot.z) + 0.02, spot.z);
     this.group.add(mesh);
     this.peels.push({ mesh, pos: spot, age: 0 });
   }
@@ -443,7 +446,7 @@ export class Game {
 
   /** On top of the rock you can't fall off: the edge stops you. */
   private moveOnRock(dx: number, dz: number): void {
-    const { rock, posts } = this.ground.climbs[this.rockOn];
+    const { posts } = this.ground.climbs[this.rockOn];
     for (const [mx, mz] of [[dx, dz], [dx, 0], [0, dz]]) {
       const p = { x: this.pos.x + mx, z: this.pos.z + mz };
       for (const t of posts) {
@@ -453,12 +456,19 @@ export class Game {
         p.x = t.x + ((p.x - t.x) / d) * min;
         p.z = t.z + ((p.z - t.z) / d) * min;
       }
-      if (rock.depth(p.x, p.z) > 0.4 && posts.every((t) => Math.hypot(p.x - t.x, p.z - t.z) > t.r + 0.38)) {
-        this.pos.x = p.x;
-        this.pos.z = p.z;
-        return;
-      }
+      if (this.ground.high(this.rockOn, p.x, p.z) === null) continue;
+      this.pos.x = p.x;
+      this.pos.z = p.z;
+      // Over a bridge to the next one
+      const on = this.ground.together(this.rockOn).find((i) => this.ground.climbs[i].rock.depth(p.x, p.z) > 0.4);
+      if (on !== undefined) this.rockOn = on;
+      return;
     }
+  }
+
+  /** How high the animal stands here. */
+  private footing(x: number, z: number): number {
+    return (this.onRock ? this.ground.high(this.rockOn, x, z) : null) ?? (this.onRock ? this.bodyY : this.ground.height(x, z));
   }
 
   /** Walking into the rope net climbs it. */
@@ -517,11 +527,10 @@ export class Game {
       return;
     }
     this.keys.forEach((k, i) => {
-      if (this.got[i] || !near(this.pos, k, 1.1) || Math.abs(this.ground.height(k.x, k.z) - this.bodyY) > 0.8) return;
+      if (this.got[i] || !near(this.pos, k, 1.1) || Math.abs(this.ground.keyHeight(LEVEL.keys[i].at) - this.bodyY) > 0.8) return;
       this.got[i] = true;
       // Up on the cliff: come back to the foot of the net.
-      const up = this.ground.climbs.find((c) => c.rock.contains(k.x, k.z));
-      this.milestone = up ? up.foot : k;
+      this.milestone = this.onRock ? this.ground.climbs[this.rockOn].foot : k;
       this.scenery.keys[i].visible = false;
       this.hud.setKeys(this.got.filter(Boolean).length, this.keys.length);
       this.sfx.key(this.got.filter(Boolean).length);
@@ -634,7 +643,7 @@ export class Game {
   private place(dt: number, time: number): void {
     const rig = this.rigs[this.animal];
     const wet = this.swimming;
-    let y = wet ? FLOAT + Math.sin(time * 2.4) * 0.04 : this.onRock ? this.ground.climbs[this.rockOn].height : this.ground.height(this.pos.x, this.pos.z);
+    let y = wet ? FLOAT + Math.sin(time * 2.4) * 0.04 : this.footing(this.pos.x, this.pos.z);
     let tilt = 0;
     if (this.climb) {
       const k = this.climb.up ? this.climb.t : 1 - this.climb.t;
@@ -678,6 +687,17 @@ export class Game {
     }
     this.ring.visible = !wet && !this.climb && !this.won;
     this.ring.position.set(this.pos.x, this.bodyY + 0.05, this.pos.z);
+    const door = this.scenery.startDoor;
+    if (door) {
+      const gate = this.ground.startGate!;
+      if (!this.out && near(this.pos, gate, 2)) {
+        this.out = true;
+        this.sfx.creak();
+      }
+      // Left unlatched, it knocks about a little until you push it.
+      const to = this.out ? 1.9 : 0.16 + Math.sin(time * 2.1) * 0.09;
+      door.rotation.y += (to - door.rotation.y) * Math.min(1, dt * 5);
+    }
     if (!this.scene && this.freed && this.scenery.penDoor) this.scenery.penDoor.rotation.y *= Math.max(0, 1 - dt * 7);
     if (this.freed && !this.options.stroll && this.scenery.lever) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
     if (this.bubble && (this.bubble.left -= dt) <= 0) this.bubble = null;

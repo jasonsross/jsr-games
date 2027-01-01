@@ -14,7 +14,7 @@ function beyond(ground: Ground, x: number, z: number): number {
   const edge = ground.landHeight(THREE.MathUtils.clamp(x, -halfX, halfX), THREE.MathUtils.clamp(z, -halfZ, halfZ));
   const out = Math.hypot(Math.max(0, Math.abs(x) - halfX), Math.max(0, Math.abs(z) - halfZ));
   const lumps = 0.65 + 0.35 * Math.sin(x * 0.17 + 1) * Math.cos(z * 0.13);
-  const road = Math.min(...[LEVEL.gates.exit, LEVEL.gates.entry].map((g) => Math.abs(x - at(g).x)));
+  const road = Math.min(...[LEVEL.gates.exit, LEVEL.gates.entry!].map((g) => Math.abs(x - at(g).x)));
   const open = smooth(Math.abs(z), 9, 17) * (Math.abs(z) > halfZ ? smooth(road, 2.5, 9) : 1);
   // Low to the south, where the camera looks over it
   return edge + 4.2 * lumps * smooth(out, 2, 30) * open * (z > halfZ ? 0.25 : 1);
@@ -55,7 +55,7 @@ export function buildEdge(ground: Ground, land: THREE.Material, { group, put, ma
       if (i < n) lengths.push({ x: ax + (bx - ax) * (k + 0.5 / n), y: -0.05, z: az + (bz - az) * (k + 0.5 / n), turn: turn + Math.floor(random() * 2) * Math.PI, size: [len / n / 3, 1, 1] });
     }
   };
-  const [entry, exit] = [at(LEVEL.gates.entry), { ...at(LEVEL.gates.exit), z: -halfZ }];
+  const [entry, exit] = [at(LEVEL.gates.entry!), { ...at(LEVEL.gates.exit), z: -halfZ }];
   for (const [g, z] of [[entry, halfZ], [exit, -halfZ]] as const) {
     wall(-halfX, z, g.x - 2.75, z);
     wall(g.x + 2.75, z, halfX, z);

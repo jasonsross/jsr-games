@@ -52,6 +52,9 @@ export class Keeper {
   private readonly view: ReturnType<typeof createVisionWedgeMesh>;
   private readonly badges: Partial<Record<KeeperState, THREE.Sprite>>;
 
+  /** How quick this one is: 1, or less for someone easy to slip past. */
+  private readonly ease: number;
+
   constructor(
     readonly rig: AnimatedRig,
     private readonly config: (typeof LEVEL.keepers.routes)[number],
@@ -60,6 +63,7 @@ export class Keeper {
     private readonly events: KeeperEvents,
     group: THREE.Group,
   ) {
+    this.ease = config.slow ?? 1;
     this.route = curve(config.pts, true, 1.2);
     const nearest = (i: number) => {
       const p = curve([config.pts[i]])[0];
@@ -168,7 +172,7 @@ export class Keeper {
 
   private notice(q: Quarry): void {
     this.memory = { x: q.pos.x, z: q.pos.z, unseenFor: 0 };
-    this.timer = LEVEL.keepers.noticeTime;
+    this.timer = LEVEL.keepers.noticeTime / this.ease;
     this.set('curious');
   }
 
@@ -222,7 +226,7 @@ export class Keeper {
         else if (this.timer <= 0) this.set('patrol');
         return;
       case 'patrol':
-        if (this.go(this.route[this.leg], LEVEL.keepers.patrolSpeed, dt) < 0.5) {
+        if (this.go(this.route[this.leg], LEVEL.keepers.patrolSpeed * this.ease, dt) < 0.5) {
           const arrived = this.leg;
           this.leg = (this.leg + 1) % this.route.length;
           if (this.pauses.has(arrived)) {
@@ -245,7 +249,7 @@ export class Keeper {
         else if (this.fallen > 0) {
           // Walk to where he last saw you...
           this.fallen -= dt;
-          if (this.go(this.memory, LEVEL.keepers.patrolSpeed, dt) < KEEPER.arrive) this.fallen = 0;
+          if (this.go(this.memory, LEVEL.keepers.patrolSpeed * this.ease, dt) < KEEPER.arrive) this.fallen = 0;
           if (this.fallen <= 0) this.rig.playClip('Curious', 0.16);
         } else {
           // ...look left and right, then give up.
@@ -264,7 +268,7 @@ export class Keeper {
           this.set('search');
           return;
         }
-        this.go(this.memory, LEVEL.keepers.chaseSpeed, dt);
+        this.go(this.memory, LEVEL.keepers.chaseSpeed * this.ease, dt);
         // He can't net an animal in the water or up on the rock, only watch it.
         if (open && d < swingDistance(q.id) && q.nettable) {
           this.swingTime = 0;
@@ -283,7 +287,7 @@ export class Keeper {
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
       const short = (q.pos.x - this.pos.x) * sin + (q.pos.z - this.pos.z) * cos - net.reach;
-      const step = THREE.MathUtils.clamp(short, 0, LEVEL.keepers.chaseSpeed * dt);
+      const step = THREE.MathUtils.clamp(short, 0, LEVEL.keepers.chaseSpeed * this.ease * dt);
       this.ground.move(this.pos, sin * step, cos * step, RADIUS, false);
       if (this.swingTime >= NET.lands) {
         if (q.nettable && this.inTheOpen(q) && netLandsOn(this.pos, this.yaw, q.pos, net)) {

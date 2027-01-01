@@ -31,7 +31,7 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / PX - ground.halfX;
       const z = (j + 0.5) / PX - ground.halfZ;
-      const pen = ground.enclosures.find((e) => e.wall.contains(x, z));
+      const pen = ground.enclosures.find((e) => !e.home && e.wall.contains(x, z));
       let path = -1;
       let sand = ground.harbour ? Math.max(1.1 + ground.harbour.depth(x, z, 3), 0) : 0;
       if (pen) {

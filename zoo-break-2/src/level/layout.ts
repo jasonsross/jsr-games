@@ -1,4 +1,5 @@
 import rockyCoast from '../../art/levels/rocky-coast.json';
+import bambooJungle from '../../art/levels/bamboo-jungle.json';
 import testPark from '../../art/levels/test-park.json';
 
 /** Map metres: x right, y up the screen. */
@@ -9,9 +10,13 @@ export interface Climb {
   height: number;
   net: { foot: M; top: M };
   posts?: M[];
+  /** A tall building on top, [x, y, radius], to walk round. */
+  tower?: M;
 }
 export interface Enclosure {
   id: string;
+  /** The player starts in here, and gets out by the `startGate`. */
+  home?: boolean;
   land: string;
   wall: M[];
   rocks: M[];
@@ -26,17 +31,23 @@ export interface LevelFile {
   name: string;
   size: M;
   start: M;
-  gates: { entry: M; exit: M };
+  gates: { entry?: M; exit: M };
+  /** A gate left unlatched in the home's wall. It swings open when you walk up to it. */
+  startGate?: { at: M; w: number };
   paths: { w: number; pts: M[] }[];
   /** Places to stop: [x, y, radius]. */
   spots: M[];
   keys: { home: string; at: M }[];
-  keepers: { patrolSpeed: number; chaseSpeed: number; noticeTime: number; routes: { start: number; pauses: number[]; pts: M[] }[] };
+  /** The marker shows the keys in the order above, for a level that teaches one thing at a time. They can still be taken in any order. */
+  keysInOrder?: boolean;
+  keepers: { patrolSpeed: number; chaseSpeed: number; noticeTime: number; routes: { /** Less than 1 for someone easy to slip past. */ slow?: number; start: number; pauses: number[]; pts: M[] }[] };
   enclosures: Enclosure[];
   trees: M[];
   /** A paved square: [x, y, radius]. */
   square?: M;
   climbs?: Climb[];
+  /** High bridges from the top of one of the `climbs` to another. Keys on their line float above them. */
+  bridges?: { w: number; joins: M; height: number; pts: M[] }[];
   /** Ways over an enclosure or water. */
   crossings?: { w: number; height: number; ramp?: number; ice?: boolean; pts: M[] }[];
   harbour?: M[];
@@ -60,7 +71,7 @@ export interface LevelFile {
 }
 
 /** Every level there is, by the name of its file in art/levels. */
-export const LEVELS: Record<string, LevelFile> = { 'rocky-coast': rockyCoast, 'test-park': testPark };
+export const LEVELS: Record<string, LevelFile> = { 'bamboo-jungle': bambooJungle, 'rocky-coast': rockyCoast, 'test-park': testPark };
 
 /** A point on the ground in the game: x right, z towards the camera. */
 export interface P {

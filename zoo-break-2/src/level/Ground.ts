@@ -60,6 +60,7 @@ export class Ground {
   readonly harbour = LEVEL.harbour ? new Shape(curve(LEVEL.harbour, true), true) : null;
   readonly enclosures = LEVEL.enclosures.map((e) => ({
     id: e.id,
+    home: !!e.home,
     land: e.land,
     wall: new Shape(curve(e.wall, true), true),
     pool: e.pool ? new Shape(curve(e.pool, true), true) : null,
@@ -68,7 +69,7 @@ export class Ground {
   }));
   /** Rocks with a net to climb. On Rocky Coast: the lighthouse's, then the puffins' cliff. */
   readonly climbs = [
-    ...(LEVEL.lighthouse ? [{ ...LEVEL.lighthouse, posts: [LEVEL.lighthouse.tower] }] : []),
+    ...(LEVEL.lighthouse ? [{ ...LEVEL.lighthouse, tower: undefined, posts: [LEVEL.lighthouse.tower] }] : []),
     ...(LEVEL.cliff ? [{ ...LEVEL.cliff, posts: [...LEVEL.cliff.crags, [...LEVEL.cliff.burrows, 1]] }] : []),
     ...(LEVEL.climbs ?? []),
   ].map((c) => ({
@@ -77,14 +78,26 @@ export class Ground {
     foot: at(c.net.foot),
     top: at(c.net.top),
     /** What stands on top of it, to walk round: the tower, or the cliff's peak and its grassy bank. */
-    posts: (c.posts ?? []).map((p) => ({ ...at(p), r: p[2] })),
+    tower: c.tower ? { ...at(c.tower), r: c.tower[2] } : null,
+    posts: [...(c.posts ?? []), ...(c.tower ? [c.tower] : [])].map((p) => ({ ...at(p), r: p[2] })),
   }));
   /** Where each key floats: on the path, the boardwalk or the cliff. */
   keyHeight(m: readonly number[]): number {
     const p = at(m);
-    return this.height(p.x, p.z);
+    const high = this.overBridge(p.x, p.z);
+    return high ? high.y : this.height(p.x, p.z);
   }
 
+
+  /** High bridges between the tops of two climbs. */
+  readonly bridges = (LEVEL.bridges ?? []).map((b) => {
+    const line = curve(b.pts);
+    const runs = [0];
+    line.forEach((p, i) => i && runs.push(runs[i - 1] + Math.hypot(p.x - line[i - 1].x, p.z - line[i - 1].z)));
+    return { line, runs, length: runs[runs.length - 1], w: b.w, joins: b.joins, height: b.height };
+  });
+  /** The gate left open in the wall of the home you start in: +x runs along the wall. */
+  readonly startGate = LEVEL.startGate ? { ...at(LEVEL.startGate.at), w: LEVEL.startGate.w } : null;
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
   /** The gate the rescued animal comes out of: on its wall, turned so that its +x runs along the wall and its -z points out. */
   readonly penGate = ((gate) => {
@@ -142,7 +155,7 @@ export class Ground {
   private readonly heights = new Float32Array(this.cols * this.rows);
 
   constructor() {
-    for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => !this.crossingAt(x, z, 0.15));
+    for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => !this.crossingAt(x, z, 0.15) && !(e.home && this.startGate && Math.hypot(x - this.startGate.x, z - this.startGate.z) < this.startGate.w / 2 + 0.25));
     for (const c of this.climbs) this.addWall(c.rock.pts, true, 0.2);
     for (const r of LEVEL.ropes ?? []) this.addWall(r.map(at), false, 0.1);
     const [s0, s1] = (LEVEL.seats ?? []).map(at);
@@ -188,7 +201,7 @@ export class Ground {
     }
     for (const enc of this.enclosures) {
       const inside = enc.wall.depth(x, z, 2);
-      if (inside <= 0) continue;
+      if (inside <= 0 || enc.home) continue;
       let floor = ENCLOSURE_Y * smooth(0, 0.3, inside);
       if (enc.land === 'snow') {
         // Snow lies unevenly and drifts up towards the walls; the pool is deep, with a steep edge.
@@ -221,6 +234,34 @@ export class Ground {
     return this.landHeight(x, z);
   }
 
+  /** The high bridge over this spot, if any: how far along it, and how high it is here. It sags a little in the middle. */
+  overBridge(x: number, z: number, margin = 0): { bridge: Ground['bridges'][number]; along: number; y: number } | null {
+    for (const bridge of this.bridges) {
+      let [best, along] = [Infinity, 0];
+      for (let i = 0; i < bridge.line.length - 1; i++) {
+        const hit = distToSegment(x, z, bridge.line[i], bridge.line[i + 1]);
+        if (hit.d < best) [best, along] = [hit.d, bridge.runs[i] + hit.t * (bridge.runs[i + 1] - bridge.runs[i])];
+      }
+      const k = along / bridge.length;
+      if (best <= bridge.w / 2 - margin) return { bridge, along, y: bridge.height - 1.4 * k * (1 - k) };
+    }
+    return null;
+  }
+
+  /** What someone up on rock `on` stands on here: the rock, or a bridge from it. Null is thin air, or something in the way. */
+  high(on: number, x: number, z: number): number | null {
+    for (const c of this.together(on).map((i) => this.climbs[i])) {
+      if (c.rock.depth(x, z) > 0.4) return c.posts.every((t) => Math.hypot(x - t.x, z - t.z) > t.r + 0.38) ? c.height : null;
+    }
+    const over = this.overBridge(x, z, 0.3);
+    return over && over.bridge.joins.includes(on) ? over.y : null;
+  }
+
+  /** The climbs whose tops you can walk between: this one, and any a bridge joins to it. */
+  together(on: number): number[] {
+    return [on, ...this.bridges.filter((b) => b.joins.includes(on)).flatMap((b) => b.joins.filter((i) => i !== on))];
+  }
+
   /** Standing on something built or floating, rather than on the land. */
   built(x: number, z: number): 'wood' | 'ice' | null {
     if (this.docks.some((d) => inBox(d, x, z))) return 'wood';
@@ -234,7 +275,7 @@ export class Ground {
 
   /** Inside an enclosure, off its crossing. Nobody playing should ever be here. */
   isEnclosed(x: number, z: number): boolean {
-    return this.enclosures.some((e) => e.wall.contains(x, z)) && !this.crossingAt(x, z);
+    return this.enclosures.some((e) => !e.home && e.wall.contains(x, z)) && !this.crossingAt(x, z);
   }
 
   private canBe(x: number, z: number, swims: boolean): boolean {

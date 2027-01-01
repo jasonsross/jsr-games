@@ -41,6 +41,7 @@ export default async function ({ run, shot }) {
     return { won: g.won, seconds: Math.round(s), keys: g.got.filter(Boolean).length, log, stuck: g.won ? '' : L.map(g.pos) };
   });
   console.log(JSON.stringify(done, null, 1));
+  if ((await run(() => window.__LEVEL__.LEVEL.name)) !== 'Rocky Coast') return done.won;
   // What the two of them look like where it used to go wrong
   await run(() => { const L = window.__LEVEL__; L.game.restart(); L.game.freed = true; L.game.team = ['monkey', 'penguin']; L.game.got = [true, true, false, false]; L.game.keepers.forEach((k) => k.reset(L.at([26, 5]))); });
   await at('follow1', 8.6, 55.2, 'penguin');

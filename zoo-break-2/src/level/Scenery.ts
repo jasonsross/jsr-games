@@ -9,6 +9,8 @@ export interface Scenery {
   /** In the same order as the layout's `keys`. */
   keys: THREE.Object3D[];
   exitGate: [THREE.Object3D, THREE.Object3D];
+  /** The gate the player breaks out of. */
+  startDoor?: THREE.Object3D;
   penDoor?: THREE.Object3D;
   /** Everything of these that moves, for its shadow. */
   moving: THREE.Object3D[];

@@ -159,6 +159,39 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     add(new THREE.ExtrudeGeometry(shape, { depth: height + 1.8, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK, 0, -1.8, 0);
     add(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), LEAF, 0, height + 0.01, 0);
   });
+  // A pagoda on its rock: each roof smaller than the one below
+  const faint: THREE.Object3D[] = [];
+  for (const c of ground.climbs) {
+    if (!c.tower) continue;
+    const tower = new THREE.Group();
+    tower.position.set(c.tower.x, c.height, c.tower.z);
+    for (let i = 0; i < 3; i++) {
+      const w = c.tower.r * (1.7 - i * 0.4);
+      add(box(w, 1.25, w), WHITE.clone(), 0, i * 1.5, 0, tower);
+      add(new THREE.ConeGeometry(w * 1.15, 0.6, 4).rotateY(Math.PI / 4), RED.clone(), 0, i * 1.5 + 1.45, 0, tower);
+    }
+    add(new THREE.SphereGeometry(0.18, 12, 8), GOLD.clone(), 0, 4.95, 0, tower);
+    group.add(tower);
+    faint.push(tower);
+  }
+  for (const b of ground.bridges) {
+    const y = (p: P) => ground.overBridge(p.x, p.z)!.y;
+    const side = (k: number) => b.line.map((p, i) => {
+      const [q, o] = [b.line[Math.min(i + 1, b.line.length - 1)], b.line[Math.max(i - 1, 0)]];
+      const len = Math.hypot(q.x - o.x, q.z - o.z) || 1;
+      return { x: p.x - ((q.z - o.z) / len) * k, z: p.z + ((q.x - o.x) / len) * k };
+    });
+    b.line.forEach((p, i) => {
+      const q = b.line[Math.min(i + 1, b.line.length - 1)];
+      if (q !== p) add(box(b.w, 0.1, 0.3), WOOD, p.x, y(p) - 0.1, p.z).rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+    });
+    // Ropes, but not where the bridge lies on the rock
+    for (const k of [-1, 1]) {
+      const rope = side((k * b.w) / 2).filter((p) => !ground.climbs.some((c) => c.rock.contains(p.x, p.z)));
+      add(ribbon(rope, false, 0.035, (p) => (ground.overBridge(p.x, p.z, -0.2)?.y ?? b.height) + 0.55, 0.07), GOLD);
+      rope.forEach((p, i) => i % 4 === 0 && add(box(0.07, 0.6, 0.07), WOOD, p.x, ground.overBridge(p.x, p.z, -0.2)?.y ?? b.height, p.z));
+    }
+  }
   for (const [x, y, r, top] of LEVEL.cliff?.crags ?? []) add(tube(r, r * 0.5, top - 2.8, 9), ROCK, at([x, y]).x, 2.8, at([x, y]).z);
   // What the otters need: logs over the stream and a den
   for (const e of LEVEL.enclosures) {
@@ -180,6 +213,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
 
   // Lighthouse on its rock
   const seeThrough = new SeeThrough();
+  if (!rest) faint.forEach((o) => seeThrough.object('tower', o));
   const house = LEVEL.lighthouse;
   let lighthouse: THREE.Group | undefined;
   if (house) {
@@ -198,7 +232,9 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
 
   ground.climbs.forEach(({ foot, top, height }) => {
   const net = new THREE.Group();
-  net.position.set(foot.x, 0, foot.z - 0.55);
+  const side = Math.abs(top.x - foot.x) > Math.abs(top.z - foot.z);
+  net.position.set(foot.x + (side ? Math.sign(top.x - foot.x) * 0.55 : 0), 0, foot.z - (side ? 0 : 0.55));
+  net.rotation.order = 'YXZ';
   net.rotation.x = -0.12;
   for (let i = 0; i < 5; i++) add(box(0.09, height + 0.15, 0.09), GOLD, -0.7 + i * 0.35, 0, 0, net);
   for (let y = 0.2; y < height + 0.1; y += 0.38) add(box(1.55, 0.09, 0.09), GOLD, 0, y, 0, net);
@@ -226,6 +262,17 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     penDoor = gate.penDoor;
     add(box(1.5, 1.3, 0.16).translate(0.75, 0, 0), RED, 0, 0, 0, penDoor);
     group.add(gate.frame);
+  }
+
+  // The home's gate, left unlatched
+  let startDoor: THREE.Group | undefined;
+  if (ground.startGate) {
+    const { x, z, w } = ground.startGate;
+    for (const k of [-1, 1]) add(box(0.3, 1.5, 0.3), DARK, x + k * (w / 2 + 0.1), 0, z);
+    startDoor = new THREE.Group();
+    startDoor.position.set(x - w / 2, 0, z);
+    add(box(w - 0.1, 1.15, 0.14).translate(w / 2, 0.1, 0), RED, 0, 0, 0, startDoor);
+    group.add(startDoor);
   }
 
   for (const c of (LEVEL.crates ?? []).map(at)) add(box(1.1, 1, 1), WOOD, c.x, 0, c.z);
@@ -256,7 +303,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     });
     return [leaves[0], leaves[1]] as [THREE.Object3D, THREE.Object3D];
   };
-  gate(LEVEL.gates.entry);
+  if (LEVEL.gates.entry) gate(LEVEL.gates.entry);
   const exitGate = gate(LEVEL.gates.exit);
 
   const keys = LEVEL.keys.map((k) => {
@@ -269,5 +316,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   return key;
   });
 
-  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, lighthouse, cover, moving: [...keys, ...exitGate, ...[penDoor, lever].filter((o) => !!o)], update: () => {} };
+  return { group, seeThrough, solid, lever, keys, exitGate, startDoor, penDoor, lighthouse, cover, moving: [...keys, ...exitGate, ...[startDoor, penDoor, lever].filter((o) => !!o)], update: () => {} };
 }
