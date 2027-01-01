@@ -44,8 +44,12 @@ try {
   if (script.needsLevel !== false) {
     await page.goto(`${url}/rocky-coast.html${view || script.view || ''}`);
     await page.waitForFunction(() => window.__LEVEL__, null, { timeout: 40000 });
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const L = window.__LEVEL__;
+      // Drawing is slow without a graphics chip, and would hold up the loading.
+      L.still = true;
+      await L.allIn;
+      L.still = false;
       L.auto = true;
       L.push = (x, z) => Object.assign(L.stick, { x, y: z });
       L.wait = (s) => { for (let i = 0; i < s * 60; i++) L.frame(1 / 60); };

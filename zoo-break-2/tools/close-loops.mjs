@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { addRows, loopGap, readGlb, readRows, writeGlb } from './glb.mjs';
 
-const dir = path.resolve(import.meta.dirname, '../public/models/characters');
+const dir = path.resolve(import.meta.dirname, '../art/models/characters');
 const only = process.argv.slice(2);
 
 for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.glb'))) {

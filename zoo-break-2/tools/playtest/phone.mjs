@@ -4,6 +4,7 @@ export default async function ({ page, url }) {
   const phone = await page.context().browser().newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await phone.goto(`${url}/rocky-coast.html?stats`);
   await phone.waitForFunction(() => window.__LEVEL__, null, { timeout: 45000 });
+  await phone.evaluate(async () => { const L = window.__LEVEL__; L.still = true; await L.allIn; L.still = false; });
   await phone.waitForFunction(() => document.querySelector('.lv-speed')?.textContent, null, { timeout: 40000 });
   const { default: path } = await import('node:path');
   const out = path.resolve(import.meta.dirname, '../../art/_previews/playtest');

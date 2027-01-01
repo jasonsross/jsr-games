@@ -23,7 +23,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import zb2_paths as paths
 
 REPO_ROOT = paths.ROOT
-OUT_DIR = REPO_ROOT / "public" / "models" / "courtyard"
+OUT_DIR = REPO_ROOT / "art" / "models" / "courtyard"
 TEX_DIR = REPO_ROOT / "public" / "textures"
 BAKE_DIR = paths.BAKES
 OUT_DIR.mkdir(parents=True, exist_ok=True)

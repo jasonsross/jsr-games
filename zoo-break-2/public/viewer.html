@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Zoo Break 2 — 3D Asset Viewer</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='50' font-size='48'>🔍</text></svg>" />
+  <script>
+    // Our models are packed (see tools/pack): where to find what unpacks them
+    self.ModelViewerElement = { meshoptDecoderLocation: './libs/meshopt_decoder.js', ktx2TranscoderLocation: './libs/basis/' };
+  </script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }

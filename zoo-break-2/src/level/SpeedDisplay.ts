@@ -8,9 +8,11 @@ export class SpeedDisplay {
   private told = 0;
   private slowest = { fps: 999, at: '' };
   private readonly chip: string;
-  private readonly started = performance.now();
+  private started = performance.now();
+  /** Seconds from opening the page until you could play, and until the last texture was in. */
+  private readonly load = { ready: 0, all: 0 };
 
-  constructor(root: HTMLElement, private readonly renderer: THREE.WebGLRenderer, private readonly where: () => number[]) {
+  constructor(root: HTMLElement, private readonly renderer: THREE.WebGLRenderer, private readonly where: () => number[], private readonly textureBytes: () => number) {
     this.el.className = 'lv-speed';
     // Over the game's markers, under its menus
     root.insertBefore(this.el, root.querySelector('.lv-cover'));
@@ -27,6 +29,20 @@ export class SpeedDisplay {
     this.el.hidden = !on;
     localStorage.setItem('zb2_speed', on ? '1' : '0');
     this.slowest = { fps: 999, at: '' };
+  }
+
+  /** You can play. */
+  ready(): void {
+    this.started = performance.now();
+    this.load.ready = this.started / 1000;
+  }
+  /** Nothing left to fetch. */
+  allIn(): void {
+    this.load.all = performance.now() / 1000;
+  }
+  private loading(): string {
+    const fetched = performance.getEntriesByType('resource').reduce((n, r) => n + (r as PerformanceResourceTiming).transferSize, 0);
+    return `ready after ${this.load.ready.toFixed(1)} s, all in ${this.load.all ? `after ${this.load.all.toFixed(1)} s` : '…'}<br>fetched ${(fetched / 1e6).toFixed(1)} MB · textures use ${Math.round(this.textureBytes() / 1e6)} MB`;
   }
 
   /** Call after every picture drawn. */
@@ -48,6 +64,6 @@ export class SpeedDisplay {
     const { render, memory } = this.renderer.info;
     const { width, height } = this.renderer.domElement;
     this.el.dataset.pace = fps >= 50 ? 'good' : fps >= 30 ? 'fair' : 'poor';
-    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${width}×${height} · ${this.chip.replace(/</g, '')}`;
+    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${this.loading()}<br>${width}×${height} · ${this.chip.replace(/</g, '')}`;
   }
 }

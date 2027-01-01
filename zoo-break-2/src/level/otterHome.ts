@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
 import type { Spot, Tools } from './kit';
 import { at, LEVEL } from './layout';
-import { clock } from './materials';
+import { NOISE, clock } from './materials';
 
 const HOME = LEVEL.enclosures.find((e) => e.id === 'otters')! as (typeof LEVEL.enclosures)[number] & { stream: { w: number; pts: number[][] }; logs: number[][]; den: number[] };
 
@@ -93,9 +93,7 @@ function waterfall(): THREE.Mesh {
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: /* glsl */ `
         uniform float uTime; varying vec2 vUv;
-        float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+        ${NOISE}
         void main() {
           float run = vUv.y - uTime * 1.5;
           float streak = noise(vec2(vUv.x * 7., run * 1.6)) * .6 + noise(vec2(vUv.x * 15. + 4., run * 3.2)) * .4;

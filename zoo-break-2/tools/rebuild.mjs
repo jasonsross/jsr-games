@@ -48,7 +48,7 @@ const problems = asset.raw.split(', ').map(rawProblem).filter(Boolean);
 if (problems.length) stop(problems.join('\n'));
 
 const python = process.env.ZB2_PYTHON ?? 'python3';
-const live = path.join(root, 'public/models', asset.file);
+const live = path.join(root, 'art/models', asset.file);
 const previews = path.join(root, 'art/_previews');
 const before = path.join(previews, `${name}_before.glb`);
 const picture = path.join(previews, `${name}_compare.png`);
@@ -69,6 +69,7 @@ if (fs.statSync(live).mtimeMs < started - 1000) stop(`${asset.source} didn't wri
 run('Compress textures', python, ['art/blender/optimize_glbs.py', live]);
 run('Close loops', process.execPath, ['tools/close-loops.mjs', `${name}.glb`]);
 run('Plant feet', process.execPath, ['tools/plant-feet.mjs', `${name}.glb`]);
+run('Pack for players', process.execPath, ['tools/pack/pack.mjs', name]);
 run('Check the model', process.execPath, ['tools/check-assets.mjs', name]);
 run('Compare pictures', python, ['art/blender/compare.py', before, live, picture]);
 console.log(`Done. Look at ${path.relative(root, picture)} (top: before, bottom: after) before you commit.`);

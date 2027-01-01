@@ -305,10 +305,10 @@ export async function buildCourtyardWorld(
   const waterUniformsList: { uTime: { value: number }; uMotionScale: { value: number } }[] = [];
 
   // 1. Load our 3D-relief Option C painterly Albedo + Tangent Normal maps
-  const grassTex = loadRepeatTexture(texLoader, './textures/grass.png', true);
+  const grassTex = loadRepeatTexture(texLoader, './textures/grass.webp', true);
   const cobbleTex = loadRepeatTexture(texLoader, './textures/cobblestone.png', true);
   const cobbleNorm = loadRepeatTexture(texLoader, './textures/cobblestone_normal.png', false);
-  const sandTex = loadRepeatTexture(texLoader, './textures/sand_paddock.png', true);
+  const sandTex = loadRepeatTexture(texLoader, './textures/sand_paddock.webp', true);
   const brickTex = loadRepeatTexture(texLoader, './textures/brick_wall.png', true);
   const brickNorm = loadRepeatTexture(texLoader, './textures/brick_wall_normal.png', false);
   const stoneNorm = loadRepeatTexture(texLoader, './textures/stone_blocks_normal.png', false);

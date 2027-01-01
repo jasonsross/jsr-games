@@ -11,7 +11,7 @@ python art/blender/courtyard/build_courtyard_assets.py
 
 - Scripts find their folders through `art/blender/zb2_paths.py`, so they work from any checkout.
 - Scripts that read raw files look in `art/raw/` (not in git), or the folder in `ZB2_RAW`. Download what you need from Drive `gamedev/zoobreak/assets/`.
-- Scripts write straight to `public/models/`. Check `git diff --stat` afterwards.
+- Scripts write full-quality models to `art/models/`. `npm run pack` then makes the small copies that players download. Check `git diff --stat` afterwards.
 - They run on Blender 5.3 (`bpy` 5.3.1). Differences from the original 4.0 are handled in `art/blender/bpy_compat.py`. All character scripts were rebuilt and matched the live models. Of the courtyard scripts, only the golden key and flowerbed builds have been run.
 
 ## Where files live
@@ -20,7 +20,8 @@ python art/blender/courtyard/build_courtyard_assets.py
 |---|---|---|
 | Drive `assets/` | Exactly what Meshy gave us | Never edit. Replace only with a new Meshy result |
 | Repo `art/blender/` and `art/fixes/` | Everything we do to it: scripts, and repairs a script can't make | This is where fixes go |
-| Repo `public/models/` | The finished model the game loads | Output. Don't edit by hand |
+| Repo `art/models/` | The finished model at full quality | Output. Don't edit by hand |
+| Repo `public/models/` | The packed copy the game loads, with its textures beside it | Made by `npm run pack`. Don't edit by hand |
 
 Raw file + our scripts and fixes = finished model. Drive copies don't get our fixes; if they did, we couldn't tell Meshy's work from ours.
 
@@ -114,3 +115,14 @@ Always check the balance and get approval for the exact cost first.
 ## New prop with Meshy (20 credits)
 
 Use steps 1–3, then set scale and ground contact in Blender and finish with step 8. Prefer Blender for anything with straight edges or repeating parts.
+
+## Packing for players
+
+`npm run pack` (first time: `npm install --prefix tools/pack`) turns `art/models` into `public/models`. It only redoes what changed, and `npm run assets` complains if you forget.
+
+- **Shapes and movements** are rounded to what the eye can see and compressed (meshopt).
+- **Textures** become KTX2 files, which the graphics chip reads without unpacking: about a fifth of the memory, or less.
+- **Sizes:** characters' textures are 1024. Things never seen large are listed in `SMALLER` in `tools/pack/pack.mjs`.
+- **Loading order:** `src/ModelLoader.ts` lets a level start once all shapes and the textures in view are in. The rest arrive nearest first; until then a thing shows its average colour.
+- **To compare** with the original: `npm run playtest models lamp`, then the same with `-- --original`.
+- `public/libs` holds the unpackers. Copy `basis` again from `node_modules/three/examples/jsm/libs` after updating three.

@@ -157,7 +157,7 @@ def compress_glb(path: pathlib.Path, albedo_q: int = 84, normal_q: int = 94) -> 
 
 
 def main() -> int:
-    root = pathlib.Path(__file__).resolve().parents[2] / "public" / "models"
+    root = pathlib.Path(__file__).resolve().parents[2] / "art" / "models"
     # Every model, or only the files given.
     glbs = [pathlib.Path(a).resolve() for a in sys.argv[1:]] or sorted(root.rglob("*.glb"))
     total_before = 0

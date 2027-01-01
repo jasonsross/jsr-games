@@ -4,10 +4,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { imageSize, loopGap, readGlb } from './glb.mjs';
+import { fingerprint } from './pack/pack.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const models = path.join(root, 'public/models');
-const LIMITS = { triangles: 20_000, texture: 2048, kilobytes: 1700, loopDegrees: 2 };
+const models = path.join(root, 'art/models');
+const packed = path.join(root, 'public/models');
+const notes = JSON.parse(fs.readFileSync(path.join(packed, 'packed.json'), 'utf8'));
+const LIMITS = { triangles: 20_000, texture: 2048, kilobytes: 900, loopDegrees: 2 };
 
 // Name one model to check just that one, without rewriting the list.
 const only = process.argv[2];
@@ -33,7 +36,11 @@ for (const a of assets.filter((a) => !only || path.basename(a.file, '.glb') === 
     .flatMap((m) => m.primitives)
     .reduce((n, p) => n + json.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0);
   const texture = Math.max(0, ...(json.images ?? []).filter((i) => i.mimeType !== 'image/jpeg').flatMap((i) => imageSize(glb, i)));
-  const kb = Math.round(glb.bytes / 1024);
+  // What players download: the packed model and its textures
+  const stem = a.file.replace(/\.glb$/, '');
+  const shipped = fs.readdirSync(path.join(packed, path.dirname(a.file))).filter((f) => f.startsWith(`${path.basename(stem)}.`));
+  if (notes[a.file] !== fingerprint(a.file) || !shipped.length) say('changed since it was packed (run npm run pack)');
+  const kb = Math.round(shipped.reduce((n, f) => n + fs.statSync(path.join(packed, path.dirname(a.file), f)).size, 0) / 1024);
   if (triangles > LIMITS.triangles) say(`${triangles} triangles (limit ${LIMITS.triangles})`);
   if (texture > LIMITS.texture) say(`${texture}px texture (limit ${LIMITS.texture})`);
   if (kb > LIMITS.kilobytes) say(`${kb} KB (limit ${LIMITS.kilobytes})`);
@@ -52,7 +59,7 @@ let doc = `# Asset list
 Generated from \`art/assets.json\` by \`npm run assets\`. Edit that file, not this one.
 
 **Keep** = good to use. **Rebuild** = still in the game, but due to be replaced in Phase 3.
-Raw files are in Drive \`gamedev/zoobreak/assets/\`; references are in \`gamedev/zoobreak/asset_references/\`.
+KB is what players download, packed. Raw files are in Drive \`gamedev/zoobreak/assets/\`; references are in \`gamedev/zoobreak/asset_references/\`.
 `;
 for (const [group, title] of [['playable', 'Playable animals'], ['keeper', 'Zookeepers'], ['exhibit', 'Exhibit animals'], ['courtyard', 'Courtyard'], ['coast', 'Rocky Coast']]) {
   doc += `\n## ${title}\n\n| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |\n|---|---|---|---:|---:|---|---|---|\n`;

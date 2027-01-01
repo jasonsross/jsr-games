@@ -5,8 +5,13 @@ import { LEVEL } from './layout';
 /** Shared by everything that moves with the wind or the water. */
 export const clock = { value: 0 };
 
-const NOISE = /* glsl */ `
-  float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+export const NOISE = /* glsl */ `
+  float hash(vec2 p) {
+    // Whole-number sums come out the same on every graphics chip. Fractions don't, which drew lines between squares on phones.
+    uvec2 q = uvec2(ivec2(floor(p + .5))) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    return float(n >> 8) / 16777216.;
+  }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3. - 2. * f);

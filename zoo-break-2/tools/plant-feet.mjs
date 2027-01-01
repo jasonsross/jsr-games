@@ -14,7 +14,7 @@ import { addRows, readGlb, readRows, writeGlb } from './glb.mjs';
 import { Skin } from './skin.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const dir = path.join(root, 'public/models/characters');
+const dir = path.join(root, 'art/models/characters');
 const assets = JSON.parse(fs.readFileSync(path.join(root, 'art/assets.json'), 'utf8'));
 const only = process.argv.slice(2);
 const ENOUGH = 0.004; // of the character's height

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SoundFX } from '../audio/SoundFX';
+import { ModelLoader } from '../ModelLoader';
 import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/CharacterController';
 import '../style.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
-import { buildFinished } from './finished';
+import { buildFinished, loadParts } from './finished';
 import { WILD, type Wild } from './watchers';
 import { Game } from './Game';
 import { Ground } from './Ground';
@@ -43,6 +43,8 @@ function portrait(renderer: THREE.WebGLRenderer, rig: AnimatedRig): string {
 }
 
 async function start(): Promise<void> {
+  // For the speed display's download count: browsers only note the first 250 files otherwise.
+  performance.setResourceTimingBufferSize(1000);
   const root = document.getElementById('app')!;
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -69,11 +71,22 @@ async function start(): Promise<void> {
   const volume = Number(localStorage.getItem('zb2_volume') ?? 0.7);
   sfx.setSettings(volume, false);
 
-  const loader = new GLTFLoader();
+  // ?finished: walk round the whole level with both animals and no keepers. ?blocks: the game in plain shapes, for trying out layouts.
+  const query = new URLSearchParams(location.search);
+  const stroll = query.has('finished') || query.has('corner');
+
+  const loader = new ModelLoader(renderer, true);
   const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
   const fill = document.getElementById('loader-fill')!;
+  /** How far along each stage is, from 0 to 1, and how much of the bar it gets. */
+  const stages = { rigs: 0, parts: 0, textures: 0 };
+  const progress = (stage: keyof typeof stages, share: number) => {
+    stages[stage] = share;
+    fill.style.width = `${stages.rigs * 30 + stages.parts * 30 + stages.textures * 40}%`;
+  };
   let done = 0;
-  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 11) * 100}%`), v));
+  const counted = <T,>(p: Promise<T>) => p.then((v) => (progress('rigs', ++done / 11), v));
+  const parts = query.has('blocks') ? null : loadParts(loader, (share) => progress('parts', share));
   const wild = counted(Promise.all(WILD.map(async (n) => {
     const body = (await loader.loadAsync(`./models/coast/${n}.glb`)).scene;
     body.traverse((o) => (o.castShadow = o.receiveShadow = true));
@@ -86,13 +99,11 @@ async function start(): Promise<void> {
     counted(loader.loadAsync('./models/courtyard/banana_peel.glb').then((g) => g.scene as THREE.Object3D)),
     ...['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper'].map((k) => counted(load(k, KEEPER_HEIGHT_M))),
   ] as const);
+  await loader.textures([monkey.root, penguin.root]);
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  // ?finished: walk round the whole level with both animals and no keepers. ?blocks: the game in plain shapes, for trying out layouts.
-  const query = new URLSearchParams(location.search);
-  const stroll = query.has('finished') || query.has('corner');
-  const scenery = !query.has('blocks') ? await buildFinished(ground, loader, SUN) : buildBlocks(ground);
+  const scenery = parts ? buildFinished(ground, await parts, SUN) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });
@@ -148,7 +159,7 @@ async function start(): Promise<void> {
     hud.hideScore();
   }
   scene.add(game.group);
-  const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)]);
+  const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)], () => loader.memory);
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -157,7 +168,6 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', resize);
   resize();
-  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -215,6 +225,32 @@ async function start(): Promise<void> {
   };
   aim(1e3);
 
+  // Everything you can see from the start gets its textures first; the rest follow while you play, nearest first.
+  camera.updateMatrixWorld();
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const inView: THREE.Object3D[] = [monkey.root, penguin.root];
+  const later: { o: THREE.Object3D; away: number }[] = [];
+  const ball = new THREE.Sphere();
+  scene.updateMatrixWorld();
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const many = mesh as THREE.InstancedMesh;
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    ball.copy(many.isInstancedMesh ? many.boundingSphere! : mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld);
+    // A few steps beyond the edge of the screen
+    ball.radius += 4;
+    const away = ball.center.distanceTo(look) - ball.radius;
+    if (away < 27 && view.intersectsSphere(ball)) inView.push(o);
+    else later.push({ o, away });
+  });
+  const total = new Set(inView.flatMap((o) => loader.on(o))).size;
+  let got = 0;
+  await loader.textures(inView, () => progress('textures', ++got / total));
+  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  speed.ready();
+  const allIn = loader.textures(later.sort((a, b) => a.away - b.away).map((l) => l.o), undefined, 4).then(() => speed.allIn());
+
   /** Keys slide the free camera along the ground, faster from further away. */
   const fly = (dt: number, mx: number, mz: number) => {
     const away = camera.position.clone().sub(orbit.target);
@@ -254,10 +290,11 @@ async function start(): Promise<void> {
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, auto: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, allIn, auto: false, still: false } });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
-    const held = (window as unknown as { __LEVEL__: { auto: boolean } }).__LEVEL__.auto;
+    const { auto: held, still: waiting } = (window as unknown as { __LEVEL__: { auto: boolean; still: boolean } }).__LEVEL__;
+    if (waiting) return;
     const still = game.paused || picking;
     if (still && drawn) return;
     if (!still && !held) frame(dt);

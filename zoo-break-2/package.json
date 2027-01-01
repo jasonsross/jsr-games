@@ -9,6 +9,7 @@
     "playtest": "node tools/playtest.mjs",
     "assets": "node tools/check-assets.mjs",
     "rebuild": "node tools/rebuild.mjs",
+    "pack": "node tools/pack/pack.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

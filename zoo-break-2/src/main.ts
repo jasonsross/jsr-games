@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { ModelLoader } from './ModelLoader';
 import { SoundFX } from './audio/SoundFX';
 import { Phase0Entities } from './entities/CharacterController';
 import './style.css';
@@ -170,7 +170,7 @@ async function bootstrap(): Promise<void> {
   hud.setLoadingProgress(25);
 
   // Load Courtyard & Characters in parallel
-  const gltfLoader = new GLTFLoader();
+  const gltfLoader = new ModelLoader(renderer);
   const texLoader = new THREE.TextureLoader();
 
   const world = await buildCourtyardWorld(gltfLoader, texLoader);

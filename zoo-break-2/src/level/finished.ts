@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { ModelLoader } from '../ModelLoader';
 import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
 import { buildCove, COVE_KIT } from './cove';
@@ -19,24 +19,40 @@ function dice(seed: number): () => number {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-/** The finished look: the same layout as the blocks, dressed by rule from a small kit of models. */
-export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THREE.Vector3): Promise<Scenery> {
+type Kit = Record<Name, THREE.Group>;
+export interface Parts {
+  kit: Kit;
+  grass: THREE.Texture;
+  sand: THREE.Texture;
+}
+
+/** Fetches the shapes that the level is made from. `each` is called with the share that's in, up to 1. */
+export async function loadParts(loader: ModelLoader, each: (share: number) => void): Promise<Parts> {
   const texture = async (name: string) => {
-    const t = await new THREE.TextureLoader().loadAsync(`./textures/${name}.png`);
+    const t = await new THREE.TextureLoader().loadAsync(`./textures/${name}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   };
-  const load = async (dir: string, n: Name) => [n, (await loader.loadAsync(`./models/${dir}/${n}.glb`)).scene] as const;
-  const [grassTex, sandTex, ...loaded] = await Promise.all([
+  const names = [...COAST, ...FLORA, ...PARK, ...ICE_KIT, ...COVE_KIT];
+  let done = 0;
+  const load = async (dir: string, n: Name) => {
+    const { scene } = await loader.loadAsync(`./models/${dir}/${n}.glb`);
+    each(++done / (names.length + COURTYARD.length));
+    return [n, scene] as const;
+  };
+  const [grass, sand, ...loaded] = await Promise.all([
     texture('grass'),
     texture('sand_paddock'),
-    ...[...COAST, ...FLORA, ...PARK, ...ICE_KIT, ...COVE_KIT].map((n) => load('coast', n)),
+    ...names.map((n) => load('coast', n)),
     ...COURTYARD.map((n) => load('courtyard', n)),
   ]);
-  const kit = Object.fromEntries(loaded) as Record<Name, THREE.Group>;
+  return { kit: Object.fromEntries(loaded) as Kit, grass, sand };
+}
 
+/** The finished look: the same layout as the blocks, dressed by rule from a small kit of models. */
+export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sandTex }: Parts, sun: THREE.Vector3): Scenery {
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
