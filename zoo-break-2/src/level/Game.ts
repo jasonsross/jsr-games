@@ -12,7 +12,7 @@ import type { Scenery } from './Scenery';
 import { type From, type Sounds } from './Sounds';
 import { armsUp } from './cheer';
 import { groundKind } from './surface';
-import { Watchers, type Wild } from './watchers';
+import { Watchers, type Cast } from './watchers';
 
 type Hero = 'monkey' | 'penguin';
 const TAPS = 5;
@@ -24,7 +24,7 @@ export interface GameOptions {
   /** Nothing to do but look around, with every animal. */
   stroll?: boolean;
   /** Models of the cove's animals. */
-  wild: Wild;
+  cast?: Cast;
 }
 
 interface Bit {
@@ -95,7 +95,7 @@ export class Game {
   private readonly keeperSteps = new Map<Keeper, { x: number; z: number; side: number }>();
   private readonly bitMats = new Map<string, THREE.MeshStandardMaterial>();
   private readonly ring: THREE.Mesh;
-  private readonly lever = at(LEVEL.lighthouse.lever);
+  private readonly lever = LEVEL.lighthouse ? at(LEVEL.lighthouse.lever) : null;
   private readonly keys = LEVEL.keys.map((k) => at(k.at));
   private readonly exit = at(LEVEL.gates.exit);
 
@@ -108,14 +108,13 @@ export class Game {
     readonly ground: Ground,
     private readonly scenery: Scenery,
     private readonly rigs: Record<Hero, AnimatedRig>,
-    otter: AnimatedRig,
     keeperRigs: AnimatedRig[],
     private readonly peel: THREE.Object3D,
     private readonly hud: LevelHud,
     private readonly sfx: Sounds,
     private readonly options: GameOptions,
   ) {
-    this.watchers = new Watchers(ground, rigs.penguin, otter, options.wild, scenery.solid);
+    this.watchers = new Watchers(ground, scenery.solid, options.cast);
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.66, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.75, depthWrite: false }),
@@ -153,8 +152,10 @@ export class Game {
     this.won = this.netUsed = false;
     this.party = 0;
     this.rockOn = -1;
-    this.freed = !!this.options.stroll;
-    this.team = this.freed ? ['monkey', 'penguin'] : ['monkey'];
+    // Where nobody is to be rescued, there's no lever to find and you stay the monkey.
+    const rescue = !!this.ground.penGate;
+    this.freed = !!this.options.stroll || !rescue;
+    this.team = this.freed && rescue ? ['monkey', 'penguin'] : ['monkey'];
     this.animal = 'monkey';
     this.trap = this.climb = this.scene = this.bubble = null;
     this.vx = this.vz = this.slide = 0;
@@ -164,12 +165,14 @@ export class Game {
     for (const k of this.keepers) k.reset();
     const s = this.scenery;
     for (const k of s.keys) k.visible = true;
-    s.lever.rotation.z = this.freed ? -0.6 : 0.6;
-    s.penDoor.rotation.y = 0;
+    if (s.lever) s.lever.rotation.z = this.freed ? -0.6 : 0.6;
+    if (s.penDoor) s.penDoor.rotation.y = 0;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
     this.marks.clear();
-    this.watchers.captive.visible = !this.freed;
-    this.watchers.lead(0);
+    if (this.watchers.captive) {
+      this.watchers.captive.visible = !this.freed;
+      this.watchers.lead(0);
+    }
     this.focus.copy(this.pos);
     this.bodyY = this.ground.height(p.x, p.z);
     this.hud.setCaught(0);
@@ -408,7 +411,8 @@ export class Game {
     const wet = this.onRock
       ? (this.moveOnRock(this.vx * dt, this.vz * dt), false)
       : this.ground.move(this.pos, this.vx * dt, this.vz * dt, stats.radius, swims);
-    if (wet && push > 0.3) this.bubble = { p: this.team.includes('penguin') ? 'penguin' : 'lighthouse', left: 1.6 };
+    const swimmer = this.team.includes('penguin') ? 'penguin' : !this.freed ? 'lighthouse' : null;
+    if (wet && push > 0.3 && swimmer) this.bubble = { p: swimmer, left: 1.6 };
     if (!wasWet && this.swimming) this.splash();
     const gone = Math.hypot(this.pos.x - from.x, this.pos.z - from.z);
     this.leaveMarks(gone, dt);
@@ -495,12 +499,12 @@ export class Game {
   }
 
   private checkPlaces(): void {
-    if (this.rockOn === 0 && !this.freed && near(this.pos, this.lever, 1)) {
+    if (this.rockOn === 0 && !this.freed && this.lever && near(this.pos, this.lever, 1)) {
       this.freed = true;
       this.scene = { t: 0, joined: false };
       this.sfx.lever();
       this.rigs.monkey.playClip('Action', 0.1, true);
-      const out = this.ground.penGate.path.pts;
+      const out = this.ground.penGate!.path.pts;
       for (const k of this.keepers) {
         k.reset(out[out.length - 1]);
         k.animate(this.quarry(), 0);
@@ -531,7 +535,7 @@ export class Game {
     setTimeout(() => this.sfx.win(), 500);
     for (const k of this.keepers) k.hide();
     this.cheer(99);
-    for (const id of ['monkey', 'penguin'] as const) this.rigs[id].root.visible = true;
+    for (const id of this.team as Hero[]) this.rigs[id].root.visible = true;
     this.hud.setWon(true);
   }
 
@@ -547,19 +551,19 @@ export class Game {
     const pen = this.watchers.lead(THREE.MathUtils.clamp((s.t - 2) / 1.8, 0, 1));
     const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4);
     if (!s.joined) this.focus.set(this.pos.x + (pen.x - this.pos.x) * k, 0, this.pos.z + (pen.z - this.pos.z) * k);
-    this.scenery.penDoor.rotation.y = THREE.MathUtils.smoothstep(s.t, 1.3, 2) * 1.75 * (1 - THREE.MathUtils.smoothstep(s.t, 4.3, 5));
+    this.scenery.penDoor!.rotation.y = THREE.MathUtils.smoothstep(s.t, 1.3, 2) * 1.75 * (1 - THREE.MathUtils.smoothstep(s.t, 4.3, 5));
     if (passed(1.3)) this.sfx.creak();
     if (passed(1.9)) this.cheer(3);
     if (s.t > 3.9 && !s.joined) {
       s.joined = true;
-      this.watchers.captive.visible = false;
+      this.watchers.captive!.visible = false;
       this.team = ['monkey', 'penguin'];
       this.animal = 'penguin';
       this.rockOn = -1;
       this.pos.set(pen.x, 0, pen.z);
       this.focus.copy(this.pos);
       this.bodyY = pen.y;
-      this.yaw = this.watchers.captive.rotation.y;
+      this.yaw = this.watchers.captive!.rotation.y;
       this.vx = this.vz = this.slide = 0;
       this.milestone = { x: pen.x, z: pen.z };
       this.showHero();
@@ -639,6 +643,8 @@ export class Game {
     rig.root.rotation.set(tilt, this.yaw + shake, 0);
     rig.mixer.update(dt);
     if (this.won) {
+      const both = this.team.length > 1;
+      const aside = both ? 0.65 : 0;
       const other = this.rigs[this.animal === 'monkey' ? 'penguin' : 'monkey'];
       const g = this.scenery.exitGate;
       g.forEach((leaf, i) => (leaf.rotation.y += ((i ? -1 : 1) * 1.6 - leaf.rotation.y) * Math.min(1, dt * 3)));
@@ -647,9 +653,9 @@ export class Game {
       const going = this.pos.z > out && Math.abs(g[0].rotation.y) > 0.9;
       if (going) {
         this.pos.z = Math.max(out, this.pos.z - dt * 2.4);
-        this.pos.x += (this.exit.x + 0.65 - this.pos.x) * Math.min(1, dt * 3);
+        this.pos.x += (this.exit.x + aside - this.pos.x) * Math.min(1, dt * 3);
       }
-      this.focus.copy(this.pos).setX(this.pos.x - 0.65);
+      this.focus.copy(this.pos).setX(this.pos.x - aside);
       this.party = Math.min(1, this.party + dt / 1.6);
       this.yaw = lerpAngle(this.yaw, going ? Math.PI : 0, dt * 6);
       other.playClip('Idle', 0.1);
@@ -667,15 +673,15 @@ export class Game {
     }
     this.ring.visible = !wet && !this.climb && !this.won;
     this.ring.position.set(this.pos.x, this.bodyY + 0.05, this.pos.z);
-    if (!this.scene && this.freed) this.scenery.penDoor.rotation.y *= Math.max(0, 1 - dt * 7);
-    if (this.freed && !this.options.stroll) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
+    if (!this.scene && this.freed && this.scenery.penDoor) this.scenery.penDoor.rotation.y *= Math.max(0, 1 - dt * 7);
+    if (this.freed && !this.options.stroll && this.scenery.lever) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
     if (this.bubble && (this.bubble.left -= dt) <= 0) this.bubble = null;
   }
 
   /** What to do next, and where. */
   goal(): { p: Picture; at: P; y: number } | null {
     if (this.won || this.scene || this.options.stroll) return null;
-    if (!this.freed && this.onRock) return { p: 'lever', at: this.lever, y: 2.9 };
+    if (!this.freed && this.onRock && this.lever) return { p: 'lever', at: this.lever, y: 2.9 };
     const key = this.pickKey();
     if (key >= 0) {
       const at = this.keys[key];
@@ -690,7 +696,8 @@ export class Game {
 
   /** The nearest key on this side of the water, then the other side's. None when the penguin is needed first. */
   private pickKey(): number {
-    const water = at(LEVEL.island.at).z;
+    // Two sides only where there's a harbour between them.
+    const water = this.ground.harbour ? at(LEVEL.island?.at ?? [0, LEVEL.size[1] / 2]).z : -Infinity;
     const left = this.keys.map((_, i) => i).filter((i) => !this.got[i]);
     const here = left.filter((i) => this.keys[i].z > water === this.pos.z > water);
     const far = (i: number) => Math.hypot(this.keys[i].x - this.pos.x, this.keys[i].z - this.pos.z);

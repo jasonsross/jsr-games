@@ -112,7 +112,7 @@ export function buildEdge(ground: Ground, land: THREE.Material, { group, put, ma
 /** The penguins' gate: two stone posts in their wall, and a leaf that swings out towards the square. */
 export function buildPenGate(ground: Ground, { group, put }: Tools): THREE.Object3D {
   const { frame, penDoor } = penGate(ground);
-  const { w } = ground.penGate;
+  const { w } = ground.penGate!;
   const leaf = put('gate_leaf', 0, 0, 0, 0, 1, penDoor);
   leaf.scale.set(w / 1.72, 0.68, 1);
   for (const side of [-1, 1]) {
@@ -126,8 +126,8 @@ export function buildPenGate(ground: Ground, { group, put }: Tools): THREE.Objec
 /** Houses, tables, lamps and a picture of who lives where. */
 export function buildHouses({ put }: Tools): void {
   const names = { cafe: 'house_cafe', shop: 'house_shop', keepers: 'house_keepers', kiosk: 'house_kiosk' } as const;
-  for (const b of LEVEL.buildings) put(names[b.name as keyof typeof names], at(b.at).x, 0, at(b.at).z);
-  LEVEL.tables.map(at).forEach((p, i) => put('table', p.x, 0, p.z, i * 1.3, 0.95));
-  for (const [x, y, turn] of LEVEL.lamps) put('lamp', at([x, y]).x, 0, at([x, y]).z, turn);
+  for (const b of LEVEL.buildings ?? []) put(names[b.name as keyof typeof names], at(b.at).x, 0, at(b.at).z);
+  (LEVEL.tables ?? []).map(at).forEach((p, i) => put('table', p.x, 0, p.z, i * 1.3, 0.95));
+  for (const [x, y, turn] of LEVEL.lamps ?? []) put('lamp', at([x, y]).x, 0, at([x, y]).z, turn);
   for (const [n, x, y, turn] of [['otter_sign', 26.2, 10.1, 0.1], ['puffin_sign', 11.9, 55.9, 0.15], ['sealion_sign', 31.3, 51.2, 0.1]] as const) put(n, at([x, y]).x, 0, at([x, y]).z, turn, 1.05);
 }

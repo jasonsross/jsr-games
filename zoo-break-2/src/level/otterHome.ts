@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
 import type { Spot, Tools } from './kit';
-import { at, LEVEL } from './layout';
+import { at, ROCKY as LEVEL } from './layout';
 import { NOISE, clock } from './materials';
 
 const HOME = LEVEL.enclosures.find((e) => e.id === 'otters')! as (typeof LEVEL.enclosures)[number] & { stream: { w: number; pts: number[][] }; logs: number[][]; den: number[] };

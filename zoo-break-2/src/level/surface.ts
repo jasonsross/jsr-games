@@ -8,9 +8,9 @@ const PX = 8;
 /** Above 0 where snow still lies on the grass: blown over the penguins' wall, and in hollows here and there. */
 export function snowPatch(ground: Ground, x: number, z: number): number {
   const edge = Math.min(ground.halfX - Math.abs(x), ground.halfZ - Math.abs(z));
-  const near = ground.enclosures[0].wall.distance(x, z, 3);
+  const near = ground.enclosures.find((e) => e.land === 'snow')!.wall.distance(x, z, 3);
   const lumps = Math.sin(x * 0.83 + Math.sin(z * 0.61) * 1.7) * Math.sin(z * 0.74 + Math.sin(x * 0.47 + 2) * 1.5) + 0.25 * Math.sin(x * 2.9 + z) * Math.sin(z * 2.3 - x);
-  if (ground.harbour.depth(x, z, 6) > -2 || ground.enclosures.some((e) => e.wall.contains(x, z))) return -1;
+  if ((ground.harbour && ground.harbour.depth(x, z, 6) > -2) || ground.enclosures.some((e) => e.wall.contains(x, z))) return -1;
   return Math.max(0.85 - near + lumps * 0.9, lumps - 0.72 - Math.max(0, 1 - edge));
 }
 
@@ -22,8 +22,10 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
   const w = LEVEL.size[0] * PX;
   const h = LEVEL.size[1] * PX;
   const data = new Uint8Array(w * h * 4);
+  // Snow only lies where there's a snowy enclosure for it to blow out of.
+  snow &&= ground.enclosures.some((e) => e.land === 'snow');
   const spots = LEVEL.spots.map((s) => ({ ...at(s), r: s[2] }));
-  const square = { ...at(LEVEL.square), r: LEVEL.square[2] };
+  const square = LEVEL.square ? { ...at(LEVEL.square), r: LEVEL.square[2] } : { x: 1e4, z: 1e4, r: 0 };
   const soft = (v: number, edge = 0.16) => 255 * Math.max(0, Math.min(1, v / edge / 2 + 0.5));
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -31,7 +33,7 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
       const z = (j + 0.5) / PX - ground.halfZ;
       const pen = ground.enclosures.find((e) => e.wall.contains(x, z));
       let path = -1;
-      let sand = Math.max(1.1 + ground.harbour.depth(x, z, 3), 0);
+      let sand = ground.harbour ? Math.max(1.1 + ground.harbour.depth(x, z, 3), 0) : 0;
       if (pen) {
         const wet = pen.pool ? 0.5 + pen.pool.depth(x, z, 2) : pen.stream ? 0.35 + pen.stream.w / 2 - pen.stream.line.distance(x, z, 3) : -1;
         sand = pen.land !== 'grass' ? 1 : wet;
@@ -39,7 +41,7 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
         for (const p of ground.paths) path = Math.max(path, p.w / 2 - p.line.distance(x, z, 2));
         for (const s of spots) path = Math.max(path, s.r - Math.hypot(x - s.x, z - s.z));
       }
-      path = Math.max(path, ground.penGate.w / 2 + 0.1 - ground.penGate.path.distance(x, z, 2));
+      if (ground.penGate) path = Math.max(path, ground.penGate.w / 2 + 0.1 - ground.penGate.path.distance(x, z, 2));
       const white = snow && (pen ? pen.land === 'snow' : Math.hypot(x - square.x, z - square.z) > square.r + 0.6 && snowPatch(ground, x, z) > 0);
       if (white) sand = 1;
       // Sand and paving together mean snow.

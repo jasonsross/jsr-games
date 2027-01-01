@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
-import { at, LEVEL } from './layout';
+import { at, ROCKY as LEVEL } from './layout';
 import type { Spot } from './kit';
 
 export const COVE_KIT = ['puffin_cliff', 'sea_ice', 'flat_rock_a', 'flat_rock_b'] as const;
@@ -60,7 +60,7 @@ export function buildCove(ground: Ground, { kit, put, random }: Tools): { solid:
     const x = low.x + random() * (high.x - low.x);
     const z = low.z + random() * (high.z - low.z);
     const pick = random();
-    if (!ground.cliff.contains(x, z) || Math.hypot(x - top.x, z - top.z) < 0.8) continue;
+    if (!ground.climbs[1].rock.contains(x, z) || Math.hypot(x - top.x, z - top.z) < 0.8) continue;
     const hit = surface(x, z);
     if (!hit || hit.y < 2.5 || hit.y > 4.7 || hit.steep > 0.28) continue;
     greens.push([{ x, y: hit.y - 0.02, z, turn: random() * 6.28, size: 0.5 + random() * 0.5 }, pick]);

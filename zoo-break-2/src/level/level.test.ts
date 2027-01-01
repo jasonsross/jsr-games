@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ground, WATER_Y } from './Ground';
-import { at, curve, LEVEL } from './layout';
+import { at, curve, ROCKY as LEVEL } from './layout';
 import { Nav } from './Nav';
 
 const ground = new Ground();
@@ -35,7 +35,7 @@ describe('Rocky Coast', () => {
     expect(onFoot.walk(landing, on('sealions'))).toBeLessThan(55);
     // The cliff key is in the open, and so is the top of the net.
     for (const p of [on('puffins'), at(LEVEL.cliff.net.top)]) {
-      expect(ground.cliff.depth(p.x, p.z)).toBeGreaterThan(0.45);
+      expect(ground.climbs[1].rock.depth(p.x, p.z)).toBeGreaterThan(0.45);
       for (const t of ground.climbs[1].posts) expect(Math.hypot(p.x - t.x, p.z - t.z) - t.r).toBeGreaterThan(0.45);
     }
   });

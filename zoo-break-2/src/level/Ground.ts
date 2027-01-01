@@ -41,6 +41,7 @@ export interface Crossing {
   runs: number[];
   length: number;
   w: number;
+  ice: boolean;
   height: (along: number) => number;
 }
 
@@ -56,48 +57,55 @@ const inBox = (b: Box, x: number, z: number) => x > b.minX && x < b.maxX && z > 
 export class Ground {
   readonly halfX = LEVEL.size[0] / 2;
   readonly halfZ = LEVEL.size[1] / 2;
-  readonly harbour = new Shape(curve(LEVEL.harbour, true), true);
+  readonly harbour = LEVEL.harbour ? new Shape(curve(LEVEL.harbour, true), true) : null;
   readonly enclosures = LEVEL.enclosures.map((e) => ({
     id: e.id,
     land: e.land,
     wall: new Shape(curve(e.wall, true), true),
-    pool: 'pool' in e && e.pool ? new Shape(curve(e.pool, true), true) : null,
-    stream: 'stream' in e && e.stream ? { line: new Shape(curve(e.stream.pts), false), w: e.stream.w } : null,
+    pool: e.pool ? new Shape(curve(e.pool, true), true) : null,
+    stream: e.stream ? { line: new Shape(curve(e.stream.pts), false), w: e.stream.w } : null,
     rocks: e.rocks.map((r) => ({ ...at(r), r: r[2] })),
   }));
-  /** Rocks with a net to climb: the lighthouse's, then the puffins' cliff. */
-  readonly climbs = [LEVEL.lighthouse, LEVEL.cliff].map((c) => ({
+  /** Rocks with a net to climb. On Rocky Coast: the lighthouse's, then the puffins' cliff. */
+  readonly climbs = [
+    ...(LEVEL.lighthouse ? [{ ...LEVEL.lighthouse, posts: [LEVEL.lighthouse.tower] }] : []),
+    ...(LEVEL.cliff ? [{ ...LEVEL.cliff, posts: [...LEVEL.cliff.crags, [...LEVEL.cliff.burrows, 1]] }] : []),
+    ...(LEVEL.climbs ?? []),
+  ].map((c) => ({
     rock: new Shape(curve(c.rock, true), true),
     height: c.height,
     foot: at(c.net.foot),
     top: at(c.net.top),
     /** What stands on top of it, to walk round: the tower, or the cliff's peak and its grassy bank. */
-    posts: ('tower' in c ? [c.tower] : [...c.crags, [...c.burrows, 1]]).map((p) => ({ ...at(p), r: p[2] })),
+    posts: (c.posts ?? []).map((p) => ({ ...at(p), r: p[2] })),
   }));
-  readonly rock = this.climbs[0].rock;
   /** Where each key floats: on the path, the boardwalk or the cliff. */
   keyHeight(m: readonly number[]): number {
     const p = at(m);
     return this.height(p.x, p.z);
   }
 
-  readonly cliff = this.climbs[1].rock;
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
-  /** The penguins' gate: on their wall, turned so that its +x runs along the wall and its -z points out. */
-  readonly penGate = (() => {
-    const wall = this.enclosures.find((e) => e.id === 'penguins')!.wall;
-    const near = at(LEVEL.penGate.at);
+  /** The gate the rescued animal comes out of: on its wall, turned so that its +x runs along the wall and its -z points out. */
+  readonly penGate = ((gate) => {
+    if (!gate) return null;
+    const near = at(gate.at);
     const far = (p: P) => Math.hypot(p.x - near.x, p.z - near.z);
+    const wall = this.enclosures.map((e) => e.wall).reduce((a, b) => (b.distance(near.x, near.z) < a.distance(near.x, near.z) ? b : a));
     const i = wall.pts.reduce((b, p, k) => (far(p) < far(wall.pts[b]) ? k : b), 0);
     const n = wall.pts.length;
     const [p, a, b] = [wall.pts[i], wall.pts[(i + n - 1) % n], wall.pts[(i + 1) % n]];
     let turn = Math.atan2(-(b.z - a.z), b.x - a.x);
     if (wall.contains(p.x - Math.sin(turn) * 0.6, p.z - Math.cos(turn) * 0.6)) turn += Math.PI;
-    return { ...p, turn, w: LEVEL.penGate.w, path: new Shape(curve(LEVEL.penGate.path), false) };
-  })();
-  readonly docks = LEVEL.docks.map((d) => box(d[0], d[1], d[2], d[3], false));
-  /** Ways over an enclosure: the otters' boardwalk, then the sea ice floating across the cove. */
-  readonly crossings: Crossing[] = [LEVEL.boardwalk, LEVEL.iceBridge].map((c) => {
+    return { ...p, turn, w: gate.w, path: new Shape(curve(gate.path), false) };
+  })(LEVEL.penGate);
+  readonly docks = (LEVEL.docks ?? []).map((d) => box(d[0], d[1], d[2], d[3], false));
+  /** Ways over an enclosure. On Rocky Coast: the otters' boardwalk, then the sea ice floating across the cove. */
+  readonly crossings: Crossing[] = [
+    ...(LEVEL.boardwalk ? [LEVEL.boardwalk] : []),
+    ...(LEVEL.iceBridge ? [{ ...LEVEL.iceBridge, ice: true }] : []),
+    ...(LEVEL.crossings ?? []),
+  ].map((c: NonNullable<typeof LEVEL.crossings>[number]) => {
     const line = curve(c.pts);
     const rails: P[][] = [[], []];
     const runs = [0];
@@ -112,20 +120,20 @@ export class Ground {
       rails[1].push({ x: p.x - nx, z: p.z - nz });
     });
     const length = runs[runs.length - 1];
-    const ramp = 'ramp' in c ? (c.ramp as number) : 1.7;
-    return { line, rails, runs, length, w: c.w, height: (along) => c.height * smooth(0, ramp, Math.min(along, length - along)) + 0.03 };
+    const ramp = c.ramp ?? 1.7;
+    return { line, rails, runs, length, w: c.w, ice: !!c.ice, height: (along) => c.height * smooth(0, ramp, Math.min(along, length - along)) + 0.03 };
   });
 
   readonly rounds: Round[] = [
     ...LEVEL.trees.map((t) => ({ ...at(t), r: 0.3 + t[2] * 0.2, tall: true })),
-    ...LEVEL.shoreRocks.map((t) => ({ ...at(t), r: t[2] * 0.8, tall: false })),
-    ...LEVEL.tables.map((t) => ({ ...at(t), r: 0.55, tall: false })),
-    ...LEVEL.boulders.map((t) => ({ ...at(t), r: t[2], tall: false })),
-    ...LEVEL.lamps.map((t) => ({ ...at(t), r: 0.1, tall: false })),
+    ...(LEVEL.shoreRocks ?? []).map((t) => ({ ...at(t), r: t[2] * 0.8, tall: false })),
+    ...(LEVEL.tables ?? []).map((t) => ({ ...at(t), r: 0.55, tall: false })),
+    ...(LEVEL.boulders ?? []).map((t) => ({ ...at(t), r: t[2], tall: false })),
+    ...(LEVEL.lamps ?? []).map((t) => ({ ...at(t), r: 0.1, tall: false })),
   ];
   readonly boxes: Box[] = [
-    ...LEVEL.buildings.map((b) => box(b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, true)),
-    ...LEVEL.crates.map(([x, y]) => box(x - 0.55, y - 0.5, x + 0.55, y + 0.5, true)),
+    ...(LEVEL.buildings ?? []).map((b) => box(b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, true)),
+    ...(LEVEL.crates ?? []).map(([x, y]) => box(x - 0.55, y - 0.5, x + 0.55, y + 0.5, true)),
   ];
   readonly walls: Wall[] = [];
 
@@ -136,9 +144,9 @@ export class Ground {
   constructor() {
     for (const e of this.enclosures) this.addWall(e.wall.pts, true, WALL_R, (x, z) => !this.crossingAt(x, z, 0.15));
     for (const c of this.climbs) this.addWall(c.rock.pts, true, 0.2);
-    for (const r of LEVEL.ropes) this.addWall(r.map(at), false, 0.1);
-    const [s0, s1] = LEVEL.seats.map(at);
-    this.walls.push({ a: s0, b: s1, r: 0.55 });
+    for (const r of LEVEL.ropes ?? []) this.addWall(r.map(at), false, 0.1);
+    const [s0, s1] = (LEVEL.seats ?? []).map(at);
+    if (s0) this.walls.push({ a: s0, b: s1, r: 0.55 });
     for (const rail of this.crossings.flatMap((c) => c.rails)) this.addWall(rail, false, 0.1);
     for (let j = 0; j < this.rows; j++) {
       for (let i = 0; i < this.cols; i++) {
@@ -172,10 +180,12 @@ export class Ground {
   }
 
   private land(x: number, z: number): number {
-    let y = -1.5 * smooth(-0.7, 2.4, this.harbour.depth(x, z));
-    const isl = at(LEVEL.island.at);
-    const e = Math.hypot((x - isl.x) / LEVEL.island.r[0], (z - isl.z) / LEVEL.island.r[1]);
-    y = Math.max(y, 0.12 - 1.5 * smooth(0.6, 1.9, e));
+    let y = this.harbour ? -1.5 * smooth(-0.7, 2.4, this.harbour.depth(x, z)) : 0;
+    if (LEVEL.island) {
+      const isl = at(LEVEL.island.at);
+      const e = Math.hypot((x - isl.x) / LEVEL.island.r[0], (z - isl.z) / LEVEL.island.r[1]);
+      y = Math.max(y, 0.12 - 1.5 * smooth(0.6, 1.9, e));
+    }
     for (const enc of this.enclosures) {
       const inside = enc.wall.depth(x, z, 2);
       if (inside <= 0) continue;
@@ -215,7 +225,7 @@ export class Ground {
   built(x: number, z: number): 'wood' | 'ice' | null {
     if (this.docks.some((d) => inBox(d, x, z))) return 'wood';
     const on = this.crossingAt(x, z);
-    return on && on.along > 0 && on.along < on.crossing.length && on.crossing.height(on.along) > this.landHeight(x, z) ? (on.crossing === this.crossings[0] ? 'wood' : 'ice') : null;
+    return on && on.along > 0 && on.along < on.crossing.length && on.crossing.height(on.along) > this.landHeight(x, z) ? (on.crossing.ice ? 'ice' : 'wood') : null;
   }
 
   isWater(x: number, z: number): boolean {
@@ -267,9 +277,11 @@ export class Ground {
         const cz = Math.max(b.minZ, Math.min(b.maxZ, pos.z));
         this.pushFrom(pos, cx, cz, r);
       }
-      const [tx, ty, tr] = LEVEL.lighthouse.tower;
-      const t = at([tx, ty]);
-      this.pushFrom(pos, t.x, t.z, tr + r);
+      if (LEVEL.lighthouse) {
+        const [tx, ty, tr] = LEVEL.lighthouse.tower;
+        const t = at([tx, ty]);
+        this.pushFrom(pos, t.x, t.z, tr + r);
+      }
     }
   }
 

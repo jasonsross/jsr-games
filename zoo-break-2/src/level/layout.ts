@@ -1,7 +1,66 @@
 import rockyCoast from '../../art/levels/rocky-coast.json';
+import testPark from '../../art/levels/test-park.json';
 
-/** The level as written in art/levels. Map metres: x right, y up the screen. */
-export type LevelFile = typeof rockyCoast;
+/** Map metres: x right, y up the screen. */
+type M = number[];
+/** A rock with a net up it. `posts` are [x, y, radius] to walk round on top. */
+export interface Climb {
+  rock: M[];
+  height: number;
+  net: { foot: M; top: M };
+  posts?: M[];
+}
+export interface Enclosure {
+  id: string;
+  land: string;
+  wall: M[];
+  rocks: M[];
+  pool?: M[];
+  stream?: { w: number; pts: M[] };
+  logs?: M[];
+  ledges?: { h: number; pts: M[] }[];
+  den?: M;
+}
+/** A level as written in art/levels. What has a question mark can be left out. */
+export interface LevelFile {
+  name: string;
+  size: M;
+  start: M;
+  gates: { entry: M; exit: M };
+  paths: { w: number; pts: M[] }[];
+  /** Places to stop: [x, y, radius]. */
+  spots: M[];
+  keys: { home: string; at: M }[];
+  keepers: { patrolSpeed: number; chaseSpeed: number; noticeTime: number; routes: { start: number; pauses: number[]; pts: M[] }[] };
+  enclosures: Enclosure[];
+  trees: M[];
+  /** A paved square: [x, y, radius]. */
+  square?: M;
+  climbs?: Climb[];
+  /** Ways over an enclosure or water. */
+  crossings?: { w: number; height: number; ramp?: number; ice?: boolean; pts: M[] }[];
+  harbour?: M[];
+  island?: { at: M; r: M };
+  docks?: M[];
+  shoreRocks?: M[];
+  ropes?: M[][];
+  seats?: M[];
+  crates?: M[];
+  boulders?: M[];
+  tables?: M[];
+  lamps?: M[];
+  buildings?: { name: string; at: M; size: M }[];
+  /** The gate the rescued animal comes out of. Without one, nobody is rescued in this level. */
+  penGate?: { at: M; w: number; path: M[] };
+  /** Rocky Coast's own, from before levels had `climbs` and `crossings`. */
+  lighthouse?: { rock: M[]; height: number; tower: M; net: { foot: M; top: M }; lever: M };
+  cliff?: { rock: M[]; height: number; net: { foot: M; top: M }; crags: M[]; burrows: M };
+  boardwalk?: { w: number; height: number; pts: M[] };
+  iceBridge?: { w: number; height: number; ramp: number; pts: M[] };
+}
+
+/** Every level there is, by the name of its file in art/levels. */
+export const LEVELS: Record<string, LevelFile> = { 'rocky-coast': rockyCoast, 'test-park': testPark };
 
 /** A point on the ground in the game: x right, z towards the camera. */
 export interface P {
@@ -9,7 +68,11 @@ export interface P {
   z: number;
 }
 
-export const LEVEL: LevelFile = rockyCoast;
+/** Which level this page plays: `?level=` in the address, or else the page's own `data-level`. */
+export const LEVEL_ID = ((id) => (id in LEVELS ? id : 'rocky-coast'))(new URLSearchParams(globalThis.location?.search).get('level') ?? globalThis.document?.body.dataset.level ?? '');
+export const LEVEL = LEVELS[LEVEL_ID];
+/** The same, for the files that only ever build Rocky Coast and use all of its parts. */
+export const ROCKY = rockyCoast;
 
 /** Map to game. The middle of the map is the origin. */
 export function at(m: readonly number[]): P {

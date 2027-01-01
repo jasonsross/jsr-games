@@ -5,13 +5,12 @@ import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/Characte
 import '../style.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
-import { buildFinished, loadParts } from './finished';
-import { WILD, type Wild } from './watchers';
 import { Game } from './Game';
 import { Ground } from './Ground';
-import { at, LEVEL } from './layout';
+import { at, LEVEL, LEVEL_ID } from './layout';
 import './level.css';
 import { LevelHud } from './LevelHud';
+import { LOOKS } from './looks';
 import { Nav } from './Nav';
 import { towards } from './pointer';
 import { Pace } from './pace';
@@ -72,6 +71,11 @@ async function start(): Promise<void> {
   const query = new URLSearchParams(location.search);
   const stroll = query.has('finished') || query.has('corner');
 
+  document.querySelector('#loading-overlay h1')!.textContent = LEVEL.name;
+  document.title = `Zoo Break 2: ${LEVEL.name}`;
+  const level = LOOKS[LEVEL_ID];
+  const art = query.has('blocks') ? undefined : level?.art;
+
   const loader = new ModelLoader(renderer, true);
   const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
   const fill = document.getElementById('loader-fill')!;
@@ -81,26 +85,23 @@ async function start(): Promise<void> {
     stages[stage] = share;
     fill.style.width = `${stages.rigs * 30 + stages.parts * 30 + stages.textures * 40}%`;
   };
-  let done = 0;
-  const counted = <T,>(p: Promise<T>) => p.then((v) => (progress('rigs', ++done / 11), v));
-  const parts = query.has('blocks') ? null : loadParts(loader, (share) => progress('parts', share));
-  const wild = counted(Promise.all(WILD.map(async (n) => {
-    const body = (await loader.loadAsync(`./models/coast/${n}.glb`)).scene;
-    body.traverse((o) => (o.castShadow = o.receiveShadow = true));
-    return [n, body] as const;
-  })));
-  const [monkey, penguin, otter, peel, ...keepers] = await Promise.all([
+  const KEEPERS = ['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper'];
+  let [done, all] = [0, 0];
+  const counted = <T,>(p: Promise<T>) => (all++, p.then((v) => (progress('rigs', ++done / all), v)));
+  const parts = art?.load(loader, (share) => progress('parts', share));
+  const penguinRig = counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight));
+  const [monkey, penguin, cast, peel, ...keepers] = await Promise.all([
     counted(load('monkey', ANIMAL_ROSTER.monkey.targetHeight)),
-    counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight)),
-    counted(load('otter', 0.95)),
+    penguinRig,
+    counted(level?.animals(loader, penguinRig) ?? Promise.resolve(undefined)),
     counted(loader.loadAsync('./models/courtyard/banana_peel.glb').then((g) => g.scene as THREE.Object3D)),
-    ...['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper'].map((k) => counted(load(k, KEEPER_HEIGHT_M))),
+    ...LEVEL.keepers.routes.map((_, i) => counted(load(KEEPERS[i % KEEPERS.length], KEEPER_HEIGHT_M))),
   ] as const);
   await loader.textures([monkey.root, penguin.root]);
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  const scenery = parts ? buildFinished(ground, await parts) : buildBlocks(ground);
+  const scenery = art && parts ? art.build(ground, await parts) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });
@@ -148,7 +149,7 @@ async function start(): Promise<void> {
       localStorage.setItem('zb2_volume', String(v));
     },
   });
-  game = new Game(ground, scenery, { monkey, penguin }, otter, stroll ? [] : keepers, peel, hud, sfx, { stroll, wild: Object.fromEntries(await wild) as unknown as Wild });
+  game = new Game(ground, scenery, { monkey, penguin }, stroll ? [] : keepers, peel, hud, sfx, { stroll, cast });
   if (stroll) {
     hud.hideScore();
   }
@@ -266,7 +267,7 @@ async function start(): Promise<void> {
   const total = new Set(inView.flatMap((o) => loader.on(o))).size;
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
-  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a> · <a href="./sounds.html">All the sounds</a>`);
+  hud.ready(pictures, volume, `<a href="${location.pathname}${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a> · <a href="./sounds.html">All the sounds</a>`);
   // Places are worked out once for both the shadows and the picture.
   scene.matrixWorldAutoUpdate = false;
   renderer.info.autoReset = false;

@@ -3,7 +3,7 @@ import type { ModelLoader } from '../ModelLoader';
 import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
 import { buildCove, COVE_KIT } from './cove';
-import { at, LEVEL, type P } from './layout';
+import { at, ROCKY as LEVEL } from './layout';
 import { clock, landMaterial, sway, waterMaterial } from './materials';
 import { COAST, COURTYARD, FLORA, PARK, type Name, type Spot, type Tools } from './kit';
 import { buildLandscape } from './landscape';
@@ -60,7 +60,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
-  plain.group.remove(...plain.keys, plain.lighthouse, plain.lever, plain.penDoor.parent!);
+  plain.group.remove(...plain.keys, plain.lighthouse!, plain.lever!, plain.penDoor!.parent!);
   const random = dice(11);
   /** Anything tall enough to hide an animal is seen through. Not gates that move, or what's too thin to hide anyone. */
   const seeThrough = new SeeThrough();
@@ -166,7 +166,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
         run -= 0.5;
         if (row && glass[e.wall.pts.indexOf(w.a)]) continue;
         // A gap for the gate
-        if (e.id === 'penguins' && Math.hypot(w.a.x - ground.penGate.x, w.a.z - ground.penGate.z) < ground.penGate.w / 2 + 0.45) continue;
+        if (e.id === 'penguins' && Math.hypot(w.a.x - ground.penGate!.x, w.a.z - ground.penGate!.z) < ground.penGate!.w / 2 + 0.45) continue;
         stones[(['a', 'b', 'c'] as const)[Math.floor(random() * 3)]].push({
           x: w.a.x, y: -0.02 + row * 0.33 + random() * 0.05, z: w.a.z,
           turn: -Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x) + (random() - 0.5) * 0.35 + (random() < 0.5 ? Math.PI : 0),
@@ -312,7 +312,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   // A little green on top of the rock, round its edge and the foot of the tower
   for (let i = 0; i < 260; i++) {
     const p = { x: t.x - 1.1 + (random() - 0.5) * 6.4, z: t.z + 0.9 + (random() - 0.5) * 5.4 };
-    const edge = ground.rock.depth(p.x, p.z);
+    const edge = ground.climbs[0].rock.depth(p.x, p.z);
     const tower = Math.hypot(p.x - t.x, p.z - t.z) - LEVEL.lighthouse.tower[2];
     const clear = Math.hypot(p.x - top.x, p.z - top.z) > 1.1 && Math.hypot(p.x - l.x, p.z - l.z) > 0.75;
     if (edge < 0.12 || !clear || !(edge < 0.5 || (tower > 0.16 && tower < 0.42))) continue;

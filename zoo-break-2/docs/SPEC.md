@@ -177,6 +177,6 @@ Every level goes through the five rounds in [LEVELS.md](LEVELS.md): brief, plain
 |---|---|
 | Prototype, asset checks, character motions | Done |
 | Rocky Coast (level 2) | In polish |
-| Code that can load more than one level | Next |
-| Bamboo Jungle (level 1) | After that, starting with its brief |
+| Code that can load more than one level | Done |
+| Bamboo Jungle (level 1) | Next, starting with its brief |
 | Levels 3 to 6 | Later |

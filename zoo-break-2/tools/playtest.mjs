@@ -14,7 +14,8 @@
 //   npm run playtest hitches               what makes the picture stick during play
 //   npm run playtest models lamp table     these models side by side
 //   npm run playtest motion otter Swim     four moments of one motion, from three sides
-//   add --finished or --blocks to choose the view
+//   add --finished or --blocks to choose the view, or --level=test-park for another level
+//   npm run playtest tour -- --level=test-park   any level: every key, then the gate
 //
 // Pictures go to art/_previews/playtest. Needs Playwright with Chromium (`npm i -g playwright`).
 import { execSync } from 'node:child_process';
@@ -28,6 +29,7 @@ const out = path.join(root, 'art/_previews/playtest');
 fs.mkdirSync(out, { recursive: true });
 const args = process.argv.slice(2);
 const view = args.includes('--blocks') ? '?blocks' : args.includes('--finished') ? '?finished' : '';
+const level = args.find((a) => a.startsWith('--level='))?.slice(8);
 const [name = 'play', ...rest] = args.filter((a) => !a.startsWith('--'));
 const { chromium } = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright');
 
@@ -47,7 +49,7 @@ const shot = async (file) => {
 try {
   const script = await import(`./playtest/${name}.mjs`);
   if (script.needsLevel !== false) {
-    await page.goto(`${url}/rocky-coast.html${view || script.view || ''}`);
+    await page.goto(`${url}/${level ? `level.html?level=${level}${(view || script.view || '').replace('?', '&')}` : `rocky-coast.html${view || script.view || ''}`}`);
     await page.waitForFunction(() => window.__LEVEL__, null, { timeout: 40000 });
     await page.evaluate(async () => {
       const L = window.__LEVEL__;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
-import { at, curve, LEVEL, type P } from './layout';
+import { at, curve, ROCKY as LEVEL, type P } from './layout';
 import type { Spot, Tools } from './kit';
 import { clock } from './materials';
 
@@ -77,10 +77,10 @@ export function buildPenguinHome(ground: Ground, { group, kit, put, many, random
     const q = pts[(i + 1) % pts.length];
     const along = Math.atan2(q.z - p.z, q.x - p.x);
     // Keep the way through the gate clear.
-    const gate = Math.hypot(p.x - ground.penGate.x, p.z - ground.penGate.z);
-    if (gate < ground.penGate.w / 2 + 0.5) return;
+    const gate = Math.hypot(p.x - ground.penGate!.x, p.z - ground.penGate!.z);
+    if (gate < ground.penGate!.w / 2 + 0.5) return;
     if (!glass[i]) caps.push({ x: p.x, y: 0.56 + random() * 0.05, z: p.z, turn: -along + (random() - 0.5) * 0.4, size: [1 + random() * 0.5, 0.8 + random() * 0.6, 1 + random() * 0.3] });
-    if (i % 3 === 0 && gate > ground.penGate.w / 2 + 1) {
+    if (i % 3 === 0 && gate > ground.penGate!.w / 2 + 1) {
       // Inside is whichever side the enclosure says it is.
       const nx = Math.sin(along);
       const nz = -Math.cos(along);

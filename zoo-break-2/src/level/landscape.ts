@@ -1,6 +1,6 @@
 import { WATER_Y, type Ground } from './Ground';
 import type { Name, Spot, Tools } from './kit';
-import { at, LEVEL } from './layout';
+import { at, ROCKY as LEVEL } from './layout';
 import { snowPatch } from './surface';
 
 type Zone = 'snow' | 'stream' | 'front' | 'shore' | 'cliff' | 'woods';
@@ -47,7 +47,7 @@ export function buildLandscape(ground: Ground, { many, random }: Tools, extra: [
 
   const noise = (x: number, z: number) => Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.3) * Math.sin(z * 1.1 + Math.sin(x * 0.5) * 1.7);
   const pathGap = (x: number, z: number) => {
-    let d = Math.min(Math.hypot(x - at(LEVEL.square).x, z - at(LEVEL.square).z) - LEVEL.square[2], ground.penGate.path.distance(x, z, 2) - ground.penGate.w / 2);
+    let d = Math.min(Math.hypot(x - at(LEVEL.square).x, z - at(LEVEL.square).z) - LEVEL.square[2], ground.penGate!.path.distance(x, z, 2) - ground.penGate!.w / 2);
     for (const p of ground.paths) d = Math.min(d, p.line.distance(x, z, 3) - p.w / 2);
     for (const s of LEVEL.spots) d = Math.min(d, Math.hypot(x - at(s).x, z - at(s).z) - s[2]);
     return d;
@@ -89,7 +89,7 @@ export function buildLandscape(ground: Ground, { many, random }: Tools, extra: [
     const pick = random();
     const y = ground.landHeight(x, z);
     const pen = ground.enclosures.find((e) => e.wall.contains(x, z));
-    const shore = ground.harbour.depth(x, z, 5);
+    const shore = ground.harbour!.depth(x, z, 5);
     const spot: Spot = { x, y: y - 0.01, z, turn: random() * 6.28, size: 0.8 + random() * 0.6 };
     // The otters' home is planted in otterHome.ts.
     if (y < WATER_Y + 0.1 || pen?.land === 'snow' || pen?.land === 'grass' || ground.docks.some((d) => x > d.minX - 0.3 && x < d.maxX + 0.3 && z > d.minZ - 0.3 && z < d.maxZ + 0.3)) continue;
