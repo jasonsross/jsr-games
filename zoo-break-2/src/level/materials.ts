@@ -61,6 +61,16 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
         float sandy = smoothstep(.3, .7, c.g);
         vec3 col = mix(grass, beach, sandy);
         col *= 1. - .22 * smoothstep(0., .5, c.g) * (1. - sandy);
+        // Snow: bright on the rises, blue in the hollows, icy towards the water
+        float snow = smoothstep(.35, .65, min(c.b, c.g));
+        if (snow > 0.) {
+          float soft = noise(w * 1.1 + 3.) * .6 + noise(w * 3.7) * .4;
+          vec3 cold = mix(vec3(.42, .60, .83), vec3(.80, .88, .97), smoothstep(.1, .75, soft));
+          // Waddled flat here and there
+          cold = mix(cold, vec3(.46, .66, .86), .5 * smoothstep(.55, .75, noise(w * .8 + 20.)) * smoothstep(.4, .7, noise(w * 7.)));
+          cold = mix(vec3(.16, .48, .70), cold, smoothstep(-.5, -.2, vAt.y));
+          col = mix(col, cold, snow);
+        }
         // Path, with small stones pressed into its edge
         float onPath = smoothstep(.42, .62, c.r);
         float edge = smoothstep(.16, .4, c.r) * (1. - smoothstep(.62, .95, c.r));
@@ -70,7 +80,7 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
         col *= 1. - .3 * edge * (1. - isPebble);
         col = mix(col, mix(vec3(.42, .36, .29), vec3(.68, .61, .5), pebble.y), isPebble);
         // Cobbled square
-        float inSquare = smoothstep(.4, .6, c.b) * step(-.25, vAt.y);
+        float inSquare = smoothstep(.4, .6, c.b) * step(-.25, vAt.y) * (1. - snow) * step(c.g, .3);
         if (inSquare > 0.) {
           vec2 cob = stones(w * 2.1 + wobble * .3);
           float top = smoothstep(.05, .2, cob.x);
@@ -81,7 +91,7 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
         // Wet near the water, and where the last wave reached
         float reach = .09 + .05 * sin(uTime * 1.1 + w.x * .7) + .04 * noise(w * 2.);
         wetness = 1. - smoothstep(${WATER_Y.toFixed(2)} + reach, ${WATER_Y.toFixed(2)} + reach + .07, vAt.y);
-        col *= mix(vec3(1.), vec3(.66, .62, .58), wetness);
+        col *= mix(vec3(1.), vec3(.66, .62, .58), wetness * (1. - snow));
         diffuseColor.rgb = col * (1. - .42 * shade);`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .38, wetness);');
@@ -125,6 +135,8 @@ export function waterMaterial(depth: THREE.Texture, sun: THREE.Vector3): THREE.M
 
         vec3 col = mix(vec3(.30, .74, .70), vec3(.05, .42, .56), smoothstep(.05, .55, d));
         col = mix(col, vec3(.02, .24, .42), smoothstep(.45, 1., d));
+        // The penguins' pool: clear and cold
+        col = mix(col, mix(vec3(.36, .80, .92), vec3(.02, .27, .55), smoothstep(.1, .95, d)), info.b);
         col *= .93 + .14 * noise(w * .5 + uTime * .05);
         col += vec3(.45, .62, .55) * web(w * 1.15) * (.17 - .1 * d);
 
@@ -143,7 +155,7 @@ export function waterMaterial(depth: THREE.Texture, sun: THREE.Vector3): THREE.M
         float band = abs(d - mix(.34, .03, phase));
         float wave = (1. - smoothstep(.0, .035, band)) * smoothstep(.38, .62, lace) * sin(phase * 3.14);
         float ring = smoothstep(.45, .8, info.g + (lace - .5) * .5 + .1 * sin(uTime * 2. + w.x * 3.));
-        float foam = clamp(rim * .95 + wave * .75 + ring * .8, 0., 1.);
+        float foam = clamp(rim * .95 + wave * .75 + ring * .8, 0., 1.) * (1. - .85 * info.b);
         col = mix(col, vec3(.97, 1., .98), foam);
 
         gl_FragColor = vec4(col, max(mix(.5, .93, smoothstep(0., .4, d)), foam * .95));

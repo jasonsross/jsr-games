@@ -30,7 +30,7 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
         for (const p of ground.paths) path = Math.max(path, p.w / 2 - p.line.distance(x, z, 2));
         for (const s of spots) path = Math.max(path, s.r - Math.hypot(x - s.x, z - s.z));
       }
-      // In the plain blocks, sand and paving together mean snow.
+      // Sand and paving together mean snow.
       if (snow && !pen && Math.hypot(x - square.x, z - square.z) < square.r + 0.3) sand = 0;
       const nearWall = Math.min(
         ...ground.climbs.map((c) => c.rock.distance(x, z, 1)),
@@ -82,7 +82,7 @@ export function plainLandMaterial(cover: THREE.Texture): THREE.Material {
 
 /**
  * For colouring the water: red = how deep it is, from 0 at the shore to 1 at 1.2 m;
- * green = how close to something standing in it, where foam gathers.
+ * green = how close to something standing in it, where foam gathers; blue = the penguins' cold pool.
  */
 export function paintDepth(ground: Ground, touching: (x: number, z: number) => number): THREE.DataTexture {
   const w = LEVEL.size[0] * PX;
@@ -95,6 +95,7 @@ export function paintDepth(ground: Ground, touching: (x: number, z: number) => n
       const o = (j * w + i) * 4;
       data[o] = 255 * Math.max(0, Math.min(1, (WATER_Y - ground.landHeight(x, z)) / 1.2));
       data[o + 1] = 255 * Math.max(0, Math.min(1, touching(x, z)));
+      data[o + 2] = ground.enclosures.some((e) => e.land === 'snow' && e.wall.contains(x, z)) ? 255 : 0;
     }
   }
   const tex = new THREE.DataTexture(data, w, h);

@@ -34,7 +34,7 @@ export class LevelHud {
     root.insertAdjacentHTML(
       'beforeend',
       `<div class="lv off" data-id="all">
-        <div class="lv-top"><div class="lv-pill" data-id="nets" aria-label="Times caught"><i></i><i></i><i></i></div><div class="lv-pill" data-id="key" aria-label="Key">🔑</div></div>
+        <div class="lv-top"><div class="lv-pill" data-id="nets" aria-label="Times caught"><i></i><i></i><i></i></div><div class="lv-pill" data-id="key" aria-label="Keys"></div></div>
         <button class="lv-round lv-pause" data-id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M11 9h6v22h-6zM23 9h6v22h-6z" fill="#3a2a16"/></svg></button>
         <button class="lv-round lv-free" data-id="free" aria-label="Free camera">🎥</button>
         <div class="lv-help">Drag to turn · right-drag or two fingers to move · scroll or pinch to zoom</div>
@@ -146,8 +146,9 @@ export class LevelHud {
     show(this.el.key, false);
   }
 
-  setKey(has: boolean): void {
-    this.el.key.classList.toggle('got', has);
+  setKeys(got: number, of: number): void {
+    this.el.key.innerHTML = Array.from({ length: of }, (_, i) => `<span${i < got ? ' class="got"' : ''}>🔑</span>`).join('');
+    if (got) this.el.key.animate([{ scale: 1.25 }, { scale: 1 }], 500);
   }
 
   /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. */

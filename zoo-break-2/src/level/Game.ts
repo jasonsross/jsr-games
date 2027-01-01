@@ -42,7 +42,10 @@ export class Game {
   animal: Hero = 'monkey';
   team: AnimalId[] = ['monkey'];
   caught = 0;
-  hasKey = false;
+  /** Which of the layout's keys we have. */
+  got = LEVEL.keys.map(() => false);
+  /** The key being pointed at, kept until it's picked up so the pointer never dithers. */
+  private nextKey = -1;
   freed = false;
   won = false;
   paused = false;
@@ -73,7 +76,7 @@ export class Game {
   private readonly bitMats = new Map<string, THREE.MeshStandardMaterial>();
   private readonly ring: THREE.Mesh;
   private readonly lever = at(LEVEL.lighthouse.lever);
-  private readonly key = at(LEVEL.key);
+  private readonly keys = LEVEL.keys.map((k) => at(k.at));
   private readonly exit = at(LEVEL.gates.exit);
 
   constructor(
@@ -111,7 +114,9 @@ export class Game {
     this.yaw = Math.PI;
     this.caught = 0;
     this.safeSpot = -1;
-    this.hasKey = this.won = this.netUsed = false;
+    this.got = this.keys.map(() => false);
+    this.nextKey = -1;
+    this.won = this.netUsed = false;
     this.rockOn = -1;
     this.freed = !!this.options.stroll;
     this.team = this.freed ? ['monkey', 'penguin'] : ['monkey'];
@@ -123,7 +128,7 @@ export class Game {
     this.peels = [];
     for (const k of this.keepers) k.reset();
     const s = this.scenery;
-    s.key.visible = true;
+    for (const k of s.keys) k.visible = true;
     s.lever.rotation.z = this.freed ? -0.6 : 0.6;
     s.penDoor.rotation.y = 0;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
@@ -132,7 +137,7 @@ export class Game {
     this.focus.copy(this.pos);
     this.bodyY = this.ground.height(p.x, p.z);
     this.hud.setCaught(0);
-    this.hud.setKey(false);
+    this.hud.setKeys(0, this.keys.length);
     this.hud.setNet(null);
     this.hud.setWon(false);
     this.hud.setAnimal(this.animal, this.team);
@@ -146,6 +151,10 @@ export class Game {
   private keeperSound(s: KeeperState): void {
     if (s === 'curious') this.sfx.playCurious();
     else if (s === 'chase') this.sfx.playChase();
+  }
+
+  get hasAll(): boolean {
+    return this.got.every(Boolean);
   }
 
   get onRock(): boolean {
@@ -269,7 +278,7 @@ export class Game {
     this.updatePeels(dt);
     this.updateBits(dt);
     this.watchers.update(time, dt);
-    this.scenery.key.rotation.y = time * 1.6;
+    for (const k of this.scenery.keys) k.rotation.y = time * 1.6;
     this.scenery.update(time, dt);
     this.place(dt, time);
     if (!this.scene) this.focus.copy(this.pos);
@@ -389,16 +398,17 @@ export class Game {
       for (const k of this.keepers) k.reset();
       return;
     }
-    if (!this.hasKey && this.rockOn === 1 && near(this.pos, this.key, 1.1)) {
-      this.hasKey = true;
-      this.scenery.key.visible = false;
-      this.hud.setKey(true);
+    this.keys.forEach((k, i) => {
+      if (this.got[i] || !near(this.pos, k, 1.1) || Math.abs(this.ground.height(k.x, k.z) - this.bodyY) > 0.8) return;
+      this.got[i] = true;
+      this.scenery.keys[i].visible = false;
+      this.hud.setKeys(this.got.filter(Boolean).length, this.keys.length);
       this.sfx.playKeyPickup();
-      this.burst(this.key.x, this.bodyY + 1, this.key.z, ['#ffd54f', '#fff3a1'], 18);
+      this.burst(k.x, this.bodyY + 1, k.z, ['#ffd54f', '#fff3a1'], 18);
       this.watchers.cheer(3);
-    }
+    });
     if (near(this.pos, this.exit, 2)) {
-      if (!this.hasKey) this.bubble = { p: 'key', left: 1.2 };
+      if (!this.hasAll) this.bubble = { p: 'key', left: 1.2 };
       else this.win();
     }
     LEVEL.safeSpots.forEach((m, i) => {
@@ -528,9 +538,28 @@ export class Game {
   /** What to do next, and where. */
   goal(): { p: Picture; at: P; y: number } | null {
     if (this.won || this.scene || this.options.stroll) return null;
-    if (!this.freed) return this.onRock ? { p: 'lever', at: this.lever, y: 2.9 } : { p: 'lighthouse', at: this.ground.climbs[0].foot, y: 2 };
-    if (!this.hasKey) return this.onRock ? { p: 'key', at: this.key, y: LEVEL.cliff.height + 1.6 } : { p: 'key', at: this.ground.climbs[1].foot, y: 2.4 };
+    if (!this.freed && this.onRock) return { p: 'lever', at: this.lever, y: 2.9 };
+    const key = this.pickKey();
+    if (key >= 0) {
+      const at = this.keys[key];
+      const y = this.ground.height(at.x, at.z);
+      const climb = this.ground.climbs.findIndex((c) => c.rock.contains(at.x, at.z));
+      // A key up on a rock: point at the net until we're up there.
+      return climb >= 0 && this.rockOn !== climb ? { p: 'key', at: this.ground.climbs[climb].foot, y: 2.4 } : { p: 'key', at, y: y + 1.6 };
+    }
+    if (!this.freed) return { p: 'lighthouse', at: this.ground.climbs[0].foot, y: 2 };
     return { p: 'gate', at: this.exit, y: 2.2 };
+  }
+
+  /** The nearest key on this side of the water, then the other side's. None when the penguin is needed first. */
+  private pickKey(): number {
+    if (this.nextKey >= 0 && !this.got[this.nextKey]) return this.nextKey;
+    const water = at(LEVEL.island.at).z;
+    const left = this.keys.map((_, i) => i).filter((i) => !this.got[i]);
+    const here = left.filter((i) => this.keys[i].z > water === this.pos.z > water);
+    const far = (i: number) => Math.hypot(this.keys[i].x - this.pos.x, this.keys[i].z - this.pos.z);
+    const from = here.length || !this.freed ? here : left;
+    return (this.nextKey = from.length ? from.reduce((a, b) => (far(b) < far(a) ? b : a)) : -1);
   }
 
   get speech(): { p: Picture; at: THREE.Vector3 } | null {

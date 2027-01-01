@@ -584,7 +584,262 @@ def beach():
     finish([o], "shell", size=128)
 
 
-ALL = [rock_a, rock_b, rock_c, wall_stones, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, greenery, beach]
+# --- The penguins' home ------------------------------------------------------------------------
+
+
+def ice_mat():
+    return mat("Ice", "#6FB8DE", "#14609A", "#CDEEFC", roughness=0.24, ao_distance=0.5, ao_strength=0.6, grad_strength=0.5, noise_scale=2.6, noise_strength=0.34)
+
+
+def snow_mat():
+    return mat("Snow", "#E3ECF6", "#7FA3CC", "#FBFDFF", roughness=0.9, ao_distance=0.4, ao_strength=0.45, grad_strength=0.45, noise_scale=5.0, noise_strength=0.1)
+
+
+def cold_stone():
+    return mat("ColdRock", "#6C757E", "#343C46", "#A3ADB5", ao_distance=0.5, ao_strength=0.7, grad_strength=0.6, noise_scale=3.5, noise_strength=0.34)
+
+
+def smooth_outline(pts, n=8):
+    out = []
+    for i in range(len(pts)):
+        a, b, c, d = (pts[(i + k) % len(pts)] for k in (-1, 0, 1, 2))
+        for k in range(n):
+            t = k / n
+            out.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
+    return out
+
+
+def prism(rings, m, name):
+    """Rings of points stacked from bottom to top, closed at the top."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in r] for r in rings]
+    for a, b in zip(vs, vs[1:]):
+        for i in range(len(a)):
+            bm.faces.new((a[i], a[(i + 1) % len(a)], b[(i + 1) % len(a)], b[i]))
+    bm.faces.new(vs[-1])
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(m)
+    o = bpy.data.objects.new(name, me)
+    link_object(o)
+    return o
+
+
+def shelf(pts, z0, z1, seed, ice, snow, parts, hang=True, cap=0.13):
+    """A block of cut ice with a soft layer of snow that droops over its edge, and icicles under it."""
+    rng = random.Random(seed)
+    line = smooth_outline(pts)
+    mid = sum(line, V((0, 0, 0))) / len(line)
+    n = len(line)
+
+    def ring(out, z, rough, step=1):
+        r = []
+        for i, p in enumerate(line):
+            d = (p - mid).normalized()
+            # Flat cut faces: every few points share the same jut.
+            k = (i // 4) * 1.7 + seed
+            jut = rough * (noise.noise(V((k, z * 1.3, seed))) * 1.4)
+            r.append(p + d * (out + jut) + V((0, 0, z)))
+        return r
+
+    # The block itself is broken, not round: the same juts run through the ice and the snow on it.
+    juts = [0.24 * noise.noise(V(((i // 5) * 2.3 + seed * 1.7, seed, 0))) + 0.05 * noise.noise(V((i * 0.9, seed, 5))) for i in range(n)]
+    line = [p + (p - mid).normalized() * juts[i] for i, p in enumerate(line)]
+    h = z1 - z0
+    parts.append(prism([ring(0.07, z0, 0.16), ring(0.03, z0 + h * 0.45, 0.2), ring(-0.03, z1 - 0.1, 0.13), ring(-0.1, z1 - 0.02, 0.05)], ice, "ice"))
+    droop = [0.035 + 0.075 * max(0, noise.noise(V((i * 0.33, seed, 3)))) + 0.05 * max(0, noise.noise(V((i * 1.1, seed, 9)))) for i in range(n)]
+
+    def soft(out, z, hanging=0.0):
+        return [p + (p - mid).normalized() * (out + 0.03 * noise.noise(p * 2.0)) + V((0, 0, z - droop[i] * hanging)) for i, p in enumerate(line)]
+
+    parts.append(prism([soft(-0.1, z1 - 0.05, 1), soft(0.03, z1 - 0.03, 1), soft(0.055, z1 + cap * 0.3, 0.3), soft(0.0, z1 + cap * 0.75), soft(-0.12, z1 + cap), *[[mid + (p - mid) * k + V((0, 0, z1 + cap * (1.04 + 0.22 * noise.noise(p * k * 1.4 + V((seed, 0, 0))))) ) for p in line] for k in (0.7, 0.4)]], snow, "snow"))
+    if not hang:
+        return
+    for i in range(n):
+        p = line[i]
+        # Only where the camera can see them: the near side.
+        if (p - mid).normalized().y > 0.25 or rng.random() > 0.42:
+            continue
+        long = min(h * 0.62, rng.uniform(0.1, 0.34))
+        q = p + (p - mid).normalized() * 0.02
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.0, radius2=rng.uniform(0.022, 0.042), depth=long, location=q + V((0, 0, z1 - 0.04 - long / 2)))
+        o = bpy.context.active_object
+        o.data.materials.append(ice)
+        parts.append(o)
+
+
+def home():
+    return next(e for e in LEVEL["enclosures"] if e["id"] == "penguins")
+
+
+def ice_ledges():
+    """Steps of ice at the back of the penguins' home, made to fit the layout file. Stands at the pool's first point."""
+    e = home()
+    ox, oy = e["pool"][0]
+    ice, snow = ice_mat(), snow_mat()
+    parts = []
+    tiers = e["ledges"]
+    for i, t in enumerate(tiers):
+        pts = [V((x - ox, y - oy, 0)) for x, y in t["pts"]]
+        shelf(pts, -0.55 if i == 0 else -0.25 if i == 1 else 0.4, t["h"] - 0.13, 20 + i * 7, ice, snow, parts)
+    # Dark rock standing out of the ice
+    rock = cold_stone()
+    rng = random.Random(4)
+    for x, y, z, sx, sy, sz in ((14.5, 27.3, 0.5, 0.62, 0.5, 1.25), (13.7, 27.7, 0.5, 0.5, 0.4, 0.85), (17.6, 26.6, 0.0, 0.5, 0.62, 1.15), (18.1, 25.7, -0.2, 0.42, 0.45, 0.75), (10.1, 25.6, 0.0, 0.5, 0.42, 0.85), (9.6, 24.9, -0.2, 0.42, 0.4, 0.6), (16.5, 24.7, -0.15, 0.42, 0.34, 0.6)):
+        seed = rng.randrange(999)
+        lump = chisel((sx, sy, sz), seed, (x - ox, y - oy, z), rock, detail=3, cuts=12)
+        hat = chisel((sx * 0.66, sy * 0.66, 0.13), seed + 1, (x - ox, y - oy, z + sz * 0.68), snow, detail=3, cuts=2)
+        hat.rotation_euler = lump.rotation_euler
+        parts += [lump, hat]
+    # Broken blocks and drifts where the steps meet the ground
+    for x, y, k in ((10.2, 24.5, 0.42), (11.4, 24.2, 0.3), (17.2, 24.7, 0.45), (18.0, 25.3, 0.3), (12.6, 24.6, 0.26)):
+        parts.append(chisel((k, k * 0.8, k * 0.9), rng.randrange(999), (x - ox, y - oy, -0.1), ice, detail=3, cuts=9))
+        parts.append(chisel((k * 0.72, k * 0.6, k * 0.3), rng.randrange(999), (x - ox, y - oy, -0.1 + k * 0.62), snow, detail=2, cuts=2))
+    finish(parts, "ice_ledges", size=1024, tris=12000)
+
+
+def capped(size, seed, at, ice, snow, detail=4):
+    """A block of ice with snow lying on it."""
+    x, y, z = size
+    lump = chisel(size, seed, at, ice, detail=detail, cuts=13)
+    top = V(at) + V((0, 0, z * 0.62))
+    hat = chisel((x * 0.74, y * 0.74, z * 0.2), seed + 1, top, snow, detail=3, cuts=2)
+    hat.rotation_euler = lump.rotation_euler
+    return [lump, hat]
+
+
+def ice_rocks():
+    for name, size, seed in (("ice_rock_a", (1, 0.8, 0.95), 61), ("ice_rock_b", (0.75, 0.7, 1.3), 77)):
+        clear_scene()
+        ice, snow = ice_mat(), snow_mat()
+        finish(capped(size, seed, (0, 0, 0), ice, snow) + capped((0.45, 0.4, 0.45), seed + 5, (size[0] * 0.8, -0.4, -0.1), ice, snow, 3), name, tris=1800)
+
+
+def snow_rock():
+    rock, snow = cold_stone(), snow_mat()
+    finish(capped((1, 0.8, 0.85), 88, (0, 0, 0), rock, snow) + capped((0.5, 0.45, 0.5), 93, (-0.85, -0.35, -0.1), rock, snow, 3) + capped((0.32, 0.3, 0.3), 97, (0.75, -0.6, -0.1), rock, snow, 3), "snow_rock", tris=2000)
+
+
+def ice_slabs():
+    """Flat broken plates: along the pool's edge, and floating in it."""
+    for name, seed in (("ice_slab_a", 3), ("ice_slab_b", 9), ("ice_slab_c", 15)):
+        clear_scene()
+        rng = random.Random(seed)
+        ice, snow = ice_mat(), snow_mat()
+        n = rng.choice((6, 7))
+        pts = [V((0.5 * rng.uniform(0.8, 1.1) * math.cos(a), 0.36 * rng.uniform(0.8, 1.15) * math.sin(a), 0)) for a in (2 * math.pi * (i + rng.uniform(-0.25, 0.25)) / n for i in range(n))]
+        fine = [p + (pts[(i + 1) % n] - p) * k / 3 for i, p in enumerate(pts) for k in range(3)]
+
+        def ring(k, z):
+            return [p * (k + 0.05 * noise.noise(p * 5 + V((seed, 0, z)))) + V((0, 0, z)) for p in fine]
+
+        parts = [prism([ring(0.84, -0.3), ring(0.98, -0.12), ring(1.0, 0.0), ring(0.94, 0.03)], ice, "slab"),
+                 prism([ring(0.88, 0.02), ring(0.9, 0.05), ring(0.8, 0.085), ring(0.45, 0.1)], snow, "top")]
+        finish(parts, name, size=256)
+
+
+def snow_lumps():
+    """A drift, and the strip of snow that lies on a wall stone."""
+    for name, size, seed in (("snow_drift", (1, 0.62, 0.34), 5), ("snow_cap", (0.36, 0.22, 0.12), 8)):
+        clear_scene()
+        o = create_sculpted_ellipsoid("snow", (0, 0, 0), size, u_segments=26, v_rings=14, mat=snow_mat())
+        for v in o.data.vertices:
+            v.co += v.co.normalized() * 0.16 * size[2] * 2 * noise.noise(v.co * (2.2 / size[0]) + V((seed, 0, 0)))
+            v.co.z = max(v.co.z, -0.08)
+        finish([o], name, size=256, tris=500 if name == "snow_drift" else 130, edge=80)
+
+
+def penguin_den():
+    """A hollow under ice blocks, with pebbles in front: where they nest."""
+    ice, snow = ice_mat(), snow_mat()
+    dark = mat("Hollow", "#20384C", "#0E1C2A", "#36566E")
+    stone = stone_mat()
+    rng = random.Random(3)
+    parts = []
+    mound = create_sculpted_ellipsoid("mound", (0, 0.5, -0.05), (1.15, 0.95, 1.0), u_segments=34, v_rings=20, mat=snow)
+    for v in mound.data.vertices:
+        v.co += v.co.normalized() * 0.16 * noise.noise(v.co * 1.5)
+    parts.append(mound)
+    # A doorway of ice blocks standing out from the snow
+    for i in range(8):
+        a = math.pi * i / 7
+        b = box((0.58 * math.cos(a), -0.58, 0.06 + 0.58 * math.sin(a)), (0.3, 0.42, 0.25), ice, (0, -a, 0), 0.05)
+        parts.append(b)
+    parts.append(create_sculpted_ellipsoid("hole", (0, -0.4, 0.08), (0.5, 0.24, 0.49), u_segments=20, v_rings=12, mat=dark))
+    parts.append(chisel((0.42, 0.36, 0.5), 88, (1.0, 0.0, 0), cold_stone(), detail=3))
+    for i in range(26):
+        a = rng.uniform(0, 6.28)
+        r = 0.3 + rng.uniform(-0.07, 0.07)
+        k = rng.uniform(0.035, 0.065)
+        parts.append(create_sculpted_ellipsoid("pebble", (0.1 + r * math.cos(a), -1.15 + r * 0.8 * math.sin(a), 0.02), (k, k * 0.8, k * 0.6), (0, 0, a), 7, 5, mat=stone))
+    finish(parts, "penguin_den", tris=6000)
+
+
+def penguin_props():
+    steel = mat("Steel", "#8FA3AE", "#4C5C66", "#D6E2E8", roughness=0.4, ao_strength=0.5)
+    fish = mat("Fish", "#7FA3BC", "#3E5D77", "#DCEBF2", roughness=0.4)
+    rng = random.Random(9)
+    parts = [turn([(0.17, 0), (0.2, 0.17), (0.225, 0.33), (0.24, 0.345), (0.24, 0.36), (0.2, 0.36), (0.19, 0.26), (0.0005, 0.25)], steel, 24)]
+    parts.append(rope([(0.235 * math.cos(a), -0.1 - 0.1 * math.sin(a), 0.34 - 0.06 * math.sin(a)) for a in (math.pi * i / 10 for i in range(11))], 0.011, steel, 6))
+
+    def one(at, rot):
+        o = create_sculpted_ellipsoid("fish", (0, 0, 0), (0.15, 0.03, 0.05), u_segments=12, v_rings=8, mat=fish)
+        me = bpy.data.meshes.new("tail")
+        bm = bmesh.new()
+        v = [bm.verts.new(c) for c in ((-0.12, -0.008, 0), (-0.21, -0.004, 0.06), (-0.185, 0, 0), (-0.21, -0.004, -0.06), (-0.12, 0.008, 0), (-0.21, 0.004, 0.06), (-0.185, 0.001, 0), (-0.21, 0.004, -0.06))]
+        for f in ((0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)):
+            bm.faces.new([v[i] for i in f])
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(fish)
+        t = bpy.data.objects.new("tail", me)
+        link_object(t)
+        for q in (o, t):
+            q.rotation_euler = rot
+            q.location = V(at)
+            parts.append(q)
+
+    for i in range(6):
+        a = i * 1.1
+        one((0.07 * math.cos(a), 0.07 * math.sin(a), 0.37 + 0.015 * i), (rng.uniform(-0.4, 0.4), rng.uniform(-1.3, -0.7), a))
+    one((0.38, -0.12, 0.03), (1.45, 0, 0.6))
+    finish(parts, "fish_bucket", size=512)
+
+    clear_scene()
+    # A sign with a picture, no words
+    wood, ice, snow = wood_mat(), ice_mat(), snow_mat()
+    navy = paint_mat("Navy", "#2E4057", "#182433", "#4D6683")
+    white = paint_mat("White", "#F7F4EA", "#B9B3A4", "#FFFFFF")
+    orange = paint_mat("Orange", "#F2962F", "#A85A12", "#FFC26B")
+    sky = paint_mat("Sky", "#8CCBE6", "#4D8FB2", "#C6EAF7")
+    parts = [create_cylinder("post", (x, 0.03, 0.55), 0.05, 0.05, 1.1, vertices=10, mat=wood) for x in (-0.34, 0.34)]
+    parts += [box((0, 0, 0.92), (0.98, 0.07, 0.74), wood, bevel=0.03), box((0, -0.03, 0.92), (0.86, 0.05, 0.62), sky, bevel=0.015)]
+    y = -0.06
+
+    def blot(x, z, rx, rz, m, d=0.0, tilt=0.0):
+        parts.append(create_sculpted_ellipsoid("blot", (x, y - d, z), (rx, 0.016, rz), (0, tilt, 0), 18, 8, mat=m))
+
+    blot(0, 0.66, 0.42, 0.06, white)
+    blot(0, 0.87, 0.15, 0.2, navy)
+    blot(0, 1.07, 0.105, 0.1, navy)
+    blot(-0.16, 0.88, 0.035, 0.12, navy, 0, 0.45)
+    blot(0.16, 0.88, 0.035, 0.12, navy, 0, -0.45)
+    blot(0, 0.85, 0.1, 0.155, white, 0.01)
+    blot(-0.035, 1.07, 0.045, 0.055, white, 0.01)
+    blot(0.035, 1.07, 0.045, 0.055, white, 0.01)
+    for x in (-0.038, 0.038):
+        blot(x, 1.085, 0.014, 0.018, navy, 0.022)
+    blot(0, 1.045, 0.03, 0.02, orange, 0.026)
+    for x in (-0.065, 0.065):
+        blot(x, 0.685, 0.05, 0.022, orange, 0.012)
+    parts.append(create_sculpted_ellipsoid("hat", (0, 0, 1.31), (0.53, 0.09, 0.065), u_segments=22, v_rings=10, mat=snow))
+    finish(parts, "penguin_sign", size=512)
+
+
+ALL = [rock_a, rock_b, rock_c, wall_stones, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, greenery, beach, ice_ledges, ice_rocks, snow_rock, ice_slabs, snow_lumps, penguin_den, penguin_props]
 
 if __name__ == "__main__":
     paths.COAST.mkdir(parents=True, exist_ok=True)

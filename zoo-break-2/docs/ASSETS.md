@@ -91,3 +91,15 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Daisies | `daisy.glb` | Keep | 1,894 | 108 | made in Blender | – |  |
 | Starfish | `starfish.glb` | Keep | 400 | 21 | made in Blender | – |  |
 | Shell | `shell.glb` | Keep | 108 | 9 | made in Blender | – |  |
+| Penguins: ice ledges | `ice_ledges.glb` | Keep | 11,184 | 528 | made in Blender | – | Follows the steps in the layout file; rebuild if those change |
+| Penguins: ice rock, wide | `ice_rock_a.glb` | Keep | 1,800 | 82 | made in Blender | – |  |
+| Penguins: ice rock, tall | `ice_rock_b.glb` | Keep | 1,800 | 80 | made in Blender | – |  |
+| Penguins: snowy rock | `snow_rock.glb` | Keep | 1,998 | 88 | made in Blender | – |  |
+| Penguins: ice plate 1 | `ice_slab_a.glb` | Keep | 248 | 18 | made in Blender | – | Pool edge and floating |
+| Penguins: ice plate 2 | `ice_slab_b.glb` | Keep | 290 | 18 | made in Blender | – |  |
+| Penguins: ice plate 3 | `ice_slab_c.glb` | Keep | 248 | 17 | made in Blender | – |  |
+| Snow drift | `snow_drift.glb` | Keep | 498 | 19 | made in Blender | – |  |
+| Snow on a wall stone | `snow_cap.glb` | Keep | 130 | 12 | made in Blender | – |  |
+| Penguins: den | `penguin_den.glb` | Keep | 4,372 | 189 | made in Blender | – |  |
+| Fish bucket | `fish_bucket.glb` | Keep | 1,740 | 88 | made in Blender | – |  |
+| Penguin sign | `penguin_sign.glb` | Keep | 3,960 | 138 | made in Blender | – | Picture only, no words |

@@ -63,6 +63,12 @@ export class Ground {
     top: at(c.net.top),
   }));
   readonly rock = this.climbs[0].rock;
+  /** Where each key floats: on the path, the boardwalk or the cliff. */
+  keyHeight(m: readonly number[]): number {
+    const p = at(m);
+    return this.height(p.x, p.z);
+  }
+
   readonly cliff = this.climbs[1].rock;
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
   readonly docks = LEVEL.docks.map((d) => box(d[0], d[1], d[2], d[3], false));
@@ -147,7 +153,11 @@ export class Ground {
       const inside = enc.wall.depth(x, z, 2);
       if (inside <= 0) continue;
       let floor = ENCLOSURE_Y * smooth(0, 0.3, inside);
-      if (enc.pool) floor -= 0.95 * smooth(-0.35, 1.1, enc.pool.depth(x, z, 2));
+      if (enc.land === 'snow') {
+        // Snow lies unevenly and drifts up towards the walls; the pool is deep, with a steep edge.
+        floor += 0.05 * Math.sin(x * 1.9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * 1.6) + 0.16 * smooth(0.1, 0.5, inside) * (1 - smooth(0.5, 1.5, inside));
+        floor -= 1.25 * smooth(-0.12, 0.5, enc.pool!.depth(x, z, 2));
+      } else if (enc.pool) floor -= 0.95 * smooth(-0.35, 1.1, enc.pool.depth(x, z, 2));
       if (enc.stream) floor -= 0.6 * smooth(-0.35, 0.6, enc.stream.w / 2 - enc.stream.line.distance(x, z, 3));
       y = floor;
     }

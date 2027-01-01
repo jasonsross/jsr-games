@@ -90,14 +90,20 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   add(new THREE.ShapeGeometry(cliff).rotateX(-Math.PI / 2), LEAF, 0, LEVEL.cliff.height + 0.01, 0);
   // What the otters need: logs over the stream and a den
   for (const e of LEVEL.enclosures) {
+    // The penguins' home has a finished version of all this.
+    if (rest && e.land === 'snow') continue;
     for (const [x, y, length, turn] of ('logs' in e && e.logs) || []) {
       const p = at([x, y]);
       const log = add(new THREE.CylinderGeometry(0.2, 0.24, length, 10).rotateZ(Math.PI / 2), WOOD, p.x, 0.02, p.z);
       log.rotation.y = (turn * Math.PI) / 180;
     }
+    for (const l of ('ledges' in e && e.ledges) || []) {
+      const shape = new THREE.Shape(l.pts.map(at).map((p) => new THREE.Vector2(p.x, -p.z)));
+      add(new THREE.ExtrudeGeometry(shape, { depth: l.h + 0.3, bevelEnabled: false }).rotateX(-Math.PI / 2), ICE, 0, -0.3, 0);
+    }
     if ('den' in e && e.den) {
       const p = at(e.den);
-      add(new THREE.SphereGeometry(0.95, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), LEAF, p.x, -0.25, p.z);
+      add(new THREE.SphereGeometry(0.95, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), e.land === 'snow' ? ICE : LEAF, p.x, -0.25, p.z);
       add(new THREE.CircleGeometry(0.34, 16), BLACK, p.x, 0.1, p.z + 0.94);
     }
   }
@@ -176,13 +182,15 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   gate(LEVEL.gates.entry);
   const exitGate = gate(LEVEL.gates.exit);
 
-  const k = at(LEVEL.key);
+  const keys = LEVEL.keys.map((k) => {
   const key = new THREE.Group();
   add(new THREE.TorusGeometry(0.24, 0.08, 10, 20), GOLD, 0, 0.35, 0, key);
   add(box(0.1, 0.65, 0.1), GOLD, 0, -0.5, 0, key);
   add(box(0.3, 0.1, 0.1), GOLD, 0.14, -0.45, 0, key);
-  key.position.set(k.x, LEVEL.cliff.height + 1.1, k.z);
+  key.position.set(at(k.at).x, ground.keyHeight(k.at) + 1.1, at(k.at).z);
   group.add(key);
+  return key;
+  });
 
   const flags = LEVEL.safeSpots.map(at).map((p) => {
     const f = new THREE.Group();
@@ -196,5 +204,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     return f;
   });
 
-  return { group, lever, key, exitGate, penDoor, flags, lighthouse, update: () => {} };
+  return { group, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
 }

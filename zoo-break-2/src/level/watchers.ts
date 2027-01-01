@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedRig } from '../entities/CharacterController';
 import { WATER_Y, type Ground } from './Ground';
-import { at } from './layout';
+import { at, curve, type P } from './layout';
 
 /** Simple stand-ins until the real sea lion and puffin are made. */
 function standIn(parts: [number, number, number, number, number, number, string][]): THREE.Group {
@@ -27,6 +27,8 @@ interface Watcher {
   clips: { idle?: THREE.AnimationAction; cheer?: THREE.AnimationAction };
   y: number;
   phase: number;
+  /** Goes round and round instead of standing still. */
+  round?: { pts: P[]; speed: number; length: number };
 }
 
 /** The animals watching from their enclosures. They cheer when something good happens. */
@@ -62,6 +64,35 @@ export class Watchers {
     this.captive = place(copy(penguin), [18.2, 24], 0.9, undefined, penguin);
     place(copy(penguin), [10, 24], 0.3, undefined, penguin);
     place(copy(penguin), [14.6, 15.8], -0.4, undefined, penguin);
+    // The rest of the colony: up on the ice, by the den, and one chick
+    place(copy(penguin), [14.5, 24], 0.1, 0.32, penguin);
+    place(copy(penguin), [12.7, 26.2], -0.35, 0.97, penguin).scale.setScalar(0.92);
+    place(copy(penguin), [16, 26.9], 0.1, 1.42, penguin);
+    place(copy(penguin), [15.7, 25.35], 0.5, 0.52, penguin).scale.setScalar(0.88);
+    place(copy(penguin), [10.2, 21.9], 0.6, undefined, penguin).scale.setScalar(0.95);
+    const chick = place(copy(penguin), [9.7, 21.1], 0.9, undefined, penguin);
+    chick.scale.setScalar(0.5);
+    chick.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.material = (m.material as THREE.MeshStandardMaterial).clone();
+      (m.material as THREE.MeshStandardMaterial).color.set('#c9ccd4');
+    });
+    // One swims laps, one waddles about by the glass
+    const round = (pts: number[][], speed: number, clip: string, y?: number) => {
+      place(copy(penguin), pts[0], 0, y, penguin);
+      const w = this.all[this.all.length - 1];
+      const line = curve(pts, true, 0.2);
+      w.round = { pts: line, speed, length: line.length };
+      const a = penguin.actions[clip]?.getClip();
+      if (a) {
+        w.clips.idle?.stop();
+        w.clips.idle = w.mixer!.clipAction(a);
+        w.clips.idle.play();
+      }
+    };
+    round([[10.6, 19.6], [12.4, 17.9], [14.7, 18.8], [16, 21.2], [14.8, 22.3], [12.4, 21.6]], 1.5, 'Swim', WATER_Y - 0.28);
+    round([[12.2, 14.4], [15, 15.2], [17.3, 17.5], [16.9, 17.9], [14.7, 15.8], [12.2, 14.9]], 0.5, 'Walk');
     place(copy(otter), [29.9, 16.8], -0.5, undefined, otter);
     place(copy(otter), [40.6, 20.2], -2.2, undefined, otter);
     place(seaLion(), [37.4, 57.9], 0.3, 0.85);
@@ -88,6 +119,17 @@ export class Watchers {
       w.mixer?.update(dt);
       const hop = this.cheering > 0 ? Math.abs(Math.sin(time * 7 + w.phase)) * 0.22 : 0;
       const sway = w.mixer ? 0 : Math.sin(time * 1.6 + w.phase) * 0.06;
+      if (w.round) {
+        const { pts, speed, length } = w.round;
+        const k = ((time * speed) / 0.2) % length;
+        const p = pts[Math.floor(k)];
+        const q = pts[(Math.floor(k) + 1) % length];
+        const f = k % 1;
+        w.body.position.x = p.x + (q.x - p.x) * f;
+        w.body.position.z = p.z + (q.z - p.z) * f;
+        const turn = Math.atan2(q.x - p.x, q.z - p.z) - w.body.rotation.y;
+        w.body.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5);
+      }
       w.body.position.y = w.y + hop;
       w.body.rotation.z = sway;
     }

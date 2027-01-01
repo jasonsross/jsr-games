@@ -4,21 +4,13 @@ import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
 import { at, LEVEL, type P } from './layout';
 import { clock, landMaterial, sway, waterMaterial } from './materials';
+import { buildPenguinHome, glassWall, ICE_KIT, type IceName, type Spot } from './penguinHome';
 import type { Scenery } from './Scenery';
 import { buildLand, paintCover, paintDepth } from './surface';
 
 const COAST = ['rock_a', 'rock_b', 'rock_c', 'wall_stone_a', 'wall_stone_b', 'wall_stone_c', 'crag', 'lighthouse', 'dock', 'plank', 'net', 'lever_base', 'lever_arm', 'boat', 'crate', 'barrel', 'buoy', 'lifebuoy', 'post', 'grass', 'marram', 'thrift', 'daisy', 'starfish', 'shell', 'tree', 'bush'] as const;
 const PARK = ['golden_key'] as const;
-type Name = (typeof COAST)[number] | (typeof PARK)[number];
-
-interface Spot {
-  x: number;
-  y: number;
-  z: number;
-  turn: number;
-  size: number | [number, number, number];
-  tilt?: number;
-}
+type Name = (typeof COAST)[number] | (typeof PARK)[number] | IceName;
 
 /** The same places every time, so the level never changes between visits. */
 function dice(seed: number): () => number {
@@ -38,7 +30,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const [grassTex, sandTex, ...loaded] = await Promise.all([
     texture('grass'),
     texture('sand_paddock'),
-    ...COAST.map((n) => load('coast', n)),
+    ...[...COAST, ...ICE_KIT].map((n) => load('coast', n)),
     ...PARK.map((n) => load('courtyard', n)),
   ]);
   const kit = Object.fromEntries(loaded) as Record<Name, THREE.Group>;
@@ -46,7 +38,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
-  plain.group.remove(plain.key, plain.lighthouse, plain.lever, plain.penDoor, ...plain.flags);
+  plain.group.remove(...plain.keys, plain.lighthouse, plain.lever, plain.penDoor, ...plain.flags);
   const random = dice(11);
 
   const put = (n: Name, x: number, y: number, z: number, turn = 0, size = 1, parent: THREE.Object3D = group) => {
@@ -87,7 +79,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   };
 
   // --- Land and water ---
-  const cover = paintCover(ground);
+  const cover = paintCover(ground, true);
   group.add(buildLand(ground, landMaterial(cover, grassTex, sandTex)));
   const boatAt = at([20.8, 36.4]);
   const buoys = [[28.6, 39], [14.6, 39], [38.6, 37.4], [48.6, 41], [7, 39], [36.4, 44], [24, 41.6]].map(at);
@@ -107,12 +99,14 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   for (const e of ground.enclosures) {
     const stones: Record<'a' | 'b' | 'c', Spot[]> = { a: [], b: [], c: [] };
     const walls = ground.walls.filter((w) => w.r === 0.28 && e.wall.pts.includes(w.a));
+    const glass = e.id === 'penguins' ? glassWall(e.wall.pts) : [];
     for (let row = 0; row < 2; row++) {
       let run = row * 0.26;
       for (const w of walls) {
         run += Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
         if (run < 0.5) continue;
         run -= 0.5;
+        if (row && glass[e.wall.pts.indexOf(w.a)]) continue;
         stones[(['a', 'b', 'c'] as const)[Math.floor(random() * 3)]].push({
           x: w.a.x, y: -0.02 + row * 0.33 + random() * 0.05, z: w.a.z,
           turn: -Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x) + (random() - 0.5) * 0.35 + (random() < 0.5 ? Math.PI : 0),
@@ -123,13 +117,15 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     for (const k of ['a', 'b', 'c'] as const) many(`wall_stone_${k}`, stones[k]);
   }
   const rocks: Record<'rock_a' | 'rock_b' | 'rock_c', Spot[]> = { rock_a: [], rock_b: [], rock_c: [] };
-  for (const r of ground.enclosures.flatMap((e) => e.rocks)) {
+  for (const r of ground.enclosures.flatMap((e) => (e.land === 'snow' ? [] : e.rocks))) {
     rocks[random() < 0.6 ? 'rock_a' : 'rock_b'].push({ x: r.x, y: ground.landHeight(r.x, r.z) + r.r * 0.1, z: r.z, turn: random() * 6, size: r.r });
   }
   for (const r of LEVEL.shoreRocks) {
     const p = at(r);
     rocks[r[2] > 0.7 ? (random() < 0.5 ? 'rock_b' : 'rock_a') : 'rock_c'].push({ x: p.x, y: ground.landHeight(p.x, p.z) + r[2] * 0.12, z: p.z, turn: random() * 6, size: r[2] * 1.05 });
   }
+
+  const updateIce = buildPenguinHome(ground, { group, kit, put, many, random });
 
   // --- Lighthouse ---
   const H = LEVEL.lighthouse.height;
@@ -271,6 +267,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     const shore = ground.harbour.depth(x, z, 5);
     const spot = { x, y: y - 0.01, z, turn: random() * 6.28, size: 0.8 + random() * 0.6 };
     if (y < WATER_Y + 0.1 || ground.docks.some((d) => x > d.minX - 0.3 && x < d.maxX + 0.3 && z > d.minZ - 0.3 && z < d.maxZ + 0.3)) continue;
+    if (pen?.land === 'snow') continue;
     const beach = pen ? pen.land !== 'grass' : shore > -0.95;
     if (beach) {
       if (!pen && shore > -0.45 && pick > 0.35) continue;
@@ -328,16 +325,18 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   many('bush', bushes, 0.03);
 
   // --- Key, flags, gulls ---
-  const k = at(LEVEL.key);
+  const keys = LEVEL.keys.map((k) => {
   const key = new THREE.Group();
   key.add(kit.golden_key.clone());
   const keyBox = new THREE.Box3().setFromObject(key);
   const keySize = 0.95 / Math.max(...keyBox.getSize(new THREE.Vector3()).toArray());
   key.children[0].scale.multiplyScalar(keySize);
   key.children[0].position.copy(keyBox.getCenter(new THREE.Vector3()).multiplyScalar(-keySize));
-  key.position.set(k.x, LEVEL.cliff.height + 0.95, k.z);
+  key.position.set(at(k.at).x, ground.keyHeight(k.at) + 0.95, at(k.at).z);
   key.traverse((m) => (m.castShadow = true));
   group.add(key);
+  return key;
+  });
 
   const cloths: THREE.Mesh[] = [];
   for (const f of plain.flags) {
@@ -368,9 +367,10 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   });
 
   return {
-    group, lever, key, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, lever, keys, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
     update(time) {
       clock.value = time;
+      updateIce(time);
       glow.scale.setScalar(2.1 + Math.sin(time * 2.2) * 0.35);
       boat.position.y = WATER_Y + 0.1 + Math.sin(time * 1.1) * 0.035;
       boat.rotation.set(Math.sin(time * 0.9) * 0.03, 1.85, Math.sin(time * 1.3) * 0.05);

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 export interface Scenery {
   group: THREE.Group;
   lever: THREE.Object3D;
-  key: THREE.Object3D;
+  /** In the same order as the layout's `keys`. */
+  keys: THREE.Object3D[];
   exitGate: [THREE.Object3D, THREE.Object3D];
   penDoor: THREE.Object3D;
   flags: THREE.Object3D[];

@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** the bigger Rocky Coast, with a wide harbour and the puffin cliff, is playable in plain blocks (`rocky-coast.html`) and waiting for review. `rocky-coast.html?finished` shows the first finished look on the same layout; the new pieces, buildings, gates and outer walls are still plain there. Both have a free camera: the 🎥 button or C. **Next:** once the layout is agreed, the realism pass below.
+**Now:** Rocky Coast's layout is agreed and playable in plain blocks (`rocky-coast.html`), with a key at each animal's home. The penguins' enclosure is the first one in the realistic finish (`rocky-coast.html?finished`) and is waiting for review. Both have a free camera: the 🎥 button or C. **Next:** sea lions, otters and puffins to the same standard, then buildings, gates and outer walls.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
@@ -70,7 +70,7 @@ New animals start as simple models made in Blender. Later we choose which deserv
 - Feels like a real zoo: natural enclosure shapes first, with paths that loop around and sometimes through them, places to stop and look, and buildings such as a café.
 - Several ways round and no dead ends, but the same few steps whichever way you go.
 - One landmark in the middle as the first goal. The camera looks down, so it isn't always in view: a picture at the edge of the screen points to it.
-- One new idea per level. No collectibles for now.
+- One new idea per level. No optional collectibles for now; keys are needed to open the gate.
 
 ### Level 2: Rocky Coast
 
@@ -78,21 +78,22 @@ New animals start as simple models made in Blender. Later we choose which deserv
 
 A seaside harbour, 52 by 80 m, about twice the first version: grey rocks, sandy paths, rope, old boats and a red and white lighthouse.
 
-1. Sneak to the lighthouse and climb the net up its rock (monkey).
-2. Pull the lever, which frees the penguin.
-3. Swim the wide harbour (penguin).
-4. Climb the puffin cliff for the key (monkey).
-5. Take any of three ways to the gate.
+The gate needs four keys, one at each animal's home, so you see most of the map. They can be picked up in any order on each side of the water; the picture pointer shows one at a time, nearest first.
 
-Kept simple on purpose: one lever, one key, no bridge. Length comes from space, more paths and more keepers, not extra steps. Six keepers, each on his own loop, three on each side of the water.
+1. Key by the penguins, on the west path.
+2. Key on the boardwalk over the otters.
+3. Climb the lighthouse net and pull the lever, which frees the penguin (monkey).
+4. Swim the wide harbour (penguin).
+5. Key on top of the puffin cliff (monkey).
+6. Key behind the sea lions, then the gate.
 
-Check by playing: is the size right now, and are six keepers too many?
+One lever and no bridge. Length comes from space, paths, keepers and the walk round the keys. Six keepers, each on his own loop, three on each side of the water. Getting caught never loses a key.
 
 **What each enclosure needs.** They should look like a good zoo built them for that animal. The blocks set aside the space; the realism pass makes them real.
 
 | Animal | In the layout now | To add in the realism pass |
 |---|---|---|
-| Penguins | Snow, pale ice rocks, one pool | Stepped ice ledges to dive from, snow banks, icicles, wet blue ice at the water's edge, a nesting hollow |
+| Penguins | **Done, for review:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
 | Sea lions | About three times the old size, big pool, rock in the middle to haul out on, visitor seats | Smooth sea-worn rock, underwater window, wet rock and splashes, feeding platform |
 | Otters | Stream with two pools, logs, a den | Reeds, ferns, mossy logs, pebbly banks, a small waterfall |
 | Puffins | Tall cliff with turf on top, pool below | Layered cliff with ledges, burrows in the turf, sea pinks, white streaks on the rock |

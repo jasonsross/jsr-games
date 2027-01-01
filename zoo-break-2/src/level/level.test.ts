@@ -28,6 +28,14 @@ describe('Rocky Coast', () => {
     expect(onFoot.walk(start, exit)).toBe(Infinity);
   });
 
+  it('has a key at every animal home, two on each side, and the gate comes last', () => {
+    expect(LEVEL.keys.map((k) => k.home).sort()).toEqual(LEVEL.enclosures.map((e) => e.id).sort());
+    const on = (home: string) => at(LEVEL.keys.find((k) => k.home === home)!.at);
+    for (const home of ['penguins', 'otters']) expect(onFoot.walk(start, on(home)), home).toBeLessThan(45);
+    expect(onFoot.walk(landing, on('sealions'))).toBeLessThan(55);
+    expect(ground.cliff.depth(on('puffins').x, on('puffins').z)).toBeGreaterThan(0.5);
+  });
+
   it('has every path and place to stop open to walk, with no way into an enclosure', () => {
     const reach = swimming.distances(start);
     const spots = [...LEVEL.safeSpots, ...LEVEL.spots, ...LEVEL.docks.map((d) => [(d[0] + d[2]) / 2, (d[1] + d[3]) / 2])].map(at);

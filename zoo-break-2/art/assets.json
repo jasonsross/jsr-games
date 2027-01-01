@@ -676,5 +676,92 @@
     "group": "coast",
     "status": "keep",
     "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_ledges.glb",
+    "name": "Penguins: ice ledges",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Follows the steps in the layout file; rebuild if those change"
+  },
+  {
+    "file": "coast/ice_rock_a.glb",
+    "name": "Penguins: ice rock, wide",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_rock_b.glb",
+    "name": "Penguins: ice rock, tall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_rock.glb",
+    "name": "Penguins: snowy rock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_slab_a.glb",
+    "name": "Penguins: ice plate 1",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Pool edge and floating"
+  },
+  {
+    "file": "coast/ice_slab_b.glb",
+    "name": "Penguins: ice plate 2",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_slab_c.glb",
+    "name": "Penguins: ice plate 3",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_drift.glb",
+    "name": "Snow drift",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_cap.glb",
+    "name": "Snow on a wall stone",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/penguin_den.glb",
+    "name": "Penguins: den",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/fish_bucket.glb",
+    "name": "Fish bucket",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/penguin_sign.glb",
+    "name": "Penguin sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Picture only, no words"
   }
 ]
