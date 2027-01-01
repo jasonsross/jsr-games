@@ -86,10 +86,12 @@ function seaIce(c: Crossing, random: () => number): THREE.BufferGeometry {
 export function buildBlocks(ground: Ground, rest = false): Scenery {
   let finished = true;
   const group = new THREE.Group();
+  const solid: THREE.Object3D[] = [];
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = group) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
+    if (mat === ROCK || mat === LEAF) solid.push(m);
     if (!(rest && finished && parent === group)) parent.add(m);
     return m;
   };
@@ -125,7 +127,6 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     for (const p of r.map(at)) add(box(0.16, 0.8, 0.16), WOOD, p.x, 0, p.z);
   }
   for (const r of LEVEL.shoreRocks) add(new THREE.DodecahedronGeometry(r[2], 1), ROCK, at(r).x, ground.landHeight(at(r).x, at(r).z) + r[2] * 0.3, at(r).z);
-  finished = false;
   // The ice bridge: flat sea ice lying on the water, with broken chunks pushed up along both edges
   let seed = 11;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -141,10 +142,12 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   const cliff = new THREE.Shape(ground.cliff.pts.map((p) => new THREE.Vector2(p.x, -p.z)));
   add(new THREE.ExtrudeGeometry(cliff, { depth: LEVEL.cliff.height + 1.8, bevelEnabled: false }).rotateX(-Math.PI / 2), ROCK, 0, -1.8, 0);
   add(new THREE.ShapeGeometry(cliff).rotateX(-Math.PI / 2), LEAF, 0, LEVEL.cliff.height + 0.01, 0);
+  for (const [x, y, r, top] of LEVEL.cliff.crags) add(tube(r, r * 0.5, top - 2.8, 9), ROCK, at([x, y]).x, 2.8, at([x, y]).z);
+  finished = false;
   // What the otters need: logs over the stream and a den
   for (const e of LEVEL.enclosures) {
-    // The penguins' home has a finished version of all this.
-    if (rest && e.land === 'snow') continue;
+    // The penguins' home and the cove have finished versions of all this.
+    if (rest && e.land !== 'grass') continue;
     for (const [x, y, length, turn] of ('logs' in e && e.logs) || []) {
       const p = at([x, y]);
       const log = add(new THREE.CylinderGeometry(0.2, 0.24, length, 10).rotateZ(Math.PI / 2), WOOD, p.x, 0.02, p.z);
@@ -181,7 +184,7 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   for (let i = 0; i < 5; i++) add(box(0.09, height + 0.15, 0.09), GOLD, -0.7 + i * 0.35, 0, 0, net);
   for (let y = 0.2; y < height + 0.1; y += 0.38) add(box(1.55, 0.09, 0.09), GOLD, 0, y, 0, net);
   net.rotation.y = Math.atan2(top.x - foot.x, top.z - foot.z) - Math.PI;
-  if (!rest || c) group.add(net);
+  if (!rest) group.add(net);
   });
 
   const y = LEVEL.lighthouse.height;
@@ -257,5 +260,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     return f;
   });
 
-  return { group, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
+  return { group, solid, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
 }

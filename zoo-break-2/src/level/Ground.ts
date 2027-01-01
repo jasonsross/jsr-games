@@ -71,6 +71,8 @@ export class Ground {
     height: c.height,
     foot: at(c.net.foot),
     top: at(c.net.top),
+    /** What stands on top of it, to walk round: the tower, or the cliff's peak and its grassy bank. */
+    posts: ('tower' in c ? [c.tower] : [...c.crags, [...c.burrows, 1]]).map((p) => ({ ...at(p), r: p[2] })),
   }));
   readonly rock = this.climbs[0].rock;
   /** Where each key floats: on the path, the boardwalk or the cliff. */

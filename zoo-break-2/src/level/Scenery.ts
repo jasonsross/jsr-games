@@ -11,5 +11,7 @@ export interface Scenery {
   flags: THREE.Object3D[];
   /** Seen through when the player is behind it. */
   lighthouse: THREE.Object3D;
+  /** Rocks and cliffs that animals can lie or stand on. */
+  solid: THREE.Object3D[];
   update: (time: number, dt: number) => void;
 }

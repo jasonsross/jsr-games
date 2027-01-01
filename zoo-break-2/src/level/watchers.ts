@@ -1,25 +1,12 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimatedRig } from '../entities/CharacterController';
+import { topOf } from './cove';
 import { WATER_Y, type Ground } from './Ground';
 import { at, curve, type P } from './layout';
 
-/** Simple stand-ins until the real sea lion and puffin are made. */
-function standIn(parts: [number, number, number, number, number, number, string][]): THREE.Group {
-  const g = new THREE.Group();
-  for (const [x, y, z, rx, ry, rz, color] of parts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
-    m.position.set(x, y, z);
-    m.scale.set(rx, ry, rz);
-    m.castShadow = true;
-    g.add(m);
-  }
-  return g;
-}
-const seaLion = () =>
-  standIn([[0, 0.32, -0.25, 0.34, 0.3, 0.8, '#6b5a4c'], [0, 0.65, 0.35, 0.25, 0.45, 0.27, '#75634f'], [0, 1.1, 0.48, 0.2, 0.2, 0.24, '#75634f'], [0, 1.05, 0.7, 0.1, 0.08, 0.1, '#3b322b'], [0.4, 0.14, 0.2, 0.28, 0.05, 0.14, '#55473b'], [-0.4, 0.14, 0.2, 0.28, 0.05, 0.14, '#55473b'], [0, 0.12, -1.05, 0.3, 0.05, 0.2, '#55473b']]);
-const puffin = () =>
-  standIn([[0, 0.28, 0, 0.17, 0.24, 0.17, '#2b2b30'], [0, 0.27, 0.06, 0.13, 0.2, 0.14, '#f7f5ef'], [0, 0.56, 0.02, 0.14, 0.14, 0.14, '#2b2b30'], [0, 0.55, 0.07, 0.12, 0.11, 0.11, '#f7f5ef'], [0, 0.53, 0.2, 0.04, 0.07, 0.1, '#ee7a2d'], [0.07, 0.03, 0.05, 0.05, 0.03, 0.08, '#ee7a2d'], [-0.07, 0.03, 0.05, 0.05, 0.03, 0.08, '#ee7a2d']]);
+export const WILD = ['puffin', 'puffin_fly', 'sea_lion', 'sea_lion_rest', 'sea_lion_swim'] as const;
+export type Wild = Record<(typeof WILD)[number], THREE.Object3D>;
 
 interface Watcher {
   body: THREE.Object3D;
@@ -39,7 +26,7 @@ export class Watchers {
   /** The penguin you rescue. */
   readonly captive: THREE.Object3D;
 
-  constructor(ground: Ground, penguin: AnimatedRig, otter: AnimatedRig) {
+  constructor(ground: Ground, penguin: AnimatedRig, otter: AnimatedRig, wild: Wild, solid: THREE.Object3D[]) {
     const place = (body: THREE.Object3D, m: number[], yaw: number, y?: number, rig?: AnimatedRig) => {
       const p = at(m);
       body.position.set(p.x, y ?? Math.max(ground.landHeight(p.x, p.z), WATER_Y - 0.12), p.z);
@@ -95,32 +82,38 @@ export class Watchers {
     round([[12.2, 14.4], [15, 15.2], [17.3, 17.5], [16.9, 17.9], [14.7, 15.8], [12.2, 14.9]], 0.5, 'Walk');
     place(copy(otter), [29.9, 16.8], -0.5, undefined, otter);
     place(copy(otter), [40.6, 20.2], -2.2, undefined, otter);
-    place(seaLion(), [36.9, 58.5], 0.3, 1.0);
-    place(seaLion(), [40.6, 57.4], -0.6, 0.4);
-    place(seaLion(), [36.6, 64.4], 0.9);
-    place(seaLion(), [39.4, 64.2], -0.3);
-    place(seaLion(), [41.4, 63.6], -0.9);
-    place(puffin(), [12.6, 59.2], 0.5, 2.8);
-    place(puffin(), [7.8, 60], 0.2, 2.8);
-    place(puffin(), [12, 65.4], -0.4, 2.8);
-    place(puffin(), [12.9, 62.6], 0.7, 2.8);
-    place(puffin(), [15.6, 59.6], 0.5, 0.5);
-    place(puffin(), [16.1, 60.9], 0.9, 0.5);
-    place(puffin(), [15.2, 64], 0.8, 1.5);
-    place(puffin(), [21.4, 67.9], 0.2);
-    // Always something going on in the cove: sea lions racing round, puffins dropping off the cliff to dive
+    // Whoever lives in the cove stands on whatever is really there: rock, ledge or beach.
+    const top = topOf(solid);
+    const settle = (name: keyof Wild, m: number[], yaw: number, size = 1) => {
+      const p = at(m);
+      const body = wild[name].clone();
+      body.scale.setScalar(size);
+      place(body, m, yaw, Math.max(top(p.x, p.z)?.y ?? -9, ground.landHeight(p.x, p.z)) - 0.02);
+    };
+    settle('sea_lion_rest', [34.3, 58.7], 0.9);
+    settle('sea_lion', [35.7, 59.2], 0.35, 1.05);
+    settle('sea_lion', [38.2, 57.2], -0.5, 0.85);
+    settle('sea_lion_rest', [29.4, 60.4], -0.7, 0.9);
+    settle('sea_lion', [41.6, 59.8], -0.9, 0.75);
+    settle('sea_lion_rest', [36.2, 64.7], 1.3);
+    settle('sea_lion', [38.8, 64.4], 0.2, 0.95);
+    settle('sea_lion_rest', [40.9, 64.2], -0.4, 0.55);
+    for (const [x, y, yaw, size] of [[7.5, 58.5, 0.3, 1], [10.4, 58.2, -0.4, 0.95], [10.7, 59.6, 0.9, 1], [7.1, 59.5, 0.8, 0.9], [8, 61.5, 0.1, 1], [9.7, 61.7, 0.6, 0.95], [12.7, 59.1, 0.5, 1], [13.1, 60.3, 1.1, 1.05], [12.3, 61.2, 0.2, 0.9], [12.4, 62.5, 1.2, 1], [12, 63.8, 0.7, 0.95], [16.4, 68.9, 0.3, 1], [15.3, 68.6, 0.9, 0.9]]) settle('puffin', [x, y], yaw, size);
+    // Always something going on: sea lions racing round, puffins dropping off the cliff to dive
     const lap = (body: THREE.Object3D, pts: number[][], speed: number, from = 0) => {
+      body.rotation.order = 'YXZ';
       place(body, pts[0], 0, 0);
       const line = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(at(p).x, p[2], at(p).z)), true);
       const length = Math.round(line.getLength() / 0.2);
       const spaced = line.getSpacedPoints(length);
-      this.all[this.all.length - 1].round = { pts: [...spaced.slice(Math.floor(from * length), length), ...spaced.slice(0, Math.floor(from * length))], speed, length };
+      const first = Math.floor(from * length);
+      this.all[this.all.length - 1].round = { pts: [...spaced.slice(first, length), ...spaced.slice(0, first)], speed, length };
     };
-    const swim = WATER_Y - 0.25;
-    const laps = [[30.2, 58, swim], [33, 56, swim], [38.4, 55.4, swim - 0.5], [43, 56.6, swim], [43.4, 59.8, swim], [39.4, 61.2, swim - 0.5], [34.6, 61.2, swim], [30.6, 62, swim]];
-    for (const from of [0, 0.12, 0.55]) lap(seaLion(), laps, 2.4, from);
-    const dive = [[14, 62.8, 2.85], [15.6, 62.9, 3.1], [17, 62.8, 1.7], [18, 62.6, -0.5], [19.6, 61.6, -1], [20.8, 60, -0.7], [21, 58.6, -0.35], [20.4, 58, -0.35], [18.6, 58.6, 0.5], [16.8, 59.6, 2.2], [14.6, 60.8, 3.3], [13.2, 61.9, 2.85]];
-    for (const from of [0, 0.36, 0.7]) lap(puffin(), dive, 1.7, from);
+    const swim = WATER_Y - 0.28;
+    const laps = [[25.6, 61, swim], [26, 57.2, swim], [30, 56.4, swim - 0.5], [34, 55.7, swim], [38.2, 55.1, swim], [42, 56.5, swim - 0.4], [44, 58.6, swim], [43.2, 61, swim], [40, 61.8, swim - 0.5], [36, 62, swim + 0.1], [32, 62.4, swim], [28, 63, swim - 0.4]];
+    for (const from of [0, 0.1, 0.45, 0.72]) lap(wild.sea_lion_swim.clone(), laps, 2.4, from);
+    const dive = [[11.8, 60.4, 3.5], [13.6, 60.7, 3.1], [15, 60.9, 1.3], [15.7, 61, -0.6], [16.2, 61.8, -1.1], [16.6, 63, -0.8], [16.2, 64.4, -0.45], [15.2, 65.2, 0.6], [13.8, 65.5, 2.4], [12, 64.9, 4], [11.2, 63, 4.5], [11.1, 61.3, 4.2]];
+    for (const from of [0, 0.3, 0.68]) lap(wild.puffin_fly.clone(), dive, 2.1, from);
   }
 
   cheer(seconds: number): void {
@@ -144,7 +137,13 @@ export class Watchers {
         const f = k % 1;
         w.body.position.x = p.x + (q.x - p.x) * f;
         w.body.position.z = p.z + (q.z - p.z) * f;
-        if (p.y !== undefined && q.y !== undefined) w.y = p.y + (q.y - p.y) * f;
+        if (p.y !== undefined && q.y !== undefined) {
+          w.y = p.y + (q.y - p.y) * f;
+          // Nose down when diving, up when climbing, and a little roll
+          const pitch = -Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z));
+          w.body.rotation.x += (pitch - w.body.rotation.x) * Math.min(1, dt * 6);
+          w.body.rotation.z = Math.sin(time * 2.6 + w.phase) * 0.14;
+        }
         const turn = Math.atan2(q.x - p.x, q.z - p.z) - w.body.rotation.y;
         w.body.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5);
       }

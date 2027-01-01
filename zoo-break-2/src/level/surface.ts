@@ -82,12 +82,13 @@ export function plainLandMaterial(cover: THREE.Texture): THREE.Material {
 
 /**
  * For colouring the water: red = how deep it is, from 0 at the shore to 1 at 1.2 m;
- * green = how close to something standing in it, where foam gathers; blue = the penguins' cold pool.
+ * green = how close to something standing in it, where foam gathers; blue = how cold it is: most in the penguins' pool, some in the cove.
  */
 export function paintDepth(ground: Ground, touching: (x: number, z: number) => number): THREE.DataTexture {
   const w = LEVEL.size[0] * PX;
   const h = LEVEL.size[1] * PX;
   const data = new Uint8Array(w * h * 4);
+  const cove = ground.enclosures.find((e) => e.id === 'cove')!;
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
       const x = (i + 0.5) / PX - ground.halfX;
@@ -95,7 +96,7 @@ export function paintDepth(ground: Ground, touching: (x: number, z: number) => n
       const o = (j * w + i) * 4;
       data[o] = 255 * Math.max(0, Math.min(1, (WATER_Y - ground.landHeight(x, z)) / 1.2));
       data[o + 1] = 255 * Math.max(0, Math.min(1, touching(x, z)));
-      data[o + 2] = ground.enclosures.some((e) => e.land === 'snow' && e.wall.contains(x, z)) ? 255 : 0;
+      data[o + 2] = ground.enclosures.some((e) => e.land === 'snow' && e.wall.contains(x, z)) ? 255 : cove.wall.contains(x, z) ? 70 : 0;
     }
   }
   const tex = new THREE.DataTexture(data, w, h);

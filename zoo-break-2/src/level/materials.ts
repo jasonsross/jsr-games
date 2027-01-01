@@ -12,6 +12,8 @@ const NOISE = /* glsl */ `
     f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
   }`;
+/** Beaches beyond this line (towards the gate) are grey shingle, not sand. */
+const SHINGLE = (LEVEL.size[1] / 2 - 51.6).toFixed(1);
 const COVER = `vec2(${LEVEL.size[0]}., ${LEVEL.size[1]}.)`;
 
 /** Grass, sandy paths with a pebbled edge, cobbled square, and sand that darkens where it's wet. */
@@ -61,6 +63,17 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
         float sandy = smoothstep(.3, .7, c.g);
         vec3 col = mix(grass, beach, sandy);
         col *= 1. - .22 * smoothstep(0., .5, c.g) * (1. - sandy);
+        // The cove's beach: grey pebbles of all sizes, with darker drifts of small ones
+        float shingle = sandy * (1. - step(.3, c.b)) * step(w.y, ${SHINGLE});
+        if (shingle > 0.) {
+          vec2 small = stones(w * 9.);
+          vec2 large = stones(w * 2.9 + 4.);
+          vec3 grit = mix(vec3(.30, .32, .34), vec3(.47, .46, .44), big);
+          vec3 bits = mix(grit * .8, mix(grit * .9, mix(vec3(.34, .38, .42), vec3(.62, .60, .56), small.y), .7), smoothstep(.04, .2, small.x));
+          float isLarge = smoothstep(.1, .2, large.x) * step(.72, large.y) * step(.45, noise(w * .9 + 3.));
+          bits = mix(bits, mix(vec3(.40, .43, .47), vec3(.66, .64, .61), fract(large.y * 9.)) * (.8 + .5 * smoothstep(.1, .6, large.x)), isLarge);
+          col = mix(col, bits * mix(.8, 1.08, noise(w * .7 + 11.)), shingle);
+        }
         // Snow: bright on the rises, blue in the hollows, icy towards the water
         float snow = smoothstep(.35, .65, min(c.b, c.g));
         if (snow > 0.) {

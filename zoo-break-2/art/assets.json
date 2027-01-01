@@ -763,5 +763,72 @@
     "status": "keep",
     "source": "coast/build_coast_kit.py",
     "note": "Picture only, no words"
+  },
+  {
+    "file": "coast/puffin_cliff.glb",
+    "name": "Cove: puffin cliff",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "Follows the cliff in the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/sea_ice.glb",
+    "name": "Cove: floating ice bridge",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "Follows the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/flat_rock_a.glb",
+    "name": "Cove: flat rock 1",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/flat_rock_b.glb",
+    "name": "Cove: flat rock 2",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/puffin.glb",
+    "name": "Puffin, standing",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "No skeleton; the game moves it"
+  },
+  {
+    "file": "coast/puffin_fly.glb",
+    "name": "Puffin, flying and diving",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/sea_lion.glb",
+    "name": "Sea lion, sitting up",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "No skeleton; the game moves it"
+  },
+  {
+    "file": "coast/sea_lion_rest.glb",
+    "name": "Sea lion, asleep",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/sea_lion_swim.glb",
+    "name": "Sea lion, swimming",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
   }
 ]

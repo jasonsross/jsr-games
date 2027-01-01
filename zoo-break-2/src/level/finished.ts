@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
+import { buildCove, COVE_KIT } from './cove';
 import { at, LEVEL, type P } from './layout';
 import { clock, landMaterial, sway, waterMaterial } from './materials';
 import { buildPenguinHome, glassWall, ICE_KIT, type IceName, type Spot } from './penguinHome';
@@ -10,7 +11,7 @@ import { buildLand, paintCover, paintDepth } from './surface';
 
 const COAST = ['rock_a', 'rock_b', 'rock_c', 'wall_stone_a', 'wall_stone_b', 'wall_stone_c', 'crag', 'lighthouse', 'dock', 'plank', 'net', 'lever_base', 'lever_arm', 'boat', 'crate', 'barrel', 'buoy', 'lifebuoy', 'post', 'grass', 'marram', 'thrift', 'daisy', 'starfish', 'shell', 'tree', 'bush'] as const;
 const PARK = ['golden_key'] as const;
-type Name = (typeof COAST)[number] | (typeof PARK)[number] | IceName;
+type Name = (typeof COAST)[number] | (typeof PARK)[number] | IceName | (typeof COVE_KIT)[number];
 
 /** The same places every time, so the level never changes between visits. */
 function dice(seed: number): () => number {
@@ -30,7 +31,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const [grassTex, sandTex, ...loaded] = await Promise.all([
     texture('grass'),
     texture('sand_paddock'),
-    ...[...COAST, ...ICE_KIT].map((n) => load('coast', n)),
+    ...[...COAST, ...ICE_KIT, ...COVE_KIT].map((n) => load('coast', n)),
     ...PARK.map((n) => load('courtyard', n)),
   ]);
   const kit = Object.fromEntries(loaded) as Record<Name, THREE.Group>;
@@ -117,7 +118,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     for (const k of ['a', 'b', 'c'] as const) many(`wall_stone_${k}`, stones[k]);
   }
   const rocks: Record<'rock_a' | 'rock_b' | 'rock_c', Spot[]> = { rock_a: [], rock_b: [], rock_c: [] };
-  for (const r of ground.enclosures.flatMap((e) => (e.land === 'snow' ? [] : e.rocks))) {
+  for (const r of ground.enclosures.flatMap((e) => (e.land === 'grass' ? e.rocks : []))) {
     rocks[random() < 0.6 ? 'rock_a' : 'rock_b'].push({ x: r.x, y: Math.max(ground.landHeight(r.x, r.z) + r.r * 0.1, WATER_Y - r.r * 0.3), z: r.z, turn: random() * 6, size: r.r });
   }
   for (const r of LEVEL.shoreRocks) {
@@ -126,6 +127,8 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
 
   const updateIce = buildPenguinHome(ground, { group, kit, put, many, random });
+
+  const cove = buildCove(ground, { kit, put, random });
 
   // --- Lighthouse ---
   const H = LEVEL.lighthouse.height;
@@ -139,15 +142,17 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffe9a8', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
   glow.position.set(t.x, H + 4.1, t.z + 0.3);
   group.add(glow);
-  const foot = at(LEVEL.lighthouse.net.foot);
   const top = at(LEVEL.lighthouse.net.top);
-  const face = Math.atan2(foot.x - top.x, foot.z - top.z);
-  // The net hangs just off the rock's edge.
-  let hang = { ...top };
-  while (ground.rock.depth(hang.x, hang.z) > -0.1) hang = { x: hang.x + Math.sin(face) * 0.05, z: hang.z + Math.cos(face) * 0.05 };
-  const net = put('net', hang.x + Math.sin(face) * 0.12, 0, hang.z + Math.cos(face) * 0.12, face);
-  net.rotation.order = 'YXZ';
-  net.rotation.x = -0.1;
+  for (const c of ground.climbs) {
+    const face = Math.atan2(c.foot.x - c.top.x, c.foot.z - c.top.z);
+    // The net hangs just off the rock's edge.
+    let hang = { ...c.top };
+    while (c.rock.depth(hang.x, hang.z) > -0.1) hang = { x: hang.x + Math.sin(face) * 0.05, z: hang.z + Math.cos(face) * 0.05 };
+    const net = put('net', hang.x + Math.sin(face) * 0.12, 0, hang.z + Math.cos(face) * 0.12, face);
+    net.rotation.order = 'YXZ';
+    net.rotation.x = -0.1;
+    net.scale.y = c.height / H;
+  }
   const l = at(LEVEL.lighthouse.lever);
   put('lever_base', l.x, H, l.z);
   const lever = put('lever_arm', l.x, H + 0.3, l.z);
@@ -270,6 +275,12 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     if (y < WATER_Y + 0.1 || ground.docks.some((d) => x > d.minX - 0.3 && x < d.maxX + 0.3 && z > d.minZ - 0.3 && z < d.maxZ + 0.3)) continue;
     if (pen?.land === 'snow') continue;
     const beach = pen ? pen.land !== 'grass' : shore > -0.95;
+    if (pen?.land === 'shingle') {
+      if (pick < 0.008) plants.starfish.push(spot);
+      else if (pick < 0.03) plants.shell.push(spot);
+      else if (pick < 0.2) plants.rock_c.push({ ...spot, size: 0.05 + random() ** 3 * 0.24 });
+      continue;
+    }
     if (beach) {
       if (!pen && shore > -0.45 && pick > 0.35) continue;
       if (pick < 0.02) plants.starfish.push({ ...spot, y: y + 0.005 });
@@ -299,6 +310,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     const pick = random();
     (pick < 0.72 ? plants.grass : pick < 0.86 ? plants.thrift : pick < 0.93 ? plants.daisy : rocks.rock_c).push(pick < 0.93 ? s : { ...s, size: 0.09 + random() * 0.1 });
   }
+  for (const [s, pick] of cove.greens) (pick < 0.8 ? plants.grass : plants.thrift).push(s);
   many('grass', plants.grass, 0.14, false);
   many('marram', plants.marram, 0.16);
   many('thrift', plants.thrift, 0.08, !light);
@@ -368,10 +380,11 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   });
 
   return {
-    group, lever, keys, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, solid: cove.solid, lever, keys, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
     update(time) {
       clock.value = time;
       updateIce(time);
+      cove.update(time);
       glow.scale.setScalar(2.1 + Math.sin(time * 2.2) * 0.35);
       boat.position.y = WATER_Y + 0.1 + Math.sin(time * 1.1) * 0.035;
       boat.rotation.set(Math.sin(time * 0.9) * 0.03, 1.85, Math.sin(time * 1.3) * 0.05);

@@ -9,7 +9,7 @@ import { at, LEVEL, type P } from './layout';
 import type { LevelHud, Picture } from './LevelHud';
 import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
-import { Watchers } from './watchers';
+import { Watchers, type Wild } from './watchers';
 
 type Hero = 'monkey' | 'penguin';
 const TAPS = 5;
@@ -20,6 +20,8 @@ const CLIMB_TIME = 1.5;
 export interface GameOptions {
   /** Nothing to do but look around, with every animal. */
   stroll?: boolean;
+  /** Models of the cove's animals. */
+  wild: Wild;
 }
 
 interface Bit {
@@ -88,9 +90,9 @@ export class Game {
     private readonly peel: THREE.Object3D,
     private readonly hud: LevelHud,
     private readonly sfx: SoundFX,
-    private readonly options: GameOptions = {},
+    private readonly options: GameOptions,
   ) {
-    this.watchers = new Watchers(ground, rigs.penguin, otter);
+    this.watchers = new Watchers(ground, rigs.penguin, otter, options.wild, scenery.solid);
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.66, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.75, depthWrite: false }),
@@ -329,20 +331,19 @@ export class Game {
 
   /** On top of the rock you can't fall off: the edge stops you. */
   private moveOnRock(dx: number, dz: number): void {
-    const { rock } = this.ground.climbs[this.rockOn];
-    // Only the lighthouse has a tower to walk round.
-    const t = this.rockOn === 0 ? at(LEVEL.lighthouse.tower) : { x: 1e3, z: 1e3 };
-    const p = { x: this.pos.x + dx, z: this.pos.z + dz };
-    const d = Math.hypot(p.x - t.x, p.z - t.z);
-    const min = LEVEL.lighthouse.tower[2] + 0.4;
-    if (d < min) {
-      p.x = t.x + ((p.x - t.x) / d) * min;
-      p.z = t.z + ((p.z - t.z) / d) * min;
-    }
-    for (const q of [p, { x: p.x, z: this.pos.z }, { x: this.pos.x, z: p.z }]) {
-      if (rock.depth(q.x, q.z) > 0.4 && Math.hypot(q.x - t.x, q.z - t.z) > min - 0.02) {
-        this.pos.x = q.x;
-        this.pos.z = q.z;
+    const { rock, posts } = this.ground.climbs[this.rockOn];
+    for (const [mx, mz] of [[dx, dz], [dx, 0], [0, dz]]) {
+      const p = { x: this.pos.x + mx, z: this.pos.z + mz };
+      for (const t of posts) {
+        const d = Math.hypot(p.x - t.x, p.z - t.z);
+        const min = t.r + 0.4;
+        if (d >= min || d < 1e-5) continue;
+        p.x = t.x + ((p.x - t.x) / d) * min;
+        p.z = t.z + ((p.z - t.z) / d) * min;
+      }
+      if (rock.depth(p.x, p.z) > 0.4 && posts.every((t) => Math.hypot(p.x - t.x, p.z - t.z) > t.r + 0.38)) {
+        this.pos.x = p.x;
+        this.pos.z = p.z;
         return;
       }
     }
@@ -360,9 +361,10 @@ export class Game {
     const end = this.onRock ? top : foot;
     const other = this.onRock ? foot : top;
     const atNet = near(this.pos, end, 0.85);
-    if (!atNet) this.netUsed = false;
     const d = Math.hypot(other.x - end.x, other.z - end.z);
     const towards = (mx * (other.x - end.x) + mz * (other.z - end.z)) / d;
+    // Ready again once you've stepped away or stopped pushing at it.
+    if (!atNet || towards <= 0) this.netUsed = false;
     // Pushing straight at it for a moment, so walking past doesn't start a climb.
     this.netPush = atNet && towards > 0.8 * Math.hypot(mx, mz) && towards > 0.3 ? this.netPush + dt : 0;
     if (this.netPush < 0.18) return;

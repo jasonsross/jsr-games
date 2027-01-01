@@ -103,3 +103,12 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Penguins: den | `penguin_den.glb` | Keep | 4,372 | 189 | made in Blender | – |  |
 | Fish bucket | `fish_bucket.glb` | Keep | 1,740 | 88 | made in Blender | – |  |
 | Penguin sign | `penguin_sign.glb` | Keep | 3,960 | 138 | made in Blender | – | Picture only, no words |
+| Cove: puffin cliff | `puffin_cliff.glb` | Keep | 19,500 | 1,198 | made in Blender | – | Follows the cliff in the layout file; rebuild if that changes |
+| Cove: floating ice bridge | `sea_ice.glb` | Keep | 14,712 | 900 | made in Blender | – | Follows the layout file; rebuild if that changes |
+| Cove: flat rock 1 | `flat_rock_a.glb` | Keep | 1,700 | 67 | made in Blender | – |  |
+| Cove: flat rock 2 | `flat_rock_b.glb` | Keep | 1,700 | 67 | made in Blender | – |  |
+| Puffin, standing | `puffin.glb` | Keep | 3,800 | 151 | made in Blender | – | No skeleton; the game moves it |
+| Puffin, flying and diving | `puffin_fly.glb` | Keep | 3,800 | 144 | made in Blender | – |  |
+| Sea lion, sitting up | `sea_lion.glb` | Keep | 5,000 | 166 | made in Blender | – | No skeleton; the game moves it |
+| Sea lion, asleep | `sea_lion_rest.glb` | Keep | 5,000 | 161 | made in Blender | – |  |
+| Sea lion, swimming | `sea_lion_swim.glb` | Keep | 5,000 | 161 | made in Blender | – |  |

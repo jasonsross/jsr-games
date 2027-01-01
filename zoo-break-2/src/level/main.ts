@@ -7,6 +7,7 @@ import '../style.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
 import { buildFinished } from './finished';
+import { WILD, type Wild } from './watchers';
 import { Game } from './Game';
 import { Ground } from './Ground';
 import { at, LEVEL } from './layout';
@@ -72,7 +73,12 @@ async function start(): Promise<void> {
   const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
   const fill = document.getElementById('loader-fill')!;
   let done = 0;
-  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 10) * 100}%`), v));
+  const counted = <T,>(p: Promise<T>) => p.then((v) => ((fill.style.width = `${(++done / 11) * 100}%`), v));
+  const wild = counted(Promise.all(WILD.map(async (n) => {
+    const body = (await loader.loadAsync(`./models/coast/${n}.glb`)).scene;
+    body.traverse((o) => (o.castShadow = o.receiveShadow = true));
+    return [n, body] as const;
+  })));
   const [monkey, penguin, otter, peel, ...keepers] = await Promise.all([
     counted(load('monkey', ANIMAL_ROSTER.monkey.targetHeight)),
     counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight)),
@@ -83,10 +89,10 @@ async function start(): Promise<void> {
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  // ?finished: walk round the whole level in the finished look, with both animals and no keepers.
+  // ?finished: walk round the whole level with both animals and no keepers. ?blocks: the game in plain shapes, for trying out layouts.
   const query = new URLSearchParams(location.search);
-  const finished = query.has('finished') || query.has('corner');
-  const scenery = finished ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
+  const stroll = query.has('finished') || query.has('corner');
+  const scenery = !query.has('blocks') ? await buildFinished(ground, loader, SUN, small) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });
@@ -136,8 +142,8 @@ async function start(): Promise<void> {
       localStorage.setItem('zb2_volume', String(v));
     },
   });
-  game = new Game(ground, scenery, { monkey, penguin }, otter, finished ? [] : keepers, peel, hud, sfx, finished ? { stroll: true } : {});
-  if (finished) {
+  game = new Game(ground, scenery, { monkey, penguin }, otter, stroll ? [] : keepers, peel, hud, sfx, { stroll, wild: Object.fromEntries(await wild) as unknown as Wild });
+  if (stroll) {
     hud.hideScore();
   }
   scene.add(game.group);
@@ -149,7 +155,7 @@ async function start(): Promise<void> {
   };
   addEventListener('resize', resize);
   resize();
-  hud.ready(pictures, volume, `<a href="./rocky-coast.html${finished ? '' : '?finished'}">${finished ? 'The whole level in plain blocks' : 'Walk round the finished look'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {

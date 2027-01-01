@@ -33,7 +33,11 @@ describe('Rocky Coast', () => {
     const on = (home: string) => at(LEVEL.keys.find((k) => k.home === home)!.at);
     for (const home of ['penguins', 'otters']) expect(onFoot.walk(start, on(home)), home).toBeLessThan(45);
     expect(onFoot.walk(landing, on('sealions'))).toBeLessThan(55);
-    expect(ground.cliff.depth(on('puffins').x, on('puffins').z)).toBeGreaterThan(0.5);
+    // The cliff key is in the open, and so is the top of the net.
+    for (const p of [on('puffins'), at(LEVEL.cliff.net.top)]) {
+      expect(ground.cliff.depth(p.x, p.z)).toBeGreaterThan(0.45);
+      for (const t of ground.climbs[1].posts) expect(Math.hypot(p.x - t.x, p.z - t.z) - t.r).toBeGreaterThan(0.45);
+    }
   });
 
   it('has every path and place to stop open to walk, with no way into an enclosure', () => {
@@ -54,11 +58,11 @@ describe('Rocky Coast', () => {
   });
 
   it('lets you cross the cove on the ice, which floats just above deep water', () => {
-    const [south, north] = [at([24.8, 50.4]), at([26.3, 69.6])];
+    const [south, north] = [at([21.4, 51.6]), at([21.6, 72])];
     const bridge = ground.crossings[1];
     const mid = bridge.line[Math.floor(bridge.line.length / 2)];
     expect(onFoot.walk(south, mid)).toBeLessThan(12);
-    expect(onFoot.walk(south, north)).toBeLessThan(23);
+    expect(onFoot.walk(south, north)).toBeLessThan(25);
     expect(ground.isWater(mid.x, mid.z)).toBe(false);
     expect(ground.height(mid.x, mid.z) - WATER_Y).toBeLessThan(0.35);
     expect(ground.landHeight(mid.x, mid.z)).toBeLessThan(-1);
@@ -84,7 +88,7 @@ describe('Rocky Coast', () => {
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const p = { ...start };
     for (let i = 0; i < 60000; i++) {
-      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 18.1]), at([11.8, 8.8]), at([25.3, 59])][(i / 200) % 5]);
+      if (i % 200 === 0) Object.assign(p, [start, dock, at([34.9, 18.1]), at([11.8, 8.8]), at([20.1, 59])][(i / 200) % 5]);
       const dir = Math.floor(i / 40) * 2.4 + random();
       ground.move(p, Math.sin(dir) * 0.15, Math.cos(dir) * 0.15, 0.46, false);
       if (ground.isWater(p.x, p.z) || ground.isEnclosed(p.x, p.z) || ground.climbs.some((c) => c.rock.contains(p.x, p.z))) {

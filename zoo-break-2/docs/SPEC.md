@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), with a key at each animal's home. The penguins' enclosure is approved in the realistic finish (`rocky-coast.html?finished`). The puffins and sea lions now share one sea cove with a bridge of floating sea ice across it, in plain blocks and waiting for review. Both versions have a free camera: the 🎥 button or C. **Next:** the whole cove in the realistic finish, with proper sea lion and puffin models, then the otters, then buildings, gates and outer walls.
+**Now:** Rocky Coast is played in the realistic finish (`rocky-coast.html`). `?finished` is a stroll round it with no keepers; `?blocks` is the same game in plain shapes, kept for trying out layouts. Done: penguins' home, and the cove shared by puffins and sea lions, waiting for review. All have a free camera: the 🎥 button or C. **Next:** the otters, then buildings, gates and outer walls.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
@@ -95,7 +95,7 @@ Three ways up the far side: round the cliff, over the ice bridge, or round past 
 |---|---|---|
 | Penguins | **Done:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
 | Otters | Stream with two pools, logs, a den | Reeds, ferns, mossy logs, pebbly banks, a small waterfall |
-| Puffins and sea lions | One cold sea cove in blocks: a tall turf-topped cliff with ledges over deep water on the left, a long swim, flat rocks and a beach on the right, floating sea ice to walk across between | Layered grey cliff with burrows, sea pinks and white streaks; dark water, shingle, wet rocks, kelp; a natural bridge of cracked sea ice floating on the water, never an arch or built bridge; netting under it, because sea lions can eat seabirds |
+| Puffins and sea lions | **Done, for review:** one cold cove. A small, steep cliff of split grey rock with grass, sea pinks and burrows on a shelf, a peak behind, and ledges over the water; grey shingle; a natural bridge of cracked sea ice floating on the water (never an arch or built bridge); most of the water for the sea lions, with flat rocks to lie on. Puffins dive off the cliff, sea lions swim laps | Netting under the ice, because sea lions can eat seabirds; kelp; seats for visitors |
 
 ## To decide later
 
@@ -176,7 +176,7 @@ Settle the big things first, and review one thing at a time. Each step ends with
 | Step | Work | Done when |
 |---|---|---|
 | Done | Prototype, asset checks, character motions | |
-| 1 Does it play well? | All of Rocky Coast in plain blocks | You're happy with the size, paths, difficulty and keepers |
+| 1 Does it play well? | All of Rocky Coast in plain blocks (`?blocks`) | You're happy with the size, paths, difficulty and keepers |
 | 2 Does it look right? | One small corner, finished | You're happy with the style, colour and detail |
 | 3 Are the pieces good? | Lighthouse, buildings and animals side by side | We've chosen which, if any, need Meshy |
 | 4 Put it together | The approved style on the approved layout | The whole level is finished |
