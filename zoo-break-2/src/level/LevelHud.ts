@@ -1,3 +1,4 @@
+import { markerAt } from './pointer';
 import { ANIMAL_ROSTER, type AnimalId } from '../types';
 
 /** Small pictures, so nothing in the level has to be read. */
@@ -155,22 +156,17 @@ export class LevelHud {
   }
 
   /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. */
-  setGoal(p: Picture | null, x = 0, y = 0): void {
+  /** `me` and `goal`: where you and the goal are on the screen, in pixels. */
+  setGoal(p: Picture | null, me: readonly [number, number] = [0, 0], goal: readonly [number, number] = [0, 0]): void {
     show(this.el.goal, p !== null);
     if (!p) return;
     if (this.el.goal.dataset.p !== p) {
       this.el.goal.dataset.p = p;
       this.el.goalPic.innerHTML = this.picture(p);
     }
-    const w = innerWidth;
-    const h = innerHeight;
-    const pad = 62;
-    const cx = Math.max(pad, Math.min(w - pad, x));
-    // Below the buttons in the top right corner.
-    const cy = Math.max(cx > w - 150 ? 190 : pad + 30, Math.min(h - pad, y - 70));
-    const inView = Math.hypot(cx - x, cy - (y - 70)) < 2;
-    this.el.goal.style.translate = `${cx}px ${cy}px`;
-    this.el.goalArrow.style.rotate = `${inView ? 90 : (Math.atan2(y - cy, x - cx) * 180) / Math.PI}deg`;
+    const { x, y, turn, inView } = markerAt(innerWidth, innerHeight, me, [goal[0], goal[1] - 70]);
+    this.el.goal.style.translate = `${x}px ${y}px`;
+    this.el.goalArrow.style.rotate = `${turn}deg`;
     this.el.goal.classList.toggle('near', inView);
   }
 

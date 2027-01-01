@@ -16,9 +16,12 @@ export class ModelLoader extends GLTFLoader {
   private readonly byUrl = new Map<string, THREE.Texture>();
   /** Graphics memory used by the textures that are in, in bytes. */
   memory = 0;
+  /** Once the game is running: hand the graphics chip one texture per picture, instead of several at once. */
+  paced = false;
+  private readonly queue: (() => void)[] = [];
 
   /** `patient`: don't wait for textures. They show their average colour until `textures` has fetched them. */
-  constructor(renderer: THREE.WebGLRenderer, patient = false) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, patient = false) {
     super();
     this.ktx = new KTX2Loader().setTranscoderPath('./libs/basis/').detectSupport(renderer);
     this.ktx.init();
@@ -55,7 +58,8 @@ export class ModelLoader extends GLTFLoader {
   private fetch(t: THREE.Texture): Promise<void> {
     const w = this.wanted.get(t);
     if (!w) return Promise.resolve();
-    return (w.coming ??= this.ktx.loadAsync(w.url).then((real) => {
+    return (w.coming ??= this.ktx.loadAsync(w.url).then(async (real) => {
+      if (this.paced) await new Promise<void>((go) => this.queue.push(go));
       // A texture's size and format are fixed once it's on the graphics chip: let go of the flat one first.
       t.dispose();
       t.image = real.image;
@@ -63,8 +67,14 @@ export class ModelLoader extends GLTFLoader {
       t.format = real.format;
       t.type = real.type;
       t.needsUpdate = true;
+      this.renderer.initTexture(t);
       for (const m of real.mipmaps ?? []) this.memory += (m as unknown as { data: Uint8Array }).data.byteLength;
     }));
+  }
+
+  /** Call once for every picture drawn. */
+  settle(): void {
+    this.queue.shift()?.();
   }
 
   /** Fetches the textures on these things, a few at a time and in this order. */

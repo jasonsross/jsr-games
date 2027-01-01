@@ -14,6 +14,7 @@ import { at, LEVEL } from './layout';
 import './level.css';
 import { LevelHud } from './LevelHud';
 import { Nav } from './Nav';
+import { towards } from './pointer';
 import { SpeedDisplay } from './SpeedDisplay';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
@@ -199,10 +200,8 @@ async function start(): Promise<void> {
 
   const held = (...codes: string[]) => Number(codes.some((c) => keys.has(c)));
   const v = new THREE.Vector3();
-  const onScreen = (x: number, y: number, z: number) => {
-    v.set(x, y, z).project(camera);
-    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] as const;
-  };
+  const pixels = (p: THREE.Vector3) => [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight] as const;
+  const onScreen = (x: number, y: number, z: number) => pixels(v.set(x, y, z).project(camera));
   /** Who mustn't be hidden: the player, whoever the game is looking at, and keepers close enough to matter. */
   const important = () => [
     { pos: game.body.position, body: game.body },
@@ -210,17 +209,37 @@ async function start(): Promise<void> {
     ...game.keepers.filter((k) => Math.hypot(k.pos.x - game.pos.x, k.pos.z - game.pos.z) < 8).map((k) => ({ pos: k.rig.root.position, body: k.rig.root })),
   ];
 
+  // The shadow picture moves with you by whole dots of its own, or the edges of every shadow would crawl.
+  const [sunX, sunY, sunZ] = [0, 1, 2].map(() => new THREE.Vector3());
+  new THREE.Matrix4().lookAt(SUN, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).extractBasis(sunX, sunY, sunZ);
+  const DOT = 38 / 2048;
+  const followSun = () => {
+    const [a, b] = [sunX, sunY].map((axis) => Math.round(look.dot(axis) / DOT) * DOT);
+    sun.target.position.set(0, 0, 0).addScaledVector(sunX, a).addScaledVector(sunY, b).addScaledVector(sunZ, look.dot(sunZ));
+  };
+
+  /** Where the camera was heading, a picture ago. */
+  const heading = { x: 0, z: 0 };
+  /**
+   * Glides after something that went from `was` to `to` in this time. The sum is exact, so the camera trails you by the
+   * same amount however long each picture took: otherwise you'd seem to shake against the ground.
+   */
+  const trail = (x: number, was: number, to: number, dt: number) => {
+    const gap = (to - was) / dt / 5;
+    return to - gap + (x - was + gap) * Math.exp(-5 * dt);
+  };
+
   const aim = (dt: number) => {
     // Further back on tall screens, so there's as much to see to the sides.
     const zoom = camera.aspect < 0.85 ? 1.4 : camera.aspect < 1.15 ? 1.15 : 1;
     const wide = Math.tan(THREE.MathUtils.degToRad(17)) * 22.4 * zoom * camera.aspect;
     const maxX = Math.max(0, ground.halfX + 1 - wide);
-    look.x += (THREE.MathUtils.clamp(game.focus.x, -maxX, maxX) - look.x) * Math.min(1, dt * 5);
-    look.z += (THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5) - look.z) * Math.min(1, dt * 5);
+    look.x = trail(look.x, heading.x, (heading.x = THREE.MathUtils.clamp(game.focus.x, -maxX, maxX)), dt);
+    look.z = trail(look.z, heading.z, (heading.z = THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5)), dt);
     look.y = 0.5;
     camera.position.copy(look).addScaledVector(CAMERA, zoom);
     camera.lookAt(look);
-    sun.target.position.set(Math.round(look.x), 0, Math.round(look.z));
+    followSun();
     sun.position.copy(sun.target.position).add(SUN);
   };
   aim(1e3);
@@ -248,6 +267,23 @@ async function start(): Promise<void> {
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
   hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  // Draw everything there is once, now, very small: what the graphics chip meets for the first time makes it stop and think.
+  const undo = scenery.seeThrough.rehearse([monkey.root, penguin.root, ...keepers.map((k) => k.root)]);
+  const culled: THREE.Object3D[] = [];
+  const hidden: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (o.frustumCulled) culled.push(o);
+    if (!o.visible) hidden.push(o);
+    o.frustumCulled = false;
+    o.visible = true;
+  });
+  renderer.setSize(64, 64, false);
+  renderer.render(scene, camera);
+  for (const o of culled) o.frustumCulled = true;
+  for (const o of hidden) o.visible = false;
+  undo();
+  resize();
+  loader.paced = true;
   speed.ready();
   const allIn = loader.textures(later.sort((a, b) => a.away - b.away).map((l) => l.o), undefined, 4).then(() => speed.allIn());
 
@@ -278,28 +314,34 @@ async function start(): Promise<void> {
     scenery.seeThrough.update(dt, free ? [] : important(), camera.position);
     camera.updateMatrixWorld();
     const g = game.goal();
-    if (g && !game.speech) hud.setGoal(g.p, ...onScreen(g.at.x, g.y, g.at.z));
+    if (g && !game.speech) {
+      const me = game.body.position;
+      hud.setGoal(g.p, onScreen(me.x, me.y + 0.4, me.z), pixels(towards(camera, { x: me.x, y: me.y + 0.4, z: me.z }, { ...g.at, y: g.y })));
+    }
     else hud.setGoal(null);
     const s = game.speech;
     if (s) hud.setBubble(s.p, ...onScreen(s.at.x, s.at.y, s.at.z));
     else hud.setBubble(null);
   };
-  const clock = new THREE.Clock();
+  /** When the last picture was due on the screen: steadier than asking a clock, which depends on how busy the phone is. */
+  let due = 0;
   /** The still picture behind a menu is already on screen. */
   let drawn = false;
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
   Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, allIn, auto: false, still: false } });
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+  renderer.setAnimationLoop((now) => {
+    const dt = THREE.MathUtils.clamp((now - due) / 1000, 0.001, 0.05);
+    due = now;
+    loader.settle();
     const { auto: held, still: waiting } = (window as unknown as { __LEVEL__: { auto: boolean; still: boolean } }).__LEVEL__;
     if (waiting) return;
     const still = game.paused || picking;
-    if (still && drawn) return;
+    if (still && drawn) return speed.rest();
     if (!still && !held) frame(dt);
     renderer.render(scene, camera);
-    speed.frame();
+    speed.frame(now);
     drawn = still;
   });
 }

@@ -73,6 +73,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - **Relief:** wood grain, bark, rope, chipped stone, ice and so on are added by material name, from `art/blender/relief.py`, so name a new material after one in `RECIPES`. Grain runs along each piece by itself. Leaves, flowers, metal and the painted pictures stay smooth. `grow_on` puts moss and lichen on stone and logs.
 - **Pack:** after baking, `npm run pack`, or the game still shows the old model (see PIPELINE.md).
 - **Random patterns in shaders:** use `NOISE` from `materials.ts`. Hashes made from fractions draw straight lines on phone chips.
+- **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
 - **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.
 - `npm run playtest models <names>` shows them side by side. Look before placing them.
 - List each one in `art/assets.json`, then run `npm run assets`.

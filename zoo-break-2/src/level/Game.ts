@@ -568,13 +568,15 @@ export class Game {
 
   /** The nearest key on this side of the water, then the other side's. None when the penguin is needed first. */
   private pickKey(): number {
-    if (this.nextKey >= 0 && !this.got[this.nextKey]) return this.nextKey;
     const water = at(LEVEL.island.at).z;
     const left = this.keys.map((_, i) => i).filter((i) => !this.got[i]);
     const here = left.filter((i) => this.keys[i].z > water === this.pos.z > water);
     const far = (i: number) => Math.hypot(this.keys[i].x - this.pos.x, this.keys[i].z - this.pos.z);
     const from = here.length || !this.freed ? here : left;
-    return (this.nextKey = from.length ? from.reduce((a, b) => (far(b) < far(a) ? b : a)) : -1);
+    const best = from.length ? from.reduce((a, b) => (far(b) < far(a) ? b : a)) : -1;
+    // Keep to one key until another is clearly nearer, so the pointer doesn't swing to and fro.
+    if (from.includes(this.nextKey) && far(best) > far(this.nextKey) - 4) return this.nextKey;
+    return (this.nextKey = best);
   }
 
   get speech(): { p: Picture; at: THREE.Vector3 } | null {

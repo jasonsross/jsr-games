@@ -228,6 +228,20 @@ export class SeeThrough {
     return out;
   }
 
+  /** Before the game starts: work out every shape, and show one of each kind faint, to be drawn once. Returns how to put it all back. */
+  rehearse(bodies: THREE.Object3D[]): () => void {
+    const kinds = new Map(this.things.map((t) => [t.name, t]));
+    for (const t of kinds.values()) {
+      t.cells();
+      if (!LAND.has(t.name)) t.ghost(true);
+    }
+    for (const b of bodies) if (!this.behindRock.has(b)) this.behindRock.set(b, { parts: throughRock(b), on: false });
+    return () => {
+      for (const t of kinds.values()) if (!LAND.has(t.name)) t.ghost(false);
+      for (const s of this.behindRock.values()) for (const m of s.parts) m.visible = false;
+    };
+  }
+
   /** `who`: everyone who should stay in view. Nobody: everything turns solid again. */
   update(dt: number, who: Seen[], eye: THREE.Vector3): void {
     this.wait -= dt;
