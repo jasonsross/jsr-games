@@ -521,42 +521,6 @@ def plants():
         parts.append(create_cylinder("stalk", (p.x, p.y, h / 2), 0.009, 0.009, h, vertices=5, mat=green[0]))
         parts.append(create_sculpted_ellipsoid("bloom", p, (0.062, 0.062, 0.05), u_segments=9, v_rings=6, mat=rng.choice(pinks)))
     finish(parts, "thrift", size=256)
-    # Daisies
-    clear_scene()
-    green = [mat("G1", "#6E9F45", "#3C6428", "#A5CB6A", **leaf)]
-    white = mat("W", "#FBF7EC", "#C9C2B0", "#FFFFFF", ao_strength=0.25)
-    yellow = mat("Y", "#F4BE3B", "#B97A17", "#FFE28A", ao_strength=0.25)
-    parts = tuft(9, 0.16, 0.04, green, 0.12)
-    for i in range(5):
-        a = i * 2.4
-        r = 0.05 + 0.03 * i
-        h = rng.uniform(0.16, 0.26)
-        p = V((r * math.cos(a), r * math.sin(a), h))
-        parts.append(create_cylinder("stalk", (p.x, p.y, h / 2), 0.008, 0.008, h, vertices=5, mat=green[0]))
-        for k in range(8):
-            b = k * math.pi / 4
-            parts.append(create_sculpted_ellipsoid("petal", p + V((0.052 * math.cos(b), 0.052 * math.sin(b), 0)), (0.036, 0.017, 0.009), (0, 0, b), 6, 4, mat=white))
-        parts.append(create_sculpted_ellipsoid("eye", p + V((0, 0, 0.01)), (0.026, 0.026, 0.018), u_segments=8, v_rings=5, mat=yellow))
-    finish(parts, "daisy", size=256)
-
-
-def greenery():
-    """Lighter copies of the courtyard's oak and bush, which are too detailed to use by the dozen."""
-    for src, name, tris in (("tree_oak", "tree", 2600), ("bush_round", "bush", 1500)):
-        clear_scene()
-        bpy.ops.import_scene.gltf(filepath=str(paths.COURTYARD / f"{src}.glb"))
-        obj = join_meshes([o for o in bpy.data.objects if o.type == "MESH"], name)
-        bpy.context.view_layer.objects.active = obj
-        m = obj.modifiers.new("Fewer", "DECIMATE")
-        m.ratio = tris / sum(len(p.vertices) - 2 for p in obj.data.polygons)
-        bpy.ops.object.modifier_apply(modifier=m.name)
-        for img in bpy.data.images:
-            if max(img.size) > 512:
-                img.scale(512, 512)
-        out = paths.COAST / f"{name}.glb"
-        export_static_glb(obj, str(out))
-        compress_glb(out)
-        print(f"{name}: {sum(len(p.vertices) - 2 for p in obj.data.polygons)} triangles, {out.stat().st_size // 1024} KB")
 
 
 def beach():
@@ -839,7 +803,7 @@ def penguin_props():
     finish(parts, "penguin_sign", size=512)
 
 
-ALL = [rock_a, rock_b, rock_c, wall_stones, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, greenery, beach, ice_ledges, ice_rocks, snow_rock, ice_slabs, snow_lumps, penguin_den, penguin_props]
+ALL = [rock_a, rock_b, rock_c, wall_stones, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, beach, ice_ledges, ice_rocks, snow_rock, ice_slabs, snow_lumps, penguin_den, penguin_props]
 
 if __name__ == "__main__":
     paths.COAST.mkdir(parents=True, exist_ok=True)

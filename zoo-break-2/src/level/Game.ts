@@ -136,6 +136,7 @@ export class Game {
     s.exitGate.forEach((g) => (g.rotation.y = 0));
     for (const f of s.flags) f.getObjectByName('cloth')!.position.y = 0.5;
     this.watchers.captive.visible = !this.freed;
+    this.watchers.lead(0);
     this.focus.copy(this.pos);
     this.bodyY = this.ground.height(p.x, p.z);
     this.hud.setCaught(0);
@@ -431,16 +432,16 @@ export class Game {
     setTimeout(() => this.won && this.hud.setWon(true), 3200);
   }
 
-  /** The lever's little scene: look over at the penguins, the door opens, the penguin joins. */
+  /** The lever's little scene: look over at the penguins, their gate swings open, one walks out and joins. */
   private playScene(dt: number): void {
     const s = this.scene!;
     s.t += dt;
-    const pen = this.watchers.captive.position;
-    const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4) - THREE.MathUtils.smoothstep(s.t, 3.9, 4.8);
+    const pen = this.watchers.lead(THREE.MathUtils.clamp((s.t - 2) / 1.8, 0, 1));
+    const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4) - THREE.MathUtils.smoothstep(s.t, 4.5, 5.3);
     this.focus.set(this.pos.x + (pen.x - this.pos.x) * k, 0, this.pos.z + (pen.z - this.pos.z) * k);
-    this.scenery.penDoor.rotation.y = THREE.MathUtils.smoothstep(s.t, 1.5, 2.2) * 1.7;
+    this.scenery.penDoor.rotation.y = THREE.MathUtils.smoothstep(s.t, 1.3, 2) * 1.75 * (1 - THREE.MathUtils.smoothstep(s.t, 4.3, 5));
     if (s.t > 1.9) this.watchers.cheer(2.5);
-    if (s.t > 3.2 && !s.joined) {
+    if (s.t > 3.9 && !s.joined) {
       s.joined = true;
       this.burst(pen.x, pen.y + 0.7, pen.z, LEAVES, 26);
       this.watchers.captive.visible = false;
@@ -448,7 +449,7 @@ export class Game {
       this.team = ['monkey', 'penguin'];
       this.hud.setAnimal(this.animal, this.team);
     }
-    if (s.t > 4.8) {
+    if (s.t > 5.3) {
       this.scene = null;
       this.safe = 2;
     }
@@ -519,11 +520,18 @@ export class Game {
     if (this.won) {
       const other = this.rigs[this.animal === 'monkey' ? 'penguin' : 'monkey'];
       const g = this.scenery.exitGate;
-      g.forEach((leaf, i) => (leaf.rotation.y += ((i ? 1 : -1) * 1.5 - leaf.rotation.y) * Math.min(1, dt * 3)));
-      this.yaw = lerpAngle(this.yaw, 0, dt * 6);
+      g.forEach((leaf, i) => (leaf.rotation.y += ((i ? -1 : 1) * 1.6 - leaf.rotation.y) * Math.min(1, dt * 3)));
+      // Out through the gate together, then turn round and wave
+      const out = this.exit.z - 2.1;
+      const going = this.pos.z > out && Math.abs(g[0].rotation.y) > 0.9;
+      if (going) {
+        this.pos.z = Math.max(out, this.pos.z - dt * 2.4);
+        this.pos.x += (this.exit.x + 0.65 - this.pos.x) * Math.min(1, dt * 3);
+      }
+      this.yaw = lerpAngle(this.yaw, going ? Math.PI : 0, dt * 6);
       other.playClip('Action', 0.1);
       other.mixer.update(dt);
-      other.root.position.set(this.pos.x + (this.pos.x > this.exit.x ? -1.3 : 1.3), this.bodyY + Math.abs(Math.cos(time * 6)) * 0.35, this.pos.z);
+      other.root.position.set(this.pos.x - 1.3, this.bodyY + Math.abs(Math.cos(time * 6)) * 0.35, this.pos.z);
       other.root.rotation.set(0, this.yaw, 0);
       if (Math.random() < dt * 5) this.burst(this.pos.x + (Math.random() - 0.5) * 4, 2.5, this.pos.z, ['#ffd54f', '#ef6a5a', '#62c3e0', '#7bd07a'], 6);
     }

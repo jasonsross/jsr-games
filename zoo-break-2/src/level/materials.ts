@@ -75,7 +75,10 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
           col = mix(col, bits * mix(.8, 1.08, noise(w * .7 + 11.)), shingle);
         }
         // Snow: bright on the rises, blue in the hollows, icy towards the water
-        float snow = smoothstep(.35, .65, min(c.b, c.g));
+        float snow = max(smoothstep(.35, .65, min(c.b, c.g)), smoothstep(.9, 1.7, vAt.y + big * .9));
+        // and in patches across the country outside
+        float outside = max(step(${(LEVEL.size[0] / 2).toFixed(1)}, abs(w.x)), step(${(LEVEL.size[1] / 2).toFixed(1)}, abs(w.y)));
+        snow = max(snow, outside * step(-.1, vAt.y) * smoothstep(.56, .62, noise(w * .3 + 5.) * .7 + noise(w * 1.3) * .3));
         if (snow > 0.) {
           float soft = noise(w * 1.1 + 3.) * .6 + noise(w * 3.7) * .4;
           vec3 cold = mix(vec3(.42, .60, .83), vec3(.80, .88, .97), smoothstep(.1, .75, soft));
@@ -178,11 +181,11 @@ export function waterMaterial(depth: THREE.Texture, sun: THREE.Vector3): THREE.M
   });
 }
 
-/** Makes the tops of plants lean with the wind. `amount` is how far, in metres, at 1 m high. */
+/** Makes the tops of plants lean with the wind while their roots stay put. `amount` is how far, in metres, at 1 m above where each one grows (`aRoot`). */
 export function sway(mat: THREE.Material, amount: number): THREE.Material {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nattribute float aRoot;').replace(
       '#include <project_vertex>',
       /* glsl */ `
       vec4 at = vec4(transformed, 1.);
@@ -191,7 +194,7 @@ export function sway(mat: THREE.Material, amount: number): THREE.Material {
       #endif
       at = modelMatrix * at;
       float gust = sin(uTime * 1.3 + at.x * .35 + at.z * .2) * .6 + sin(uTime * 2.9 + at.x * 1.3 - at.z * .9) * .4;
-      at.xz += vec2(1., .35) * gust * ${amount.toFixed(3)} * max(at.y, 0.);
+      at.xz += vec2(1., .35) * gust * ${amount.toFixed(3)} * max(at.y - aRoot, 0.);
       vec4 mvPosition = viewMatrix * at;
       gl_Position = projectionMatrix * mvPosition;`,
     );

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
 import { at, LEVEL } from './layout';
-import type { Spot } from './penguinHome';
+import type { Spot } from './kit';
 
 export const COVE_KIT = ['puffin_cliff', 'sea_ice', 'flat_rock_a', 'flat_rock_b'] as const;
 type Piece = (typeof COVE_KIT)[number] | 'ice_slab_a' | 'ice_slab_b' | 'ice_slab_c';

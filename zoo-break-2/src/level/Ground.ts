@@ -83,6 +83,18 @@ export class Ground {
 
   readonly cliff = this.climbs[1].rock;
   readonly paths = LEVEL.paths.map((p) => ({ line: new Shape(curve(p.pts), false), w: p.w }));
+  /** The penguins' gate: on their wall, turned so that its +x runs along the wall and its -z points out. */
+  readonly penGate = (() => {
+    const wall = this.enclosures.find((e) => e.id === 'penguins')!.wall;
+    const near = at(LEVEL.penGate.at);
+    const far = (p: P) => Math.hypot(p.x - near.x, p.z - near.z);
+    const i = wall.pts.reduce((b, p, k) => (far(p) < far(wall.pts[b]) ? k : b), 0);
+    const n = wall.pts.length;
+    const [p, a, b] = [wall.pts[i], wall.pts[(i + n - 1) % n], wall.pts[(i + 1) % n]];
+    let turn = Math.atan2(-(b.z - a.z), b.x - a.x);
+    if (wall.contains(p.x - Math.sin(turn) * 0.6, p.z - Math.cos(turn) * 0.6)) turn += Math.PI;
+    return { ...p, turn, w: LEVEL.penGate.w, path: new Shape(curve(LEVEL.penGate.path), false) };
+  })();
   readonly docks = LEVEL.docks.map((d) => box(d[0], d[1], d[2], d[3], false));
   /** Ways over an enclosure: the otters' boardwalk, then the sea ice floating across the cove. */
   readonly crossings: Crossing[] = [LEVEL.boardwalk, LEVEL.iceBridge].map((c) => {
@@ -108,6 +120,8 @@ export class Ground {
     ...LEVEL.trees.map((t) => ({ ...at(t), r: 0.3 + t[2] * 0.2, tall: true })),
     ...LEVEL.shoreRocks.map((t) => ({ ...at(t), r: t[2] * 0.8, tall: false })),
     ...LEVEL.tables.map((t) => ({ ...at(t), r: 0.55, tall: false })),
+    ...LEVEL.boulders.map((t) => ({ ...at(t), r: t[2], tall: false })),
+    ...LEVEL.lamps.map((t) => ({ ...at(t), r: 0.1, tall: false })),
   ];
   readonly boxes: Box[] = [
     ...LEVEL.buildings.map((b) => box(b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, true)),
@@ -172,7 +186,7 @@ export class Ground {
         floor -= 1.25 * smooth(-0.12, 0.5, enc.pool!.depth(x, z, 2));
       } else if (enc.land === 'shingle') floor -= 1.25 * smooth(-0.5, 1.6, enc.pool!.depth(x, z, 3));
       else if (enc.pool) floor -= 0.95 * smooth(-0.35, 1.1, enc.pool.depth(x, z, 2));
-      if (enc.stream) floor -= 0.6 * smooth(-0.35, 0.6, enc.stream.w / 2 - enc.stream.line.distance(x, z, 3));
+      if (enc.stream) floor -= 0.85 * smooth(-0.35, 0.8, enc.stream.w / 2 - enc.stream.line.distance(x, z, 3));
       y = floor;
     }
     return y;

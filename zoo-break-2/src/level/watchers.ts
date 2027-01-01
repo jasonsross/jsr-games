@@ -14,6 +14,8 @@ interface Watcher {
   clips: { idle?: THREE.AnimationAction; cheer?: THREE.AnimationAction };
   y: number;
   phase: number;
+  /** Lies back in the water, as otters do. */
+  afloat?: boolean;
   /** Goes round and round instead of standing still. */
   round?: { pts: (P & { y?: number })[]; speed: number; length: number };
 }
@@ -26,7 +28,7 @@ export class Watchers {
   /** The penguin you rescue. */
   readonly captive: THREE.Object3D;
 
-  constructor(ground: Ground, penguin: AnimatedRig, otter: AnimatedRig, wild: Wild, solid: THREE.Object3D[]) {
+  constructor(private readonly ground: Ground, penguin: AnimatedRig, otter: AnimatedRig, wild: Wild, solid: THREE.Object3D[]) {
     const place = (body: THREE.Object3D, m: number[], yaw: number, y?: number, rig?: AnimatedRig) => {
       const p = at(m);
       body.position.set(p.x, y ?? Math.max(ground.landHeight(p.x, p.z), WATER_Y - 0.12), p.z);
@@ -48,7 +50,7 @@ export class Watchers {
       holder.add(clone(rig.scene));
       return holder;
     };
-    this.captive = place(copy(penguin), [18.2, 24], 0.9, undefined, penguin);
+    this.captive = place(copy(penguin), [18, 22.1], 0.9, undefined, penguin);
     place(copy(penguin), [10, 24], 0.3, undefined, penguin);
     place(copy(penguin), [14.6, 15.8], -0.4, undefined, penguin);
     // The rest of the colony: up on the ice, by the den, and one chick
@@ -80,8 +82,22 @@ export class Watchers {
     };
     round([[10.6, 19.6], [12.4, 17.9], [14.7, 18.8], [16, 21.2], [14.8, 22.3], [12.4, 21.6]], 1.5, 'Swim', WATER_Y - 0.28);
     round([[12.2, 14.4], [15, 15.2], [17.3, 17.5], [16.9, 17.9], [14.7, 15.8], [12.2, 14.9]], 0.5, 'Walk');
-    place(copy(otter), [29.9, 16.8], -0.5, undefined, otter);
-    place(copy(otter), [40.6, 20.2], -2.2, undefined, otter);
+    // Otters: on a log, by the holt with a pup, looking up at the boardwalk, and two drifting on their backs
+    place(copy(otter), [30.4, 18.35], 0.3, 0.2, otter);
+    place(copy(otter), [32.1, 21.1], 0.2, undefined, otter);
+    place(copy(otter), [32.75, 20.85], -0.3, undefined, otter).scale.setScalar(0.58);
+    place(copy(otter), [37.2, 19.6], -1.1, undefined, otter);
+    place(copy(otter), [40.6, 21.6], -0.5, undefined, otter).scale.setScalar(0.92);
+    const drift = (pts: number[][], speed: number, size: number) => {
+      const body = copy(otter);
+      body.scale.setScalar(size);
+      body.rotation.order = 'YXZ';
+      place(body, pts[0], 0, WATER_Y - 0.1, otter);
+      const line = curve(pts, true, 0.2);
+      Object.assign(this.all[this.all.length - 1], { afloat: true, round: { pts: line, speed, length: line.length } });
+    };
+    drift([[27.4, 15.5], [29.6, 15.6], [31.6, 14.7], [32.6, 14.5], [31.4, 13.9], [29.6, 14.9], [28, 14.9]], 0.45, 0.95);
+    drift([[38, 17.3], [40, 16.9], [41.1, 17.6], [41.3, 19.3], [40.4, 20.3], [40.6, 18.6], [39.9, 17.3]], 0.5, 1);
     // Whoever lives in the cove stands on whatever is really there: rock, ledge or beach.
     const top = topOf(solid);
     const settle = (name: keyof Wild, m: number[], yaw: number, size = 1) => {
@@ -116,6 +132,22 @@ export class Watchers {
     for (const from of [0, 0.3, 0.68]) lap(wild.puffin_fly.clone(), dive, 2.1, from);
   }
 
+  /** Walks the rescued penguin out through the gate: 0 is where it waits, 1 is outside. Returns where it is. */
+  lead(k: number): THREE.Vector3 {
+    const w = this.all.find((a) => a.body === this.captive)!;
+    const path = this.ground.penGate.path.pts;
+    const from = path[Math.floor(k * (path.length - 1))];
+    const to = path[Math.min(path.length - 1, Math.floor(k * (path.length - 1)) + 1)];
+    const f = (k * (path.length - 1)) % 1;
+    w.body.position.x = from.x + (to.x - from.x) * f;
+    w.body.position.z = from.z + (to.z - from.z) * f;
+    w.y = this.ground.landHeight(w.body.position.x, w.body.position.z);
+    w.body.rotation.y = k > 0 && k < 1 ? Math.atan2(to.x - from.x, to.z - from.z) : 0.9;
+    // A waddle on top of whatever it's doing
+    w.body.rotation.x = k > 0 && k < 1 ? 0.1 : 0;
+    return w.body.position;
+  }
+
   cheer(seconds: number): void {
     if (this.cheering <= 0) for (const w of this.all) if (w.clips.cheer) w.clips.cheer.reset().fadeIn(0.2).play();
     this.cheering = Math.max(this.cheering, seconds);
@@ -127,7 +159,7 @@ export class Watchers {
     if (was && this.cheering <= 0) for (const w of this.all) w.clips.cheer?.fadeOut(0.3);
     for (const w of this.all) {
       w.mixer?.update(dt);
-      const hop = this.cheering > 0 ? Math.abs(Math.sin(time * 7 + w.phase)) * 0.22 : 0;
+      const hop = this.cheering > 0 && !w.afloat ? Math.abs(Math.sin(time * 7 + w.phase)) * 0.22 : 0;
       const sway = w.mixer ? 0 : Math.sin(time * 1.6 + w.phase) * 0.06;
       if (w.round) {
         const { pts, speed, length } = w.round;
@@ -149,6 +181,10 @@ export class Watchers {
       }
       w.body.position.y = w.y + hop;
       w.body.rotation.z = sway;
+      if (w.afloat) {
+        w.body.rotation.x = -1.32;
+        w.body.position.y = w.y + Math.sin(time * 1.5 + w.phase) * 0.025;
+      }
     }
   }
 }

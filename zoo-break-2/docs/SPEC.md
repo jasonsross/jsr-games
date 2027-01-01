@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast is played in the realistic finish (`rocky-coast.html`). `?finished` is a stroll round it with no keepers; `?blocks` is the same game in plain shapes, kept for trying out layouts. Done: penguins' home, and the cove shared by puffins and sea lions, waiting for review. All have a free camera: the 🎥 button or C. **Next:** the otters, then buildings, gates and outer walls.
+**Now:** Rocky Coast is played in the realistic finish (`rocky-coast.html`). `?finished` is a stroll round it with no keepers; `?blocks` is the same game in plain shapes, kept for trying out layouts. Done, for review: every enclosure, the plants, houses, gates and outer wall. All have a free camera: the 🎥 button or C. **Next:** whatever the review finds, then the polish pass.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
@@ -94,8 +94,21 @@ Three ways up the far side: round the cliff, over the ice bridge, or round past 
 | Animal | In the layout now | To add in the realism pass |
 |---|---|---|
 | Penguins | **Done:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
-| Otters | Stream with two pools, logs, a den | Reeds, ferns, mossy logs, pebbly banks, a small waterfall |
+| Otters | **Done, for review:** a small waterfall into a pebbly stream with reeds, mossy logs and boulders, ferns, and a holt dug in under a tree stump. A family of seven, two of them drifting on their backs | |
 | Puffins and sea lions | **Done, for review:** one cold cove. A small, steep cliff of split grey rock with grass, sea pinks and burrows on a shelf, a peak behind, and ledges over the water; grey shingle; a natural bridge of cracked sea ice floating on the water (never an arch or built bridge); most of the water for the sea lions, with flat rocks to lie on. Puffins dive off the cliff, sea lions swim laps | Netting under the ice, because sea lions can eat seabirds; kelp; seats for visitors |
+
+**Plants match the place, on every level.** Each level's trees, flowers and ground cover are ones that grow in its biome, and each part of the park has its own mix, so a child can tell where they are. Rocky Coast is a cold northern coast, just below the Arctic:
+
+| Part of the park | Trees | Below them |
+|---|---|---|
+| Entrance and café | Spruce, Scots pine | Heather, juniper, Arctic poppies |
+| Round the penguins | Spruce with snow on it | Snow blown over the wall, cotton grass |
+| Round the otters | Birch, young spruce | Ferns, poppies |
+| Harbour | Pines bent by the sea wind | Juniper, sea pinks, beach grass, driftwood |
+| Puffin cliff | Bent pines, young spruce | Heather, cotton grass |
+| Exit | Tall spruce, some birch | Ferns, poppies |
+
+The mix is in `src/level/landscape.ts`. **Gates** always open away from the animals or the park, with a clear path through to somewhere.
 
 ## To decide later
 

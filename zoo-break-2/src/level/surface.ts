@@ -5,6 +5,15 @@ import { at, LEVEL } from './layout';
 /** Painting resolution, in pixels per metre. */
 const PX = 8;
 
+/** Above 0 where snow still lies on the grass: blown over the penguins' wall, and in hollows here and there. */
+export function snowPatch(ground: Ground, x: number, z: number): number {
+  const edge = Math.min(ground.halfX - Math.abs(x), ground.halfZ - Math.abs(z));
+  const near = ground.enclosures[0].wall.distance(x, z, 3);
+  const lumps = Math.sin(x * 0.83 + Math.sin(z * 0.61) * 1.7) * Math.sin(z * 0.74 + Math.sin(x * 0.47 + 2) * 1.5) + 0.25 * Math.sin(x * 2.9 + z) * Math.sin(z * 2.3 - x);
+  if (ground.harbour.depth(x, z, 6) > -2 || ground.enclosures.some((e) => e.wall.contains(x, z))) return -1;
+  return Math.max(0.85 - near + lumps * 0.9, lumps - 0.72 - Math.max(0, 1 - edge));
+}
+
 /**
  * What covers the ground, as a picture: red = path, green = sand, blue = paved square,
  * alpha = dark where the ground meets a wall or rock.
@@ -30,6 +39,9 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
         for (const p of ground.paths) path = Math.max(path, p.w / 2 - p.line.distance(x, z, 2));
         for (const s of spots) path = Math.max(path, s.r - Math.hypot(x - s.x, z - s.z));
       }
+      path = Math.max(path, ground.penGate.w / 2 + 0.1 - ground.penGate.path.distance(x, z, 2));
+      const white = snow && (pen ? pen.land === 'snow' : Math.hypot(x - square.x, z - square.z) > square.r + 0.6 && snowPatch(ground, x, z) > 0);
+      if (white) sand = 1;
       // Sand and paving together mean snow.
       if (snow && !pen && Math.hypot(x - square.x, z - square.z) < square.r + 0.3) sand = 0;
       const nearWall = Math.min(
@@ -40,7 +52,7 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
       const o = (j * w + i) * 4;
       data[o] = soft(path);
       data[o + 1] = soft(sand - 0.2);
-      data[o + 2] = pen ? 255 * Number(snow && pen.land === 'snow') : soft(square.r - Math.hypot(x - square.x, z - square.z));
+      data[o + 2] = white ? 255 : pen ? 0 : soft(square.r - Math.hypot(x - square.x, z - square.z));
       data[o + 3] = 255 * Math.max(0, 1 - nearWall / 0.7) ** 1.5;
     }
   }

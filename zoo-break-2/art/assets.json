@@ -620,22 +620,6 @@
     "source": "coast/build_coast_kit.py"
   },
   {
-    "file": "coast/tree.glb",
-    "name": "Tree",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py",
-    "note": "Light copy of the courtyard oak"
-  },
-  {
-    "file": "coast/bush.glb",
-    "name": "Bush",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py",
-    "note": "Light copy of the courtyard bush"
-  },
-  {
     "file": "coast/grass.glb",
     "name": "Grass",
     "group": "coast",
@@ -652,13 +636,6 @@
   {
     "file": "coast/thrift.glb",
     "name": "Sea pinks",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py"
-  },
-  {
-    "file": "coast/daisy.glb",
-    "name": "Daisies",
     "group": "coast",
     "status": "keep",
     "source": "coast/build_coast_kit.py"
@@ -830,5 +807,248 @@
     "group": "coast",
     "status": "keep",
     "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/spruce_tall.glb",
+    "name": "Tall spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_wide.glb",
+    "name": "Broad blue spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_young.glb",
+    "name": "Young spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_snow.glb",
+    "name": "Snowy spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "Near the penguins and on the hills outside"
+  },
+  {
+    "file": "coast/spruce_snow_young.glb",
+    "name": "Young snowy spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/pine_bent.glb",
+    "name": "Pine bent by the sea wind",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "Harbour and cliff"
+  },
+  {
+    "file": "coast/pine_upright.glb",
+    "name": "Scots pine",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/birch_a.glb",
+    "name": "Birch, three stems",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "By the otters"
+  },
+  {
+    "file": "coast/birch_b.glb",
+    "name": "Birch, two stems",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/juniper.glb",
+    "name": "Juniper",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/heather.glb",
+    "name": "Heather",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/fern.glb",
+    "name": "Fern",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/cotton_grass.glb",
+    "name": "Cotton grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/arctic_poppy.glb",
+    "name": "Arctic poppies",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/reeds.glb",
+    "name": "Reeds",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/moss_rock_a.glb",
+    "name": "Mossy boulder A",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/moss_rock_b.glb",
+    "name": "Mossy boulder B",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/driftwood.glb",
+    "name": "Driftwood",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/house_cafe.glb",
+    "name": "Café",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py",
+    "note": "Sizes come from the layout file"
+  },
+  {
+    "file": "coast/house_shop.glb",
+    "name": "Toy shop",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/house_keepers.glb",
+    "name": "Keepers' hut",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/house_kiosk.glb",
+    "name": "Ice-cream kiosk",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/gate_arch.glb",
+    "name": "Park gateway",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/gate_leaf.glb",
+    "name": "Gate leaf",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py",
+    "note": "Also the penguins' gate, scaled down"
+  },
+  {
+    "file": "coast/outer_wall.glb",
+    "name": "Outer wall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/outer_pillar.glb",
+    "name": "Outer wall pillar",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/lamp.glb",
+    "name": "Lamp post",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/table.glb",
+    "name": "Table with stump seats",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/otter_sign.glb",
+    "name": "Otter sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/puffin_sign.glb",
+    "name": "Puffin sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/sealion_sign.glb",
+    "name": "Sea lion sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/waterfall_rocks.glb",
+    "name": "Waterfall rocks",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/otter_holt.glb",
+    "name": "Otter holt",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/mossy_log.glb",
+    "name": "Mossy log",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
   }
 ]

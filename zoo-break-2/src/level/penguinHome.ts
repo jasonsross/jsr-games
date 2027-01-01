@@ -1,27 +1,11 @@
 import * as THREE from 'three';
 import { WATER_Y, type Ground } from './Ground';
 import { at, curve, LEVEL, type P } from './layout';
+import type { Spot, Tools } from './kit';
 import { clock } from './materials';
 
 export const ICE_KIT = ['ice_ledges', 'ice_rock_a', 'ice_rock_b', 'snow_rock', 'ice_slab_a', 'ice_slab_b', 'ice_slab_c', 'snow_drift', 'snow_cap', 'penguin_den', 'fish_bucket', 'penguin_sign'] as const;
-export type IceName = (typeof ICE_KIT)[number];
-
-export interface Spot {
-  x: number;
-  y: number;
-  z: number;
-  turn: number;
-  size: number | [number, number, number];
-  tilt?: number;
-}
-
-export interface Tools {
-  group: THREE.Group;
-  kit: Record<IceName, THREE.Group>;
-  put: (n: IceName, x: number, y: number, z: number, turn?: number, size?: number) => THREE.Object3D;
-  many: (n: IceName, spots: Spot[]) => void;
-  random: () => number;
-}
+type IceName = (typeof ICE_KIT)[number];
 
 const HOME = LEVEL.enclosures.find((e) => e.id === 'penguins')! as (typeof LEVEL.enclosures)[number] & { glass: number[][]; den: number[]; pool: number[][] };
 
@@ -55,7 +39,7 @@ export function buildPenguinHome(ground: Ground, { group, kit, put, many, random
   const corner = at(HOME.pool[0]);
   put('ice_ledges', corner.x, 0, corner.z);
   pen.rocks.forEach((r, i) => put(i % 2 ? 'ice_rock_b' : 'ice_rock_a', r.x, ground.landHeight(r.x, r.z) + r.r * 0.12, r.z, [0.5, 2.2, -0.6][i % 3], r.r));
-  for (const [x, y, size, turn] of [[19.2, 24.2, 0.62, 1], [18.2, 20.9, 0.42, 3.4], [8.1, 20.3, 0.55, 2], [11, 14.2, 0.5, 0.3]]) {
+  for (const [x, y, size, turn] of [[19.7, 24.6, 0.55, 1], [18.2, 20.9, 0.42, 3.4], [8.1, 20.3, 0.55, 2], [11, 14.2, 0.5, 0.3]]) {
     const p = at([x, y]);
     put('snow_rock', p.x, ground.landHeight(p.x, p.z), p.z, turn, size);
   }
@@ -92,8 +76,11 @@ export function buildPenguinHome(ground: Ground, { group, kit, put, many, random
   pts.forEach((p, i) => {
     const q = pts[(i + 1) % pts.length];
     const along = Math.atan2(q.z - p.z, q.x - p.x);
+    // Keep the way through the gate clear.
+    const gate = Math.hypot(p.x - ground.penGate.x, p.z - ground.penGate.z);
+    if (gate < ground.penGate.w / 2 + 0.5) return;
     if (!glass[i]) caps.push({ x: p.x, y: 0.56 + random() * 0.05, z: p.z, turn: -along + (random() - 0.5) * 0.4, size: [1 + random() * 0.5, 0.8 + random() * 0.6, 1 + random() * 0.3] });
-    if (i % 3 === 0) {
+    if (i % 3 === 0 && gate > ground.penGate.w / 2 + 1) {
       // Inside is whichever side the enclosure says it is.
       const nx = Math.sin(along);
       const nz = -Math.cos(along);
@@ -142,7 +129,7 @@ export function buildPenguinHome(ground: Ground, { group, kit, put, many, random
   many('snow_cap', posts.map((p) => ({ x: p.x, y: 1.3, z: p.z, turn: random() * 3, size: [0.42, 0.8, 0.62] })));
 
   // Left by the keepers
-  const bucket = at([17.9, 19.6]);
+  const bucket = at([17.5, 18.9]);
   put('fish_bucket', bucket.x, ground.landHeight(bucket.x, bucket.z), bucket.z, 0.6, 1.25);
   const sign = at([10.2, 11.85]);
   put('penguin_sign', sign.x, 0, sign.z, 0.12, 1.05);
