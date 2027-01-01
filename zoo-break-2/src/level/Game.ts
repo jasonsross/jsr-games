@@ -9,7 +9,7 @@ import type { LevelHud, Picture } from './LevelHud';
 import { Marks } from './marks';
 import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
-import type { From, Sounds, Surface } from './Sounds';
+import { speaks, type From, type Person, type Sounds, type Surface } from './Sounds';
 import { groundKind } from './surface';
 import { Watchers, type Wild } from './watchers';
 
@@ -37,8 +37,8 @@ const near = (p: P, q: P, d: number) => Math.hypot(p.x - q.x, p.z - q.z) < d;
 const BIT = new THREE.IcosahedronGeometry(0.11, 0);
 /** How far each animal goes between one footstep and the next, in metres. */
 const PACE: Record<Hero, number> = { monkey: 0.55, penguin: 0.42 };
-/** The six keepers' voices, higher or lower. */
-const VOICES = [1, 1.6, 0.88, 1.75, 0.95, 1.08];
+/** The six keepers' voices, each a little higher or lower. */
+const VOICES: readonly (readonly [Person, number])[] = [['man', 1], ['woman', 1], ['man', 0.94], ['woman', 1.06], ['man', 1.05], ['man', 0.97]];
 const LEAVES = ['#6fae4e', '#4f8f3a', '#a4c75a'];
 
 /** The rules of a level. */
@@ -191,12 +191,13 @@ export class Game {
   }
 
   private keeperSound(k: Keeper, s: KeeperState, before: KeeperState): void {
-    const from = { ...this.from(k.pos), pitch: VOICES[this.keepers?.indexOf(k) ?? 0] };
-    if (s === 'curious') this.sfx.hm(from);
+    const [who, pitch] = VOICES[this.keepers?.indexOf(k) ?? 0];
+    const from = { ...this.from(k.pos), pitch };
+    if (s === 'curious') this.sfx.hm(who, from);
     else if (s === 'swing') this.sfx.net(from);
     else if (s === 'chase' && before !== 'stagger' && this.clockNow - (this.lastHey.get(k) ?? -9) > 4) {
       this.lastHey.set(k, this.clockNow);
-      this.sfx.hey(from);
+      this.sfx.hey(who, from);
     }
   }
 
@@ -204,10 +205,8 @@ export class Game {
   private cheer(seconds: number, loud = true): void {
     this.watchers.cheer(seconds, this.inView);
     if (!loud) return;
-    const kinds = new Map(this.watchers.seen(this.inView).map((w) => [w.kind, w]));
-    [...kinds.values()].forEach((w, i) => {
-      for (const k of [0, 1]) setTimeout(() => this.sfx.call(w.kind, { ...this.from(w.at), pitch: 1 + k * 0.15 }), 450 + i * 180 + k * 520);
-    });
+    const kinds = new Map(this.watchers.seen(this.inView).filter((w) => speaks(w.kind)).map((w) => [w.kind, w]));
+    [...kinds.values()].forEach((w, i) => setTimeout(() => this.sfx.call(w.kind, this.from(w.at)), 450 + i * 400));
     this.chatter = 6;
   }
 
@@ -215,7 +214,7 @@ export class Game {
   private chat(dt: number): void {
     if ((this.chatter -= dt) > 0 || this.won) return;
     this.chatter = 3.5 + Math.random() * 4;
-    const near = this.watchers.seen(this.inView).filter((w) => this.from(w.at).vol > 0.25);
+    const near = this.watchers.seen(this.inView).filter((w) => speaks(w.kind) && this.from(w.at).vol > 0.25);
     const w = near[Math.floor(Math.random() * near.length)];
     if (w) this.sfx.call(w.kind, { pan: this.from(w.at).pan, vol: this.from(w.at).vol * 0.45 });
   }
@@ -607,7 +606,7 @@ export class Game {
       if (k) {
         k.slip(4);
         this.burst(k.pos.x, 2, k.pos.z, ['#ffe066'], 14);
-        this.sfx.whoops(this.from(k.pos));
+        this.sfx.whoops(VOICES[this.keepers.indexOf(k)][0], this.from(k.pos));
         this.cheer(2, false);
       }
       if (!k && p.age < 20) return true;

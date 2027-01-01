@@ -2,12 +2,13 @@ import { Sounds, type Surface } from './Sounds';
 
 const s = new Sounds();
 s.setSettings(0.9);
+void s.load();
 const steps = (on: Surface) => () => [0, 1, 2, 3, 4, 5].forEach((i) => setTimeout(() => s.step(on), i * 190));
 /** Everything a level can play, by name. */
 export const LIST: Record<string, Record<string, () => void>> = {
   Animals: {
-    Monkey: () => s.call('monkey'), Penguin: () => s.call('penguin'), Otter: () => s.call('otter'),
-    'Sea lion': () => s.call('sea_lion'), Puffin: () => s.call('puffin'), 'Baby penguin': () => s.call('penguin', { pitch: 1.6 }),
+    'Monkey, short': () => s.call('monkey', {}, 0), 'Monkey, long': () => s.call('monkey', {}, 1), 'Penguin 1': () => s.call('penguin', {}, 0), 'Penguin 2': () => s.call('penguin', {}, 1),
+    'Penguin 3': () => s.call('penguin', {}, 2), 'Otter 1': () => s.call('otter', {}, 0), 'Otter 2': () => s.call('otter', {}, 1), 'Otter 3': () => s.call('otter', {}, 2),
   },
   You: {
     'Steps on sand': steps('sand'), 'Steps on grass': steps('grass'), 'Steps on snow': steps('snow'), 'Steps on wood': steps('wood'), 'Steps on stone': steps('stone'),
@@ -15,8 +16,8 @@ export const LIST: Record<string, Record<string, () => void>> = {
     'Change to the monkey': () => s.swap('monkey'), 'Change to the penguin': () => s.swap('penguin'), 'Drop a peel': () => s.peel(),
   },
   Keepers: {
-    'Hm? (man)': () => s.hm(), 'Hm? (woman)': () => s.hm({ pitch: 1.6 }), 'Hey! (man)': () => s.hey(), 'Hey! (woman)': () => s.hey({ pitch: 1.6 }),
-    'Net swish': () => s.net(), 'Slips on a peel': () => s.whoops(),
+    'Huh? (man)': () => s.hm('man'), 'Huh? (woman)': () => s.hm('woman'), 'Hey! (man)': () => s.hey('man'), 'Hey! (woman)': () => s.hey('woman'),
+    'Net swish': () => s.net(), 'Slips on a peel (man)': () => s.whoops('man'), 'Slips on a peel (woman)': () => s.whoops('woman'),
   },
   Moments: {
     'Key 1': () => s.key(1), 'Key 2': () => s.key(2), 'Key 3': () => s.key(3), 'Key 4': () => s.key(4),
