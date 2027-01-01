@@ -149,10 +149,24 @@ export class SeeThrough {
     });
   }
 
+  /** Shapes for single plants, used again and again: a new one each time would give the graphics chip more to get ready. */
+  private readonly spare = new Map<THREE.BufferGeometry, THREE.BufferGeometry[]>();
+  private borrow(of: THREE.BufferGeometry): THREE.BufferGeometry {
+    if (!this.spare.has(of)) this.spare.set(of, []);
+    const ready = this.spare.get(of)!.pop();
+    if (ready) return ready;
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(of.index);
+    for (const [n, a] of Object.entries(of.attributes)) geo.setAttribute(n, a);
+    geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
+    return geo;
+  }
+
   /** One of many copies drawn together. `parts` are the model's meshes, each with all its copies. */
   copies(name: string, model: THREE.Object3D, parts: { from: THREE.Mesh; all: THREE.InstancedMesh }[], i: number, place: THREE.Matrix4): void {
     const box = new THREE.Box3().setFromObject(model).applyMatrix4(place);
     const extra: THREE.InstancedMesh[] = [];
+    const lent: [THREE.BufferGeometry, THREE.BufferGeometry][] = [];
     const put = (all: THREE.InstancedMesh, m: THREE.Matrix4) => {
       all.setMatrixAt(i, m);
       all.instanceMatrix.needsUpdate = true;
@@ -164,6 +178,7 @@ export class SeeThrough {
     });
     this.add(name, () => parts.map((p) => p.from), () => new THREE.Matrix4(), box.getBoundingSphere(new THREE.Sphere()), box.max.y, () => place, (on) => {
       extra.splice(0).forEach((m) => (m.removeFromParent(), m.dispose()));
+      lent.splice(0).forEach(([of, geo]) => this.spare.get(of)!.push(geo));
       if (!on) return parts.forEach(({ all }, k) => put(all, home[k])), [];
       return parts.map(({ all }, k) => {
         put(all, new THREE.Matrix4().makeScale(0, 0, 0));
@@ -171,10 +186,9 @@ export class SeeThrough {
         let geo = all.geometry;
         const root = geo.attributes.aRoot;
         if (root) {
-          geo = new THREE.BufferGeometry();
-          geo.setIndex(all.geometry.index);
-          for (const [n, a] of Object.entries(all.geometry.attributes)) geo.setAttribute(n, a);
-          geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array([root.getX(i)]), 1));
+          geo = this.borrow(all.geometry);
+          lent.push([all.geometry, geo]);
+          geo.attributes.aRoot.setX(0, root.getX(i)).needsUpdate = true;
         }
         [near, faint].forEach((mat, step) => {
           const one = new THREE.InstancedMesh(geo, mat, 1);

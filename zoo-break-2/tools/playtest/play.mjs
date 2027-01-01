@@ -44,8 +44,12 @@ export default async function ({ page, run, shot }) {
   await step('back to the monkey', () => window.__LEVEL__.game.animal);
   await step('cliff key', () => { const L = window.__LEVEL__; return [L.go(L.LEVEL.cliff.net.foot), L.climb(1, true), L.to(L.LEVEL.keys[2].at, () => L.game.got[2]), L.climb(1, false)]; });
   await step('sea lions', () => { const L = window.__LEVEL__; return [L.go(L.LEVEL.keys[3].at), L.game.got]; });
-  const won = await run(() => { const L = window.__LEVEL__; L.go([41, 79], 60, () => L.game.won); L.wait(2); return L.game.won; });
+  const won = await run(() => { const L = window.__LEVEL__; L.go([41, 79], 60, () => L.game.won); L.wait(4); return L.game.won; });
+  await page.waitForTimeout(4700); // the button to play again comes up
   console.log(won ? 'WON' : 'NOT WON');
-  await shot('win');
-  return won;
+  for (const i of [1, 2, 3]) { await run((t) => window.__LEVEL__.wait(t), [0.17, 0.9, 1.3][i - 1]); await shot(i < 3 ? `win${i}` : 'win'); }
+  await page.click('[data-id=again2]');
+  const again = await run(() => { const g = window.__LEVEL__.game; return !g.won && !g.party && !g.got.some(Boolean) && !document.querySelector('.lv.won'); });
+  console.log(again ? 'starts again' : 'DOES NOT START AGAIN');
+  return won && again;
 }

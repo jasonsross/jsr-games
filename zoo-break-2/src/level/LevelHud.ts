@@ -66,7 +66,7 @@ export class LevelHud {
           <label>🔊 <input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
           <button class="lv-small" data-id="speed">📊 Speed display</button>
           <p data-id="links"></p></div></div>
-        <div class="lv-cover lv-win off" data-id="win"><div class="lv-panel"><div class="lv-heroes"></div><button class="lv-big" data-id="again2" aria-label="Play again">↺</button></div></div>
+        <button class="lv-big lv-win off" data-id="again2" aria-label="Play again">↺</button>
         <div class="lv-leaves" data-id="leaves"></div>
       </div>`,
     );
@@ -253,8 +253,9 @@ export class LevelHud {
     setTimeout(midway, 450);
   }
 
+  /** Nothing covers the celebration: every button goes, and after a while one comes up to play again. */
   setWon(on: boolean): void {
-    this.el.win.querySelector('.lv-heroes')!.innerHTML = `${this.picture('monkey')}${this.picture('penguin')}`;
-    show(this.el.win, on);
+    this.el.all.classList.toggle('won', on);
+    show(this.el.again2, on);
   }
 }

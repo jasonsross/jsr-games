@@ -10,6 +10,7 @@ import { Marks } from './marks';
 import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
 import { type From, type Sounds } from './Sounds';
+import { armsUp } from './cheer';
 import { groundKind } from './surface';
 import { Watchers, type Wild } from './watchers';
 
@@ -54,6 +55,8 @@ export class Game {
   private nextKey = -1;
   freed = false;
   won = false;
+  /** From 0 to 1 while the camera comes in close for the celebration. */
+  party = 0;
   paused = false;
   /** Keepers ignore the player while the free camera is on. */
   hidden = false;
@@ -148,6 +151,7 @@ export class Game {
     this.got = this.keys.map(() => false);
     this.nextKey = -1;
     this.won = this.netUsed = false;
+    this.party = 0;
     this.rockOn = -1;
     this.freed = !!this.options.stroll;
     this.team = this.freed ? ['monkey', 'penguin'] : ['monkey'];
@@ -365,7 +369,7 @@ export class Game {
     else if (!this.trap && !this.won) {
       this.walk(dt, mx, mz);
       if (!this.options.stroll) this.checkPlaces();
-    } else this.rigs[this.animal].playClip(this.won ? 'Action' : 'Idle', 0.15);
+    } else this.rigs[this.animal].playClip('Idle', 0.15);
 
     if (!this.scene) {
       const q = this.quarry();
@@ -528,7 +532,7 @@ export class Game {
     for (const k of this.keepers) k.hide();
     this.cheer(99);
     for (const id of ['monkey', 'penguin'] as const) this.rigs[id].root.visible = true;
-    setTimeout(() => this.won && this.hud.setWon(true), 3200);
+    this.hud.setWon(true);
   }
 
   /**
@@ -630,7 +634,7 @@ export class Game {
       this.bodyY = y;
     } else this.bodyY += (y - this.bodyY) * Math.min(1, dt * 13);
     const shake = this.trap ? Math.sin(time * 32) * 0.16 : 0;
-    const hop = this.won || this.scene?.joined ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
+    const hop = this.won ? Math.abs(Math.sin(time * 6)) * 0.55 : this.scene?.joined ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
     rig.root.position.set(this.pos.x, this.bodyY + hop, this.pos.z);
     rig.root.rotation.set(tilt, this.yaw + shake, 0);
     rig.mixer.update(dt);
@@ -645,12 +649,21 @@ export class Game {
         this.pos.z = Math.max(out, this.pos.z - dt * 2.4);
         this.pos.x += (this.exit.x + 0.65 - this.pos.x) * Math.min(1, dt * 3);
       }
+      this.focus.copy(this.pos).setX(this.pos.x - 0.65);
+      this.party = Math.min(1, this.party + dt / 1.6);
       this.yaw = lerpAngle(this.yaw, going ? Math.PI : 0, dt * 6);
-      other.playClip('Action', 0.1);
+      other.playClip('Idle', 0.1);
       other.mixer.update(dt);
-      other.root.position.set(this.pos.x - 1.3, this.bodyY + Math.abs(Math.cos(time * 6)) * 0.35, this.pos.z);
-      other.root.rotation.set(0, this.yaw, 0);
-      if (Math.random() < dt * 5) this.burst(this.pos.x + (Math.random() - 0.5) * 4, 2.5, this.pos.z, ['#ffd54f', '#ef6a5a', '#62c3e0', '#7bd07a'], 6);
+      other.root.position.set(this.pos.x - 1.3, this.bodyY + Math.abs(Math.cos(time * 6)) * 0.55, this.pos.z);
+      // Now and then a twirl, one after the other
+      const twirl = (t: number) => THREE.MathUtils.smoothstep(t % 4.2, 0, 0.7) * Math.PI * 2;
+      const [mine, theirs] = this.party < 1 || going ? [this.yaw, this.yaw] : [this.yaw + twirl(time), this.yaw - twirl(time + 2.1)];
+      rig.root.rotation.y = mine;
+      other.root.rotation.set(0, theirs, 0);
+      armsUp(rig.root, mine, time);
+      armsUp(other.root, theirs, time + 0.13);
+      // Confetti from both sides, so it falls round them and never hides their faces
+      if (Math.random() < dt * 7) this.burst(this.focus.x + (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 1.4), this.bodyY + 1.6, this.pos.z - 0.3, ['#ffd54f', '#ef6a5a', '#62c3e0', '#7bd07a', '#c58be8'], 7);
     }
     this.ring.visible = !wet && !this.climb && !this.won;
     this.ring.position.set(this.pos.x, this.bodyY + 0.05, this.pos.z);

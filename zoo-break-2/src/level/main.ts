@@ -232,12 +232,13 @@ async function start(): Promise<void> {
   const aim = (dt: number) => {
     // Further back on tall screens, so there's as much to see to the sides.
     const zoom = camera.aspect < 0.85 ? 1.4 : camera.aspect < 1.15 ? 1.15 : 1;
+    const close = THREE.MathUtils.smoothstep(game.party, 0, 1);
     const wide = Math.tan(THREE.MathUtils.degToRad(17)) * 22.4 * zoom * camera.aspect;
     const maxX = Math.max(0, ground.halfX + 1 - wide);
     glide('x', THREE.MathUtils.clamp(game.focus.x, -maxX, maxX), dt);
-    glide('z', THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7, ground.halfZ - 6.5), dt);
-    look.y = 0.5;
-    camera.position.copy(look).addScaledVector(CAMERA, zoom);
+    glide('z', THREE.MathUtils.clamp(game.focus.z - 0.6, -ground.halfZ + 7 - close * 12, ground.halfZ - 6.5), dt);
+    look.y = 0.5 + close * 0.4;
+    camera.position.copy(look).addScaledVector(CAMERA, zoom * (1 - close * 0.58));
     camera.lookAt(look);
   };
   aim(1e3);
