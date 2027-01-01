@@ -3,7 +3,7 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast is playable in plain blocks (`rocky-coast.html`), and the first finished look can be walked around (`rocky-coast.html?finished`; buildings, gates and outer walls are still plain). Both have a free camera: the 🎥 button or C. Both are waiting for review. **Next:** the lighthouse, buildings and animals side by side.
+**Now:** the bigger Rocky Coast, with the bridge and puffin cliff, is playable in plain blocks (`rocky-coast.html`) and waiting for review. `rocky-coast.html?finished` shows the first finished look on the same layout; the new pieces, buildings, gates and outer walls are still plain there. Both have a free camera: the 🎥 button or C. **Next:** once the layout is agreed, the realism pass below.
 
 The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
 
@@ -44,7 +44,7 @@ Each has one trick for keepers and one for the level. Keeper tricks are for defe
 - **Search (`?`):** when he loses you, walks to where he last saw you, looks around, then goes back to patrol.
 - **Speeds (m/s):** patrol 2.6, chase 4.15, every animal 4.4. You can stay ahead of a chase, but cover or an ability is what ends it. Tuning is in `src/game/KeeperAwareness.ts` and `src/types.ts`.
 - **Net swing:** a short wind-up (about 0.3 s) before it lands, so Monkey and Penguin can dodge by turning sharply as he swings; running straight on doesn't work. Elephant is too big to dodge and has the charge instead. A miss leaves him off balance for a second. Tuning is in `src/game/KeeperNet.ts`.
-- **For this age:** about three keepers per level, each on a short, obvious loop. Speeds above come from the prototype; Rocky Coast uses patrol 1.9, chase 3.4 and 1.1 s to react, set in its layout file. Levers, keys and obstacles sit in safe spots, never where a child has to think while being chased.
+- **For this age:** about three keepers per level (Rocky Coast has four, two on each side of the water), each on a short, obvious loop. Speeds above come from the prototype; Rocky Coast uses patrol 1.9, chase 3.4 and 1.1 s to react, set in its layout file. Levers, keys and obstacles sit in safe spots, never where a child has to think while being chased.
 - Later types: Sleepy Gate Guard, Flashlight Keeper for twilight levels.
 
 **Controls:** WASD or arrows, Space for ability, Tab to switch, Esc to pause. On touch: left joystick, right buttons of at least 48 px.
@@ -74,17 +74,28 @@ New animals start as simple models made in Blender. Later we choose which deserv
 
 ### Level 2: Rocky Coast
 
-![Rocky Coast layout](levels/rocky-coast.svg)
+![Rocky Coast layout](levels/rocky-coast.jpg)
 
-A small seaside harbour: grey rocks, sandy paths, rope, old boats and a red and white lighthouse.
+A seaside harbour, 52 by 54 m: grey rocks, sandy paths, rope, old boats and a red and white lighthouse.
 
-1. Sneak to the lighthouse by any of four ways.
-2. Climb the rope net up its rock (monkey).
-3. Pull the lever, which frees the penguin.
-4. Swim the harbour (penguin) and pick up the key on the island.
-5. Sneak round either side to the gate.
+1. Sneak to the lighthouse and climb the net up its rock (monkey).
+2. Pull the lever, which frees the penguin.
+3. Swim to the island and pull the lever that lowers the bridge (penguin), then swim on to the pier.
+4. Cross the bridge and climb the puffin cliff for the key (monkey).
+5. Go round either side of the sea lions to the gate.
 
-Check by playing: is the middle path too busy with two keepers, and is the park too big?
+The far side is a harbour wall, so the bridge is the only way over. Otherwise the penguin could land there and the bridge would never matter. Four keepers, but only two on each side of the water.
+
+Check by playing: is the size right now, and is four keepers too many?
+
+**What each enclosure needs.** They should look like a good zoo built them for that animal. The blocks set aside the space; the realism pass makes them real.
+
+| Animal | In the layout now | To add in the realism pass |
+|---|---|---|
+| Penguins | Snow, pale ice rocks, one pool | Stepped ice ledges to dive from, snow banks, icicles, wet blue ice at the water's edge, a nesting hollow |
+| Sea lions | More than twice the old size, big pool, rock in the middle to haul out on, visitor seats | Smooth sea-worn rock, underwater window, wet rock and splashes, feeding platform |
+| Otters | Stream with two pools, logs, a den | Reeds, ferns, mossy logs, pebbly banks, a small waterfall |
+| Puffins | Tall cliff with turf on top, pool below | Layered cliff with ledges, burrows in the turf, sea pinks, white streaks on the rock |
 
 ## To decide later
 

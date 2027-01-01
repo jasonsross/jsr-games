@@ -59,18 +59,20 @@ export class Watchers {
       holder.add(clone(rig.scene));
       return holder;
     };
-    this.captive = place(copy(penguin), [15.6, 19.4], 0.9, undefined, penguin);
-    place(copy(penguin), [8.7, 18.6], 0.3, undefined, penguin);
-    place(copy(penguin), [11.6, 12.3], -0.4, undefined, penguin);
-    place(copy(otter), [25.6, 14], -0.5, undefined, otter);
-    place(copy(otter), [33.2, 17.6], -2.2, undefined, otter);
-    place(seaLion(), [16.2, 39.3], 0.3, 0.35);
-    place(seaLion(), [9.6, 38.4], -0.5);
-    place(seaLion(), [13.6, 41.2], 0.9);
-    place(puffin(), [29.4, 39.7], 0.2, 1.15);
-    place(puffin(), [31.8, 39.8], -0.4, 1.25);
-    place(puffin(), [34.2, 40], 0.5, 1.05);
-    place(puffin(), [28, 38.9], 0.9);
+    this.captive = place(copy(penguin), [18.3, 20.7], 0.9, undefined, penguin);
+    place(copy(penguin), [10.3, 20.2], 0.3, undefined, penguin);
+    place(copy(penguin), [14.4, 13.5], -0.4, undefined, penguin);
+    place(copy(otter), [29.9, 14.5], -0.5, undefined, otter);
+    place(copy(otter), [40.6, 17.4], -2.2, undefined, otter);
+    place(seaLion(), [36.2, 45.6], 0.3, 0.55);
+    place(seaLion(), [30.6, 44.6], -0.5);
+    place(seaLion(), [39.2, 48.3], 0.9);
+    place(seaLion(), [43.6, 48.1], -0.9);
+    place(puffin(), [13.3, 44.2], 0.5, 2.6);
+    place(puffin(), [8.4, 44.3], 0.2, 2.6);
+    place(puffin(), [12.4, 47], -0.4, 2.6);
+    place(puffin(), [15.6, 48], 0.5, 1.15);
+    place(puffin(), [18.6, 47.3], 0.9);
   }
 
   cheer(seconds: number): void {

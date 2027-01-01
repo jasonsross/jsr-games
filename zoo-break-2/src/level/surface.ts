@@ -9,7 +9,7 @@ const PX = 8;
  * What covers the ground, as a picture: red = path, green = sand, blue = paved square,
  * alpha = dark where the ground meets a wall or rock.
  */
-export function paintCover(ground: Ground): THREE.DataTexture {
+export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
   const w = LEVEL.size[0] * PX;
   const h = LEVEL.size[1] * PX;
   const data = new Uint8Array(w * h * 4);
@@ -25,20 +25,22 @@ export function paintCover(ground: Ground): THREE.DataTexture {
       let sand = Math.max(1.1 + ground.harbour.depth(x, z, 3), 0);
       if (pen) {
         const wet = pen.pool ? 0.5 + pen.pool.depth(x, z, 2) : pen.stream ? 0.35 + pen.stream.w / 2 - pen.stream.line.distance(x, z, 3) : -1;
-        sand = pen.land === 'sand' ? 1 : wet;
+        sand = pen.land !== 'grass' ? 1 : wet;
       } else {
         for (const p of ground.paths) path = Math.max(path, p.w / 2 - p.line.distance(x, z, 2));
         for (const s of spots) path = Math.max(path, s.r - Math.hypot(x - s.x, z - s.z));
       }
+      // In the plain blocks, sand and paving together mean snow.
+      if (snow && !pen && Math.hypot(x - square.x, z - square.z) < square.r + 0.3) sand = 0;
       const nearWall = Math.min(
-        ground.rock.distance(x, z, 1),
+        ...ground.climbs.map((c) => c.rock.distance(x, z, 1)),
         ...ground.enclosures.map((e) => e.wall.distance(x, z, 1)),
         ...ground.boxes.map((b) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ))),
       );
       const o = (j * w + i) * 4;
       data[o] = soft(path);
       data[o + 1] = soft(sand - 0.2);
-      data[o + 2] = pen ? 0 : soft(square.r - Math.hypot(x - square.x, z - square.z));
+      data[o + 2] = pen ? 255 * Number(snow && pen.land === 'snow') : soft(square.r - Math.hypot(x - square.x, z - square.z));
       data[o + 3] = 255 * Math.max(0, 1 - nearWall / 0.7) ** 1.5;
     }
   }
@@ -71,7 +73,7 @@ export function plainLandMaterial(cover: THREE.Texture): THREE.Material {
       `vec4 c = texture2D(uCover, vCover);
        vec3 g = mix(vec3(.20, .42, .10), vec3(.80, .66, .36), c.g);
        g = mix(g, vec3(.62, .42, .22), c.r);
-       g = mix(g, vec3(.55, .41, .27), c.b);
+       g = mix(g, mix(vec3(.55, .41, .27), vec3(.86, .94, 1.), step(.5, c.g)), c.b);
        diffuseColor.rgb = g * (1. - .25 * c.a);`,
     );
   };

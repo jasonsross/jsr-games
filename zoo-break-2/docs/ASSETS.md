@@ -65,7 +65,7 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
 |---|---|---|---:|---:|---|---|---|
 | Lighthouse | `lighthouse.glb` | Keep | 7,228 | 377 | made in Blender | – |  |
-| Lighthouse rock | `crag.glb` | Keep | 9,000 | 453 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Lighthouse rock | `crag.glb` | Keep | 9,000 | 448 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
 | Climbing net | `net.glb` | Keep | 4,536 | 244 | made in Blender | – |  |
 | Lever base | `lever_base.glb` | Keep | 508 | 26 | made in Blender | – |  |
 | Lever arm | `lever_arm.glb` | Keep | 556 | 22 | made in Blender | – |  |

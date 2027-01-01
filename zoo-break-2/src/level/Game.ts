@@ -48,7 +48,9 @@ export class Game {
   paused = false;
   /** Keepers ignore the player while the free camera is on. */
   hidden = false;
-  onRock = false;
+  /** Which climbing rock we're on top of, or -1. */
+  private rockOn = -1;
+  private bridgeOpen = 0;
   readonly keepers: Keeper[];
   private readonly watchers: Watchers;
   private yaw = 0;
@@ -60,19 +62,19 @@ export class Game {
   private trap: { by: Keeper; taps: number } | null = null;
   private cooldown: Record<Hero, number> = { monkey: 0, penguin: 0 };
   private slide = 0;
-  private climb: { t: number; up: boolean } | null = null;
+  private climb: { t: number; up: boolean; on: number } | null = null;
   /** Just finished climbing: step away before doing it again. */
   private netPush = 0;
   private netUsed = false;
-  private scene: { t: number; joined: boolean } | null = null;
+  private scene: { t: number; joined: boolean; of: 'pen' | 'bridge' } | null = null;
   private safeSpot = -1;
   private bubble: { p: Picture; left: number } | null = null;
   private peels: { mesh: THREE.Object3D; pos: P; age: number }[] = [];
   private bits: Bit[] = [];
   private readonly bitMats = new Map<string, THREE.MeshStandardMaterial>();
   private readonly ring: THREE.Mesh;
-  private readonly net = { foot: at(LEVEL.lighthouse.net.foot), top: at(LEVEL.lighthouse.net.top) };
   private readonly lever = at(LEVEL.lighthouse.lever);
+  private readonly bridgeLever = at(LEVEL.bridge.lever);
   private readonly key = at(LEVEL.key);
   private readonly exit = at(LEVEL.gates.exit);
 
@@ -93,6 +95,8 @@ export class Game {
       new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.75, depthWrite: false }),
     );
     this.group.add(scenery.group, this.watchers.group, rigs.monkey.root, rigs.penguin.root, this.ring);
+    // Nobody can be on the far side until the bridge is down, so keepers can plan as if it always is.
+    ground.bridgeDown = true;
     const nav = new Nav(ground, 0.45);
     this.keepers = keeperRigs.map(
       (rig, i) =>
@@ -111,8 +115,10 @@ export class Game {
     this.yaw = Math.PI;
     this.caught = 0;
     this.safeSpot = -1;
-    this.hasKey = this.won = this.onRock = this.netUsed = false;
-    this.freed = !!this.options.stroll;
+    this.hasKey = this.won = this.netUsed = false;
+    this.rockOn = -1;
+    this.freed = this.ground.bridgeDown = !!this.options.stroll;
+    this.bridgeOpen = Number(this.freed);
     this.team = this.freed ? ['monkey', 'penguin'] : ['monkey'];
     this.animal = 'monkey';
     this.trap = this.climb = this.scene = this.bubble = null;
@@ -124,6 +130,8 @@ export class Game {
     const s = this.scenery;
     s.key.visible = true;
     s.lever.rotation.z = this.freed ? -0.6 : 0.6;
+    s.bridgeLever.rotation.z = this.freed ? -0.6 : 0.6;
+    s.bridge.rotation.x = this.freed ? 0 : -1.35;
     s.penDoor.rotation.y = 0;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
     for (const f of s.flags) f.getObjectByName('cloth')!.position.y = 0.5;
@@ -145,6 +153,10 @@ export class Game {
   private keeperSound(s: KeeperState): void {
     if (s === 'curious') this.sfx.playCurious();
     else if (s === 'chase') this.sfx.playChase();
+  }
+
+  get onRock(): boolean {
+    return this.rockOn >= 0;
   }
 
   get swimming(): boolean {
@@ -315,7 +327,9 @@ export class Game {
 
   /** On top of the rock you can't fall off: the edge stops you. */
   private moveOnRock(dx: number, dz: number): void {
-    const t = at(LEVEL.lighthouse.tower);
+    const { rock } = this.ground.climbs[this.rockOn];
+    // Only the lighthouse has a tower to walk round.
+    const t = this.rockOn === 0 ? at(LEVEL.lighthouse.tower) : { x: 1e3, z: 1e3 };
     const p = { x: this.pos.x + dx, z: this.pos.z + dz };
     const d = Math.hypot(p.x - t.x, p.z - t.z);
     const min = LEVEL.lighthouse.tower[2] + 0.4;
@@ -324,7 +338,7 @@ export class Game {
       p.z = t.z + ((p.z - t.z) / d) * min;
     }
     for (const q of [p, { x: p.x, z: this.pos.z }, { x: this.pos.x, z: p.z }]) {
-      if (this.ground.rock.depth(q.x, q.z) > 0.4 && Math.hypot(q.x - t.x, q.z - t.z) > min - 0.02) {
+      if (rock.depth(q.x, q.z) > 0.4 && Math.hypot(q.x - t.x, q.z - t.z) > min - 0.02) {
         this.pos.x = q.x;
         this.pos.z = q.z;
         return;
@@ -334,7 +348,13 @@ export class Game {
 
   /** Walking into the rope net climbs it. */
   private checkNet(dt: number, mx: number, mz: number): void {
-    const { foot, top } = this.net;
+    const on = this.onRock ? this.rockOn : this.ground.climbs.findIndex((c) => near(this.pos, c.foot, 0.85));
+    if (on < 0) {
+      this.netUsed = false;
+      this.netPush = 0;
+      return;
+    }
+    const { foot, top } = this.ground.climbs[on];
     const end = this.onRock ? top : foot;
     const other = this.onRock ? foot : top;
     const atNet = near(this.pos, end, 0.85);
@@ -345,13 +365,13 @@ export class Game {
     this.netPush = atNet && towards > 0.8 * Math.hypot(mx, mz) && towards > 0.3 ? this.netPush + dt : 0;
     if (this.netPush < 0.18) return;
     if (this.animal !== 'monkey') this.bubble = { p: 'monkey', left: 1.6 };
-    else if (!this.netUsed) this.climb = { t: 0, up: !this.onRock };
+    else if (!this.netUsed) this.climb = { t: 0, up: !this.onRock, on };
   }
 
   private updateClimb(dt: number): void {
     const c = this.climb!;
-    c.t = Math.min(1, c.t + dt / CLIMB_TIME);
-    const { foot, top } = this.net;
+    const { foot, top, height } = this.ground.climbs[c.on];
+    c.t = Math.min(1, c.t + dt / (CLIMB_TIME * (height / 1.7)));
     const k = c.up ? c.t : 1 - c.t;
     const along = THREE.MathUtils.smoothstep(k, 0.7, 1) * 0.72 + THREE.MathUtils.smoothstep(k, 0, 0.12) * 0.28;
     this.pos.x = foot.x + (top.x - foot.x) * along;
@@ -361,27 +381,35 @@ export class Game {
     rig.playClip('Walk', 0.1);
     rig.actions.Walk.timeScale = c.up ? 1.5 : -1.5;
     if (c.t < 1) return;
-    this.onRock = c.up;
+    this.rockOn = c.up ? c.on : -1;
     this.climb = null;
     this.netUsed = true;
     this.vx = this.vz = 0;
   }
 
   private checkPlaces(): void {
-    if (this.onRock && !this.freed && near(this.pos, this.lever, 1)) {
+    if (this.rockOn === 0 && !this.freed && near(this.pos, this.lever, 1)) {
       this.freed = true;
-      this.scene = { t: 0, joined: false };
+      this.scene = { t: 0, joined: false, of: 'pen' };
       this.sfx.playGateOpen();
       this.rigs.monkey.playClip('Action', 0.1, true);
       for (const k of this.keepers) k.reset();
       return;
     }
-    if (!this.hasKey && near(this.pos, this.key, 1.1)) {
+    if (this.freed && !this.ground.bridgeDown && near(this.pos, this.bridgeLever, 1)) {
+      this.ground.bridgeDown = true;
+      this.scene = { t: 0, joined: false, of: 'bridge' };
+      this.sfx.playGateOpen();
+      this.rigs[this.animal].playClip('Action', 0.1, true);
+      for (const k of this.keepers) k.reset();
+      return;
+    }
+    if (!this.hasKey && this.rockOn === 1 && near(this.pos, this.key, 1.1)) {
       this.hasKey = true;
       this.scenery.key.visible = false;
       this.hud.setKey(true);
       this.sfx.playKeyPickup();
-      this.burst(this.key.x, 1, this.key.z, ['#ffd54f', '#fff3a1'], 18);
+      this.burst(this.key.x, this.bodyY + 1, this.key.z, ['#ffd54f', '#fff3a1'], 18);
       this.watchers.cheer(3);
     }
     if (near(this.pos, this.exit, 2)) {
@@ -410,6 +438,7 @@ export class Game {
   private playScene(dt: number): void {
     const s = this.scene!;
     s.t += dt;
+    if (s.of === 'bridge') return this.playBridge();
     const pen = this.watchers.captive.position;
     const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4) - THREE.MathUtils.smoothstep(s.t, 3.9, 4.8);
     this.focus.set(this.pos.x + (pen.x - this.pos.x) * k, 0, this.pos.z + (pen.z - this.pos.z) * k);
@@ -427,6 +456,25 @@ export class Game {
       this.scene = null;
       this.safe = 2;
     }
+  }
+
+  /** The bridge's: look over at it, and it swings down. */
+  private playBridge(): void {
+    const s = this.scene!;
+    const b = this.ground.bridge;
+    const k = THREE.MathUtils.smoothstep(s.t, 0.4, 1.2) - THREE.MathUtils.smoothstep(s.t, 3.4, 4.2);
+    this.focus.set(this.pos.x + ((b.minX + b.maxX) / 2 - this.pos.x) * k, 0, this.pos.z + ((b.minZ + b.maxZ) / 2 - this.pos.z) * k);
+    const fall = THREE.MathUtils.clamp((s.t - 1.2) / 1.3, 0, 1);
+    this.bridgeOpen = fall * fall;
+    if (fall === 1 && !s.joined) {
+      s.joined = true;
+      this.sfx.playKeyPickup();
+      this.burst((b.minX + b.maxX) / 2, 0.3, b.maxZ, ['#d8f4fb', '#ffffff', '#d8c49a'], 22);
+      this.watchers.cheer(2.5);
+    }
+    if (s.t < 4.2) return;
+    this.scene = null;
+    this.safe = 2;
   }
 
   private updatePeels(dt: number): void {
@@ -478,11 +526,11 @@ export class Game {
   private place(dt: number, time: number): void {
     const rig = this.rigs[this.animal];
     const wet = this.swimming;
-    let y = wet ? FLOAT + Math.sin(time * 2.4) * 0.04 : this.onRock ? LEVEL.lighthouse.height : this.ground.height(this.pos.x, this.pos.z);
+    let y = wet ? FLOAT + Math.sin(time * 2.4) * 0.04 : this.onRock ? this.ground.climbs[this.rockOn].height : this.ground.height(this.pos.x, this.pos.z);
     let tilt = 0;
     if (this.climb) {
       const k = this.climb.up ? this.climb.t : 1 - this.climb.t;
-      y = LEVEL.lighthouse.height * THREE.MathUtils.smoothstep(k, 0.05, 0.85);
+      y = this.ground.climbs[this.climb.on].height * THREE.MathUtils.smoothstep(k, 0.05, 0.85);
       tilt = -1.25 * THREE.MathUtils.smoothstep(k, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(k, 0.72, 0.95));
       this.bodyY = y;
     } else this.bodyY += (y - this.bodyY) * Math.min(1, dt * 13);
@@ -508,6 +556,8 @@ export class Game {
       const cloth = f.getObjectByName('cloth')!;
       cloth.position.y += ((i === this.safeSpot ? 1.7 : 0.5) - cloth.position.y) * Math.min(1, dt * 5);
     });
+    this.scenery.bridge.rotation.x = -1.35 * (1 - this.bridgeOpen);
+    if (this.ground.bridgeDown && !this.options.stroll) this.scenery.bridgeLever.rotation.z += (-0.6 - this.scenery.bridgeLever.rotation.z) * Math.min(1, dt * 7);
     if (this.freed && !this.options.stroll) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
     if (this.bubble && (this.bubble.left -= dt) <= 0) this.bubble = null;
   }
@@ -515,8 +565,12 @@ export class Game {
   /** What to do next, and where. */
   goal(): { p: Picture; at: P; y: number } | null {
     if (this.won || this.scene || this.options.stroll) return null;
-    if (!this.freed) return this.onRock ? { p: 'lever', at: this.lever, y: 2.9 } : { p: 'lighthouse', at: this.net.foot, y: 2 };
-    if (!this.hasKey) return { p: 'key', at: this.key, y: 1.6 };
+    if (!this.freed) return this.onRock ? { p: 'lever', at: this.lever, y: 2.9 } : { p: 'lighthouse', at: this.ground.climbs[0].foot, y: 2 };
+    if (!this.ground.bridgeDown) return { p: 'lever', at: this.bridgeLever, y: 1.6 };
+    const b = this.ground.bridge;
+    // Still on the near side: point at the bridge, not across the water.
+    if (this.pos.z > b.maxZ) return { p: 'bridge', at: { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 }, y: 0.6 };
+    if (!this.hasKey) return this.onRock ? { p: 'key', at: this.key, y: LEVEL.cliff.height + 1.6 } : { p: 'key', at: this.ground.climbs[1].foot, y: 2.4 };
     return { p: 'gate', at: this.exit, y: 2.2 };
   }
 

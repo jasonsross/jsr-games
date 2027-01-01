@@ -46,7 +46,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const plain = buildBlocks(ground, true);
   const group = new THREE.Group();
   group.add(plain.group);
-  plain.group.remove(plain.key, plain.lighthouse, plain.lever, plain.penDoor, ...plain.flags);
+  plain.group.remove(plain.key, plain.lighthouse, plain.lever, plain.penDoor, plain.bridge, ...plain.flags);
   const random = dice(11);
 
   const put = (n: Name, x: number, y: number, z: number, turn = 0, size = 1, parent: THREE.Object3D = group) => {
@@ -89,8 +89,8 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   // --- Land and water ---
   const cover = paintCover(ground);
   group.add(buildLand(ground, landMaterial(cover, grassTex, sandTex)));
-  const boatAt = at([18.6, 29.4]);
-  const buoys = [[24.6, 30.2], [16.4, 30.6], [28, 29.6], [32, 30.3], [11.6, 30]].map(at);
+  const boatAt = at([21.4, 31.6]);
+  const buoys = [[29.4, 32.6], [14.6, 33], [38.6, 31.6], [49, 33], [8, 32.4]].map(at);
   const standing = [
     ...ground.docks.flatMap((d) => [[d.minX, d.minZ], [d.maxX, d.minZ], [d.minX, d.maxZ], [d.maxX, d.maxZ]].map(([x, z]) => ({ x, z, r: 0.2 }))),
     ...LEVEL.shoreRocks.map((r) => ({ ...at(r), r: r[2] * 0.85 })),
@@ -132,9 +132,9 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
 
   // --- Lighthouse ---
-  put('crag', 0, 0, 0);
   const H = LEVEL.lighthouse.height;
   const t = at(LEVEL.lighthouse.tower);
+  put('crag', t.x, 0, t.z);
   const lighthouse = put('lighthouse', t.x, H, t.z);
   lighthouse.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -158,7 +158,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
 
   // --- Harbour ---
   for (const d of ground.docks) {
-    const o = put('dock', (d.minX + d.maxX) / 2, 0, (d.minZ + d.maxZ) / 2, d.maxZ < 0 && d.minZ < -8 ? Math.PI : 0);
+    const o = put('dock', (d.minX + d.maxX) / 2, 0, (d.minZ + d.maxZ) / 2);
     o.scale.set((d.maxX - d.minX) / 2.2, 1, (d.maxZ - d.minZ) / 2.6);
   }
   const boat = put('boat', boatAt.x, WATER_Y + 0.1, boatAt.z, 1.85);
@@ -236,14 +236,13 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
   for (const z of [-0.85, 0.85]) put('post', penDoor.position.x, -0.15, penDoor.position.z + z, 0, 1.7);
   group.add(penDoor);
-  // The raised bridge
+  // The lifting half of the bridge, hinged at the far wall
   const bridge = new THREE.Group();
-  bridge.position.set(at(LEVEL.bridge.at).x, 0.05, at(LEVEL.bridge.at).z);
-  bridge.rotation.x = 0.2 - Math.PI / 2;
-  boards(Array.from({ length: 12 }, (_, i) => [0, 0.1, 0.15 + i * 0.285, LEVEL.bridge.w, 1, 0]), bridge);
+  bridge.position.set(at([LEVEL.bridge.x, 0]).x, -0.04, ground.bridge.minZ);
+  boards(Array.from({ length: 15 }, (_, i) => [0, 0.1, 0.15 + i * 0.285, LEVEL.bridge.w, 1, 0]), bridge);
   for (const x of [-0.95, 0.95]) {
-    const beam = put('plank', x, 0.02, 1.75, Math.PI / 2, 1, bridge);
-    beam.scale.set(3.4, 1.6, 0.6);
+    const beam = put('plank', x, 0.02, 2.1, Math.PI / 2, 1, bridge);
+    beam.scale.set(4.1, 1.6, 0.6);
   }
   group.add(bridge);
   // Seats facing the sea lions, each row higher than the one in front
@@ -258,7 +257,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     put('crate', c.x, 0, c.z, (random() - 0.5) * 0.25, 1.12);
     if (i % 2 === 0) put('barrel', c.x + 0.05, 0.99, c.z, random() * 6, 0.62);
   });
-  const ring = at([24.5, 26.95]);
+  const ring = at([28.8, 29.2]);
   put('lifebuoy', ring.x, -0.05, ring.z + 0.5, 0.15, 1.05);
 
   // --- Plants ---
@@ -281,7 +280,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     const shore = ground.harbour.depth(x, z, 5);
     const spot = { x, y: y - 0.01, z, turn: random() * 6.28, size: 0.8 + random() * 0.6 };
     if (y < WATER_Y + 0.1 || ground.docks.some((d) => x > d.minX - 0.3 && x < d.maxX + 0.3 && z > d.minZ - 0.3 && z < d.maxZ + 0.3)) continue;
-    const beach = pen ? pen.land === 'sand' : shore > -0.95;
+    const beach = pen ? pen.land !== 'grass' : shore > -0.95;
     if (beach) {
       if (!pen && shore > -0.45 && pick > 0.35) continue;
       if (pick < 0.02) plants.starfish.push({ ...spot, y: y + 0.005 });
@@ -291,7 +290,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
       continue;
     }
     const gap = pen ? 1 : pathGap(x, z);
-    if (gap < 0.12 || (!pen && ground.rock.contains(x, z)) || ground.boxes.some((b) => x > b.minX - 0.1 && x < b.maxX + 0.1 && z > b.minZ - 0.1 && z < b.maxZ + 0.1)) continue;
+    if (gap < 0.12 || ground.climbs.some((c) => c.rock.contains(x, z)) || ground.boxes.some((b) => x > b.minX - 0.1 && x < b.maxX + 0.1 && z > b.minZ - 0.1 && z < b.maxZ + 0.1)) continue;
     const wall = Math.min(...pens.map((e) => e.wall.distance(x, z, 1)));
     if (wall < 0.3) continue;
     const thick = noise(x, z);
@@ -302,7 +301,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   }
   // A little green on top of the rock, round its edge and the foot of the tower
   for (let i = 0; i < 260; i++) {
-    const p = { x: at([22.9, 22.6]).x + (random() - 0.5) * 6.4, z: at([22.9, 22.6]).z + (random() - 0.5) * 5.4 };
+    const p = { x: t.x - 1.1 + (random() - 0.5) * 6.4, z: t.z + 0.9 + (random() - 0.5) * 5.4 };
     const edge = ground.rock.depth(p.x, p.z);
     const tower = Math.hypot(p.x - t.x, p.z - t.z) - LEVEL.lighthouse.tower[2];
     const clear = Math.hypot(p.x - top.x, p.z - top.z) > 1.1 && Math.hypot(p.x - l.x, p.z - l.z) > 0.75;
@@ -331,7 +330,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     for (let k = 0; k < 3; k++) {
       const a = random() * 6.28;
       const q = { x: p.x + Math.cos(a) * 0.75, z: p.z + Math.sin(a) * 0.75 };
-      if (pathGap(q.x, q.z) > 0.3 && pens.every((e) => e.wall.distance(q.x, q.z, 2) > 0.7) && Math.abs(q.x) < 20.8 && Math.abs(q.z) < 21.8) bushes.push({ ...q, y: -0.05, turn: a, size: bushSize * (0.55 + random() * 0.35) });
+      if (pathGap(q.x, q.z) > 0.3 && pens.every((e) => e.wall.distance(q.x, q.z, 2) > 0.7) && Math.abs(q.x) < ground.halfX - 1.2 && Math.abs(q.z) < ground.halfZ - 1.2) bushes.push({ ...q, y: -0.05, turn: a, size: bushSize * (0.55 + random() * 0.35) });
     }
   }
   many('tree', trees, 0.022);
@@ -345,7 +344,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const keySize = 0.95 / Math.max(...keyBox.getSize(new THREE.Vector3()).toArray());
   key.children[0].scale.multiplyScalar(keySize);
   key.children[0].position.copy(keyBox.getCenter(new THREE.Vector3()).multiplyScalar(-keySize));
-  key.position.set(k.x, 0.95, k.z);
+  key.position.set(k.x, LEVEL.cliff.height + 0.95, k.z);
   key.traverse((m) => (m.castShadow = true));
   group.add(key);
 
@@ -378,7 +377,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   });
 
   return {
-    group, lever, key, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, lever, key, bridge, bridgeLever: plain.bridgeLever, exitGate: plain.exitGate, penDoor, flags: plain.flags, lighthouse,
     update(time) {
       clock.value = time;
       glow.scale.setScalar(2.1 + Math.sin(time * 2.2) * 0.35);

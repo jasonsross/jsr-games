@@ -169,7 +169,8 @@ def crag():
     """The rock under the lighthouse: boulders stacked round its outline, flat on top, clear where the net hangs."""
     rng = random.Random(6)
     s = stone_mat()
-    pts = [V((x - 22, y - 23, 0)) for x, y in LEVEL["lighthouse"]["rock"]]
+    ox, oy = LEVEL["lighthouse"]["tower"][:2]  # the tower stands at the origin
+    pts = [V((x - ox, y - oy, 0)) for x, y in LEVEL["lighthouse"]["rock"]]
     h = LEVEL["lighthouse"]["height"]
     smooth = []
     for i in range(len(pts)):
@@ -178,7 +179,7 @@ def crag():
             t = k / 10
             smooth.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
     mid = sum(smooth, V()) / len(smooth)
-    foot = V((LEVEL["lighthouse"]["net"]["foot"][0] - 22, LEVEL["lighthouse"]["net"]["foot"][1] - 23, 0))
+    foot = V((LEVEL["lighthouse"]["net"]["foot"][0] - ox, LEVEL["lighthouse"]["net"]["foot"][1] - oy, 0))
 
     me = bpy.data.meshes.new("core")
     bm = bmesh.new()
