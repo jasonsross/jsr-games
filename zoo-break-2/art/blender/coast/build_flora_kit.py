@@ -8,6 +8,10 @@ Everything stands on z = 0 at its real size in metres; the game plants them by a
 
 from build_coast_kit import *  # noqa: F403
 from build_coast_kit import V, blade, chisel, cold_stone, finish, mat, prism, snow_mat
+from relief import grow_on
+
+# The first models with surface relief; the rest follow once these are agreed.
+RELIEF = ("spruce_tall", "moss_rock_a")
 
 LEAF = dict(ao_strength=0.55, ao_distance=0.25, grad_strength=0.15, noise_scale=6.0, noise_strength=0.25)
 
@@ -58,7 +62,7 @@ def spruce(name, h, r, tiers, seed, colours, snowy=False, n=8):
         if k == tiers - 1:
             hs = h - z
         parts += skirt(rng, rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), z, rad, hs, max(5, round(n - 2 * t)), ms[k % len(ms)], snow)
-    finish(parts, name, size=512, edge=50)
+    finish(parts, name, size=1024 if name in RELIEF else 512, edge=50, relief=name in RELIEF)
 
 
 DEEP = [("#3E6B54", "#193A33", "#7CA886"), ("#477560", "#1F4338", "#8AB592")]
@@ -272,7 +276,9 @@ def boulders():
         mats = [cold_stone(), mat("Moss", "#7C8F45", "#435327", "#B3C06F", noise_scale=6.0, noise_strength=0.35), mat("Lichen", "#D99A3E", "#96621F", "#F0C47C", noise_scale=12.0), mat("LichenPale", "#B9C2A4", "#7E8A72", "#DEE3CB", noise_scale=12.0)]
         o = chisel(size, seed, (0, 0, 0), mats[0], detail=4, cuts=12)
         side = chisel((size[0] * 0.5, size[1] * 0.45, size[2] * 0.42), seed + 2, (size[0] * 0.75, -size[1] * 0.45, -0.05), mats[0], detail=3)
-        for p in (o, side):
+        if name in RELIEF:
+            grow_on(mats[0], seed)
+        for p in () if name in RELIEF else (o, side):
             for m in mats[1:]:
                 p.data.materials.append(m)
             for f in p.data.polygons:
@@ -283,7 +289,7 @@ def boulders():
                     f.material_index = 2
                 elif noise.noise(c * 3.6 + V((0, seed, 0))) > 0.4:
                     f.material_index = 3
-        finish([o, side], name, tris=1300)
+        finish([o, side], name, tris=2600 if name in RELIEF else 1300, relief=name in RELIEF)
 
     clear_scene()
     grey = mat("Driftwood", "#B7AC9C", "#6B6156", "#E0D8CA", noise_scale=8.0, noise_strength=0.35)

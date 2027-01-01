@@ -39,7 +39,7 @@ for (const a of assets.filter((a) => !only || path.basename(a.file, '.glb') === 
   if (kb > LIMITS.kilobytes) say(`${kb} KB (limit ${LIMITS.kilobytes})`);
   const clips = json.animations ?? [];
   for (const need of a.clips ?? []) if (!clips.some((c) => c.name === need)) say(`missing clip ${need}`);
-  for (const clip of clips.filter((c) => ['Idle', 'Walk', 'Run', 'Curious', 'HoldNet', 'Dizzy'].includes(c.name))) {
+  for (const clip of clips.filter((c) => ['Idle', 'Walk', 'Run', 'Swim', 'Float', 'Curious', 'HoldNet', 'Dizzy'].includes(c.name))) {
     const gap = loopGap(glb, clip);
     if (gap > LIMITS.loopDegrees) say(`${clip.name} loop jumps ${gap.toFixed(1)}° (run tools/close-loops.mjs)`);
   }

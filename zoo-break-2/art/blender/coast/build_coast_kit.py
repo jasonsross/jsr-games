@@ -38,6 +38,7 @@ from common import (
     set_smooth,
 )
 from optimize_glbs import compress_glb
+from relief import add_relief
 
 V = Vector
 LEVEL = json.loads((paths.ROOT / "art/levels/rocky-coast.json").read_text())
@@ -66,7 +67,8 @@ def paint_mat(name, base, dark, light):
     return mat(name, base, dark, light, ao_strength=0.5, grad_strength=0.22, noise_scale=6.0, noise_strength=0.18)
 
 
-def finish(parts, name, size=512, samples=5, edge=38.0, tris=None):
+def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=False):
+    """Joins, bakes and saves a model. `relief`: with grain, bark and chips that catch the light (see relief.py)."""
     obj = join_meshes(parts, name)
     if tris:
         bpy.context.view_layer.objects.active = obj
@@ -75,9 +77,16 @@ def finish(parts, name, size=512, samples=5, edge=38.0, tris=None):
             m = obj.modifiers.new("Fewer", "DECIMATE")
             m.ratio = tris / count
             bpy.ops.object.modifier_apply(modifier=m.name)
-    bake_character_textures(obj, str(paths.BAKES), f"coast_{name}", albedo_size=size, rough_size=128, samples=samples)
-    set_smooth(obj)
-    obj.data.set_sharp_from_angle(angle=math.radians(edge))
+    if relief:
+        for slot in obj.material_slots:
+            add_relief(slot.material)
+        # The relief is measured from the smoothed surface, so smooth it first.
+        set_smooth(obj)
+        obj.data.set_sharp_from_angle(angle=math.radians(edge))
+    bake_character_textures(obj, str(paths.BAKES), f"coast_{name}", albedo_size=size, rough_size=128, samples=samples, bake_normal=relief, normal_strength=1.0)
+    if not relief:
+        set_smooth(obj)
+        obj.data.set_sharp_from_angle(angle=math.radians(edge))
     out = paths.COAST / f"{name}.glb"
     export_static_glb(obj, str(out))
     compress_glb(out)

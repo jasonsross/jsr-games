@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { WATER_Y, type Crossing, type Ground } from './Ground';
 import { at, LEVEL, type P } from './layout';
 import type { Scenery } from './Scenery';
+import { SeeThrough } from './seeThrough';
 import { buildLand, paintCover, plainLandMaterial } from './surface';
 
 const paint = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 1 });
@@ -181,6 +182,8 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   add(tube(0.5, 0.5, 0.6), GOLD.clone(), 0, 3.8, 0, lighthouse);
   add(new THREE.ConeGeometry(0.75, 0.6, 20), RED.clone(), 0, 4.7, 0, lighthouse);
   group.add(lighthouse);
+  const seeThrough = new SeeThrough();
+  if (!rest) seeThrough.object('lighthouse', lighthouse);
 
   ground.climbs.forEach(({ foot, top, height }, c) => {
   const net = new THREE.Group();
@@ -216,8 +219,8 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   const roofs = { cafe: '#d98b5f', shop: '#dcb254', keepers: '#8fa6ae', kiosk: '#d9776b' } as Record<string, string>;
   for (const b of LEVEL.buildings) {
     const p = at(b.at);
-    add(box(b.size[0], 1.7, b.size[1]), WHITE, p.x, 0, p.z);
-    add(box(b.size[0] + 0.4, 0.35, b.size[1] + 0.4), paint(roofs[b.name]), p.x, 1.7, p.z);
+    const parts = [add(box(b.size[0], 1.7, b.size[1]), WHITE, p.x, 0, p.z), add(box(b.size[0] + 0.4, 0.35, b.size[1] + 0.4), paint(roofs[b.name]), p.x, 1.7, p.z)];
+    if (!rest) parts.forEach((o, i) => seeThrough.object(b.name + i, o));
   }
   for (const p of LEVEL.tables.map(at)) add(tube(0.5, 0.5, 0.65), WHITE, p.x, 0, p.z);
   const [s0, s1] = LEVEL.seats.map(at);
@@ -260,5 +263,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     return f;
   });
 
-  return { group, solid, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
+  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, flags, lighthouse, update: () => {} };
 }

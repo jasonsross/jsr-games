@@ -18,6 +18,7 @@ export interface HudEvents {
   pause: (on: boolean) => void;
   restart: () => void;
   freeCamera: () => void;
+  speed: () => void;
   volume: (v: number) => void;
 }
 
@@ -51,6 +52,7 @@ export class LevelHud {
           <button class="lv-big" data-id="resume" aria-label="Keep playing">▶</button>
           <button class="lv-big" data-id="again" aria-label="Start again">↺</button>
           <label>🔊 <input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
+          <button class="lv-small" data-id="speed">📊 Speed display</button>
           <p data-id="links"></p></div></div>
         <div class="lv-cover lv-win off" data-id="win"><div class="lv-panel"><div class="lv-heroes"></div><button class="lv-big" data-id="again2" aria-label="Play again">↺</button></div></div>
         <div class="lv-leaves" data-id="leaves"></div>
@@ -74,6 +76,7 @@ export class LevelHud {
     e.pauseBtn.onclick = () => on.pause(true);
     e.resume.onclick = () => on.pause(false);
     e.again.onclick = e.again2.onclick = () => on.restart();
+    e.speed.onclick = () => on.speed();
     e.picker.onclick = (ev) => ev.target === e.picker && on.closePicker();
     e.volume.oninput = () => on.volume(Number((e.volume as HTMLInputElement).value) / 100);
     this.bindStick(e.stick);

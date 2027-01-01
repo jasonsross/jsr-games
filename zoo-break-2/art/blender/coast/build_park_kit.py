@@ -204,7 +204,7 @@ def houses():
     for s in (-1, 1):
         window(0, 0.88, 0.9, 0.62, s * w / 2, trim, parts, s, "y")
     chimney(2.6, 0.35, 1.7, 2.65, parts, rng, snow)
-    finish(parts, "house_cafe", size=1024, edge=35, tris=13000)
+    finish(parts, "house_cafe", size=2048, edge=35, tris=13000, relief=True)
 
     # The shop: mustard yellow, shingled, striped awning
     clear_scene()

@@ -330,7 +330,9 @@
       "Idle",
       "Walk",
       "Run",
-      "Action"
+      "Action",
+      "Float",
+      "Swim"
     ],
     "note": "Action is a cheer"
   },

@@ -546,6 +546,87 @@ def clean_otter_whiskers(arm: bpy.types.Object, mesh: bpy.types.Object) -> None:
             print(f"Added 6 clean symmetrical Otter cheek whiskers ({len(new_indices)} verts weighted to head)")
 
 
+class Poser:
+    """Poses bones by saying which way each should point, whatever pose its parent is in. Directions are in armature space."""
+
+    def __init__(self, arm: bpy.types.Object) -> None:
+        self.arm = arm
+        self.turned: dict[str, Quaternion] = {}
+
+    def _parent(self, name: str) -> Quaternion:
+        b = self.arm.data.bones[name].parent
+        while b:
+            if b.name in self.turned:
+                return self.turned[b.name]
+            b = b.parent
+        return Quaternion()
+
+    def turn(self, name: str, q: Quaternion) -> None:
+        """Turns a bone, and everything hanging from it, by q on top of its parent's pose."""
+        before = self._parent(name)
+        self.turned[name] = q @ before
+        set_delta(self.arm, name, before.inverted() @ q @ before)
+
+    def aim(self, name: str, child: str, way: tuple) -> None:
+        """Points a bone so that the joint at its far end lies in this direction."""
+        bones = self.arm.data.bones
+        now = self._parent(name) @ (bones[child].head_local - bones[name].head_local)
+        self.turn(name, now.rotation_difference(Vector(way)))
+
+
+OTTER_TAIL = ["tail_01", "tail1", "tail_03", "tail2", "tail3", "tail4", "tail_07", "tail_08"]
+
+
+def otter_float(a: bpy.types.Object, ph: float) -> None:
+    """Lying back in the water, as otters do: belly up, paws resting on the chest, toes out, looking about. The waterline is where the feet stand in other clips."""
+    b, slow = math.sin(ph), math.sin(ph - 0.8)
+    up = lambda deg: Quaternion((0, 1, 0), math.radians(deg))  # lifts the head end
+    p = Poser(a)
+    set_loc(a, "hips", 0.0, 0.0, -0.30 + 0.004 * b)
+    p.turn("hips", up(3.0 + 1.2 * b) @ Quaternion((1, 0, 0), math.pi + math.radians(3.0 * slow)))
+    p.turn("spine2", up(5.0))
+    p.turn("chest", up(9.0 + 1.5 * b))
+    p.turn("neck1", up(36.0))
+    p.turn("head", Quaternion((0, 0, 1), math.radians(9.0 * slow)) @ up(38.0 - 2.0 * b))
+    for side, inward in (("R", 1.0), ("L", -1.0)):
+        rub = 0.10 * math.sin(2 * ph + (0 if side == "R" else 2.4))
+        p.aim(f"frontLwr.{side}", f"frontLeg.{side}_03", (0.55, -0.25 * inward, 0.55))
+        p.aim(f"frontLeg.{side}_03", f"frontHorselink.{side}", (0.25 + rub, 0.85 * inward, 0.32))
+        p.aim(f"frontHorselink.{side}", f"frontToe.{side}", (-0.35, 0.75 * inward, 0.05 + rub))
+        kick = 0.10 * math.sin(ph + (0 if side == "R" else math.pi))
+        p.aim(f"rearUpr.{side}", f"rearLwr.{side}", (0.80, -0.42 * inward, 0.20 + kick))
+        p.aim(f"rearLwr.{side}", f"rearHorselink.{side}", (0.90, -0.15 * inward, 0.22 + kick))
+        p.aim(f"rearHorselink.{side}", f"rearFoot.{side}", (0.75, -0.10 * inward, 0.55))
+        p.aim(f"rearFoot.{side}", f"rearToe.{side}", (0.20, -0.25 * inward, 0.95))
+    for i, (bone, tip) in enumerate(zip(OTTER_TAIL, OTTER_TAIL[1:])):
+        p.aim(bone, tip, (1.0, 0.10 + 0.22 * math.sin(ph - 0.5 * i), -0.05 - 0.02 * i))
+
+
+def otter_swim(a: bpy.types.Object, ph: float) -> None:
+    """Swimming on its front: head up, body low and rippling, back feet paddling, tail steering."""
+    up = lambda deg: Quaternion((0, 1, 0), math.radians(deg))
+    side_to_side = lambda deg: Quaternion((0, 0, 1), math.radians(deg))
+    p = Poser(a)
+    wave = lambda lag: math.sin(ph - lag)
+    set_loc(a, "hips", 0.0, 0.0, -0.345 + 0.008 * wave(0))
+    p.turn("hips", up(2.0 + 4.0 * wave(0)) @ side_to_side(3.0 * wave(0.6)))
+    p.turn("spine2", up(2.0 - 3.0 * wave(0.5)))
+    p.turn("chest", up(4.0 - 3.0 * wave(0.9)) @ side_to_side(-4.0 * wave(0.6)))
+    p.turn("neck1", up(-30.0))
+    p.turn("head", side_to_side(-20.0) @ up(22.0 + 2.0 * wave(0.9)))
+    for side, outward in (("R", 1.0), ("L", -1.0)):
+        beat = math.sin(ph + (0 if side == "R" else math.pi))
+        late = math.sin(ph - 0.9 + (0 if side == "R" else math.pi))
+        p.aim(f"frontLwr.{side}", f"frontLeg.{side}_03", (0.45 - 0.35 * beat, 0.25 * outward, -0.60))
+        p.aim(f"frontLeg.{side}_03", f"frontHorselink.{side}", (0.55 - 0.45 * late, 0.10 * outward, -0.45))
+        p.aim(f"rearUpr.{side}", f"rearLwr.{side}", (0.75, 0.25 * outward, -0.40 + 0.28 * beat))
+        p.aim(f"rearLwr.{side}", f"rearHorselink.{side}", (0.90, 0.12 * outward, -0.20 + 0.40 * late))
+        p.aim(f"rearHorselink.{side}", f"rearFoot.{side}", (0.90, 0.05 * outward, -0.10 + 0.45 * late))
+        p.aim(f"rearFoot.{side}", f"rearToe.{side}", (0.90, 0.10 * outward, -0.15 + 0.50 * late))
+    for i, (bone, tip) in enumerate(zip(OTTER_TAIL, OTTER_TAIL[1:])):
+        p.aim(bone, tip, (1.0, 0.10 * wave(0.4 * i), -0.06 + 0.20 * wave(0.6 + 0.45 * i)))
+
+
 def process_otter():
     arm, mesh = import_walk_run("otter", rotate_z_90=True)
     clean_otter_whiskers(arm, mesh)
@@ -581,7 +662,9 @@ def process_otter():
 
     build_seamless_clip(arm, "Idle", 48, idle_fn)
     build_seamless_clip(arm, "Action", 36, cheer_fn)
-    run_qa_export_and_render(arm, mesh, "otter", [("Idle", 48), ("Action", 36)], dist_mult=2.35)
+    build_seamless_clip(arm, "Float", 96, otter_float)
+    build_seamless_clip(arm, "Swim", 24, otter_swim)
+    run_qa_export_and_render(arm, mesh, "otter", [("Idle", 48), ("Action", 36), ("Float", 96), ("Swim", 24)], dist_mult=2.35)
 
 
 def main() -> None:

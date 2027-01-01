@@ -41,7 +41,7 @@ Show the result after each step and agree it before starting the next. Most wast
 - Only what grows in that climate. Give each area its own trees, shrubs and flowers, so players know where they are.
 - Plant in drifts and groups: a tree, two to four shrubs at its feet, flowers in patches beside paths. Never even rows or an even sprinkle.
 
-**The camera** looks north, 38° down. Anything hides about 1.3 m of ground behind it for every metre of height, so keep tall things off the south side of paths. Trees, houses, signs and gateways fade when something important is behind them. Check with `npm run playtest hidden`.
+**The camera** looks north, 38° down. Anything hides about 1.3 m of ground behind it for every metre of height, so keep tall things off the south side of paths. Trees, houses, signs and gateways fade while the player or a nearby keeper is behind them. Cliffs stay solid, because things stand on them; whoever is behind one shows through as a flat shape (`LAND` in `seeThrough.ts`). Check with `npm run playtest hidden`.
 
 ## Where things are
 
@@ -70,7 +70,8 @@ Show the result after each step and agree it before starting the next. Most wast
 - Write a Blender script; never edit a model by hand. `art/blender/bake.sh` runs several parts at once.
 - Fronts face -y in Blender, which is towards the camera in the game. Everything stands on z = 0 at its real size.
 - **Natural rock:** join many rough pillars, merge them with a voxel remesh, push the surface about with noise, then reduce it. Stacked slabs look like cake.
-- **Relief:** give each material a `relief` (wood, stone, bark and so on), so light catches the grain.
+- **Relief:** `finish(..., relief=True)` adds wood grain, bark, needles or chipped stone by material name, from `art/blender/relief.py`. So far only the café, the tall spruce and one boulder have it.
+- **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.
 - `npm run playtest models <names>` shows them side by side. Look before placing them.
 - List each one in `art/assets.json`, then run `npm run assets`.
 
@@ -85,6 +86,7 @@ npm run playtest keepers      catches, rounds and chases
 npm run playtest stroll       every stopping place can be reached
 npm run playtest hidden       what hides the player
 npm run playtest look 30,8    pictures, to look at properly
+npm run playtest phone        a phone-sized screen
 ```
 
 Also open `?blocks`, and read the speed display on a real phone (📊 in the pause menu). Keep full detail until a phone shows it's too slow.

@@ -199,5 +199,6 @@ export function sway(mat: THREE.Material, amount: number): THREE.Material {
       gl_Position = projectionMatrix * mvPosition;`,
     );
   };
+  mat.customProgramCacheKey = () => `sway${amount}`;
   return mat;
 }

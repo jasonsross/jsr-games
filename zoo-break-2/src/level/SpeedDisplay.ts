@@ -1,0 +1,52 @@
+import type * as THREE from 'three';
+
+/** Numbers about how smoothly the game runs, for trying it on real phones. A screenshot of it says all we need. */
+export class SpeedDisplay {
+  private readonly el = document.createElement('div');
+  private readonly frames: number[] = [];
+  private last = 0;
+  private told = 0;
+  private slowest = { fps: 999, at: '' };
+  private readonly chip: string;
+  private readonly started = performance.now();
+
+  constructor(root: HTMLElement, private readonly renderer: THREE.WebGLRenderer, private readonly where: () => number[]) {
+    this.el.className = 'lv-speed';
+    root.append(this.el);
+    const gl = renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    this.chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 44);
+    this.show(new URLSearchParams(location.search).has('stats') || localStorage.getItem('zb2_speed') === '1');
+  }
+
+  get on(): boolean {
+    return !this.el.hidden;
+  }
+  show(on: boolean): void {
+    this.el.hidden = !on;
+    localStorage.setItem('zb2_speed', on ? '1' : '0');
+    this.slowest = { fps: 999, at: '' };
+  }
+
+  /** Call after every picture drawn. */
+  frame(): void {
+    const now = performance.now();
+    const ms = now - this.last;
+    this.last = now;
+    // A long gap means the game was in a menu or another tab, not slow.
+    if (!this.on || ms > 1000) return void (this.frames.length = 0);
+    this.frames.push(ms);
+    if (this.frames.length > 120) this.frames.shift();
+    if (now - this.told < 500 || this.frames.length < 20) return;
+    this.told = now;
+    const fps = Math.round(1000 / (this.frames.reduce((a, b) => a + b) / this.frames.length));
+    const worst = Math.round(Math.max(...this.frames));
+    const place = this.where().join(', ');
+    // The first few seconds are always slow: pictures are still going to the graphics chip.
+    if (now - this.started > 8000 && this.frames.length > 60 && fps < this.slowest.fps) this.slowest = { fps, at: place };
+    const { render, memory } = this.renderer.info;
+    const { width, height } = this.renderer.domElement;
+    this.el.dataset.pace = fps >= 50 ? 'good' : fps >= 30 ? 'fair' : 'poor';
+    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${width}×${height} · ${this.chip.replace(/</g, '')}`;
+  }
+}

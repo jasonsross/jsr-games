@@ -712,6 +712,7 @@ def bake_character_textures(
     rough_size: int = 512,
     samples: int = 44,
     bake_normal: bool = False,
+    normal_strength: float = 0.55,
 ) -> bpy.types.Material:
     """Bake multi-material Cycles painterly shading + AO onto a single UV-mapped PBR material.
 
@@ -829,7 +830,7 @@ def bake_character_textures(
         tex_n = nt.nodes.new("ShaderNodeTexImage")
         tex_n.image = img_norm
         nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.inputs["Strength"].default_value = 0.55
+        nmap.inputs["Strength"].default_value = normal_strength
         nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
         nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 

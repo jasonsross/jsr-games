@@ -14,6 +14,7 @@ import { at, LEVEL } from './layout';
 import './level.css';
 import { LevelHud } from './LevelHud';
 import { Nav } from './Nav';
+import { SpeedDisplay } from './SpeedDisplay';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
 const SUN = new THREE.Vector3(-13, 22, 9);
@@ -137,6 +138,7 @@ async function start(): Promise<void> {
       game.restart();
       game.paused = false;
     },
+    speed: () => speed.show(!speed.on),
     volume: (v) => {
       sfx.setSettings(v, false);
       localStorage.setItem('zb2_volume', String(v));
@@ -147,6 +149,7 @@ async function start(): Promise<void> {
     hud.hideScore();
   }
   scene.add(game.group);
+  const speed = new SpeedDisplay(root, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)]);
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -191,13 +194,12 @@ async function start(): Promise<void> {
     v.set(x, y, z).project(camera);
     return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] as const;
   };
-  const towerMats: THREE.MeshStandardMaterial[] = [];
-  scenery.lighthouse.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (m) towerMats.push(m);
-  });
-  const tower = at(LEVEL.lighthouse.tower);
-  let fade = 1;
+  /** Who mustn't be hidden: the player, whoever the game is looking at, and keepers close enough to matter. */
+  const important = () => [
+    { pos: game.pos, body: game.body },
+    ...(game.focus.distanceTo(game.pos) > 2 ? [{ pos: game.focus }] : []),
+    ...game.keepers.filter((k) => Math.hypot(k.pos.x - game.pos.x, k.pos.z - game.pos.z) < 8).map((k) => ({ pos: k.pos, body: k.rig.root, colour: '#ff9a7a' })),
+  ];
 
   const aim = (dt: number) => {
     // Further back on tall screens, so there's as much to see to the sides.
@@ -238,12 +240,7 @@ async function start(): Promise<void> {
     game.update(dt, time, free ? 0 : mx, free ? 0 : mz);
     if (free) fly(dt, mx, mz);
     else aim(dt);
-    const behind = !free && Math.abs(game.pos.x - tower.x) < 1.6 && game.pos.z < tower.z && game.pos.z > tower.z - 8.5;
-    fade += ((behind ? 0.3 : 1) - fade) * Math.min(1, dt * 6);
-    for (const m of towerMats) {
-      m.transparent = fade < 0.99;
-      m.opacity = fade;
-    }
+    scenery.seeThrough.update(dt, free ? [] : important(), camera.position);
     camera.updateMatrixWorld();
     const g = game.goal();
     if (g && !game.speech) hud.setGoal(g.p, ...onScreen(g.at.x, g.y, g.at.z));
@@ -258,7 +255,7 @@ async function start(): Promise<void> {
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   const navs: Record<string, Nav> = { monkey: new Nav(ground, 0.47), penguin: new Nav(ground, 0.47, true) };
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scene, camera, renderer, auto: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => navs[id], scenery, scene, camera, renderer, auto: false } });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
     const held = (window as unknown as { __LEVEL__: { auto: boolean } }).__LEVEL__.auto;
@@ -266,6 +263,7 @@ async function start(): Promise<void> {
     if (still && drawn) return;
     if (!still && !held) frame(dt);
     renderer.render(scene, camera);
+    speed.frame();
     drawn = still;
   });
 }

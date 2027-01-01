@@ -81,6 +81,11 @@ export class Game {
   private readonly keys = LEVEL.keys.map((k) => at(k.at));
   private readonly exit = at(LEVEL.gates.exit);
 
+  /** The model of whichever animal is being played. */
+  get body(): THREE.Object3D {
+    return this.rigs[this.animal].root;
+  }
+
   constructor(
     readonly ground: Ground,
     private readonly scenery: Scenery,

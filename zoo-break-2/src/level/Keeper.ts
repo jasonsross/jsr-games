@@ -53,7 +53,7 @@ export class Keeper {
   private readonly badges: Partial<Record<KeeperState, THREE.Sprite>>;
 
   constructor(
-    private readonly rig: AnimatedRig,
+    readonly rig: AnimatedRig,
     private readonly config: (typeof LEVEL.keepers.routes)[number],
     private readonly ground: Ground,
     private readonly nav: Nav,

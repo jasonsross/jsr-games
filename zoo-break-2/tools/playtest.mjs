@@ -6,7 +6,9 @@
 //   npm run playtest look 30,8 41,75       stand here and here, and take the game's own picture
 //   npm run playtest map                   the whole level from above
 //   npm run playtest hidden                what hides the player, and where
+//   npm run playtest phone                 a phone screen, with the speed display
 //   npm run playtest models lamp table     these models side by side
+//   npm run playtest motion otter Swim     four moments of one motion, from three sides
 //   add --finished or --blocks to choose the view
 //
 // Pictures go to art/_previews/playtest. Needs Playwright with Chromium (`npm i -g playwright`).
@@ -28,7 +30,7 @@ const vite = await createServer({ root, server: { port: 0, host: '127.0.0.1' }, 
 await vite.listen();
 const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
+const page = await browser.newPage({ viewport: { width: 1100, height: 620 }, deviceScaleFactor: name === 'models' ? 2 : 1 });
 let failed = false;
 page.on('pageerror', (e) => ((failed = true), console.log('PAGE ERROR', e.message)));
 page.on('console', (m) => m.type() === 'error' && ((failed = true), console.log('ERROR', m.text().slice(0, 400))));

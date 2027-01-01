@@ -14,7 +14,7 @@ interface Watcher {
   clips: { idle?: THREE.AnimationAction; cheer?: THREE.AnimationAction };
   y: number;
   phase: number;
-  /** Lies back in the water, as otters do. */
+  /** In the water: no hopping. */
   afloat?: boolean;
   /** Goes round and round instead of standing still. */
   round?: { pts: (P & { y?: number })[]; speed: number; length: number };
@@ -82,22 +82,31 @@ export class Watchers {
     };
     round([[10.6, 19.6], [12.4, 17.9], [14.7, 18.8], [16, 21.2], [14.8, 22.3], [12.4, 21.6]], 1.5, 'Swim', WATER_Y - 0.28);
     round([[12.2, 14.4], [15, 15.2], [17.3, 17.5], [16.9, 17.9], [14.7, 15.8], [12.2, 14.9]], 0.5, 'Walk');
-    // Otters: on a log, by the holt with a pup, looking up at the boardwalk, and two drifting on their backs
+    // Otters: on a log, by the holt with a pup, looking up at the boardwalk; two lying back in the water and two swimming
     place(copy(otter), [30.4, 18.35], 0.3, 0.2, otter);
     place(copy(otter), [32.1, 21.1], 0.2, undefined, otter);
     place(copy(otter), [32.75, 20.85], -0.3, undefined, otter).scale.setScalar(0.58);
     place(copy(otter), [37.2, 19.6], -1.1, undefined, otter);
-    place(copy(otter), [40.6, 21.6], -0.5, undefined, otter).scale.setScalar(0.92);
-    const drift = (pts: number[][], speed: number, size: number) => {
+    const wet = (clip: string, pts: number[][], speed: number, size: number) => {
       const body = copy(otter);
       body.scale.setScalar(size);
       body.rotation.order = 'YXZ';
-      place(body, pts[0], 0, WATER_Y - 0.1, otter);
+      place(body, pts[0], 0, WATER_Y, otter);
+      const w = this.all[this.all.length - 1];
+      const a = otter.actions[clip]?.getClip();
+      if (a) {
+        w.clips.idle?.stop();
+        w.clips.idle = w.mixer!.clipAction(a);
+        w.clips.cheer = undefined;
+        w.clips.idle.play();
+      }
       const line = curve(pts, true, 0.2);
-      Object.assign(this.all[this.all.length - 1], { afloat: true, round: { pts: line, speed, length: line.length } });
+      Object.assign(w, { afloat: true, round: { pts: line, speed, length: line.length } });
     };
-    drift([[27.4, 15.5], [29.6, 15.6], [31.6, 14.7], [32.6, 14.5], [31.4, 13.9], [29.6, 14.9], [28, 14.9]], 0.45, 0.95);
-    drift([[38, 17.3], [40, 16.9], [41.1, 17.6], [41.3, 19.3], [40.4, 20.3], [40.6, 18.6], [39.9, 17.3]], 0.5, 1);
+    wet('Float', [[27.4, 15.5], [29.6, 15.6], [31.6, 14.7], [32.6, 14.5], [31.4, 13.9], [29.6, 14.9], [28, 14.9]], 0.2, 0.95);
+    wet('Float', [[38, 17.3], [40, 16.9], [41.1, 17.6], [41.3, 19.3], [40.4, 20.3], [40.6, 18.6], [39.9, 17.3]], 0.24, 1);
+    wet('Swim', [[27.2, 15.9], [29, 15.9], [31, 15.3], [33, 14.4], [32, 13.9], [30.4, 14.4], [28.6, 14.5]], 0.85, 0.9);
+    wet('Swim', [[37.7, 17.6], [39.3, 17.2], [41.2, 17.1], [41.5, 19], [40.7, 20.6], [40.2, 19.4], [39.2, 17.9]], 0.95, 0.97);
     // Whoever lives in the cove stands on whatever is really there: rock, ledge or beach.
     const top = topOf(solid);
     const settle = (name: keyof Wild, m: number[], yaw: number, size = 1) => {
@@ -182,8 +191,9 @@ export class Watchers {
       w.body.position.y = w.y + hop;
       w.body.rotation.z = sway;
       if (w.afloat) {
-        w.body.rotation.x = -1.32;
-        w.body.position.y = w.y + Math.sin(time * 1.5 + w.phase) * 0.025;
+        // Rocked by the water
+        w.body.rotation.z = Math.sin(time * 1.2 + w.phase) * 0.05;
+        w.body.position.y = w.y + Math.sin(time * 1.5 + w.phase) * 0.02;
       }
     }
   }

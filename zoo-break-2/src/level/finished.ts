@@ -11,6 +11,7 @@ import { buildOtterHome, SPLASH } from './otterHome';
 import { buildEdge, buildHouses, buildPenGate } from './parkEdge';
 import { buildPenguinHome, glassWall, ICE_KIT } from './penguinHome';
 import type { Scenery } from './Scenery';
+import { SeeThrough } from './seeThrough';
 import { buildLand, paintCover, paintDepth } from './surface';
 
 /** The same places every time, so the level never changes between visits. */
@@ -41,6 +42,10 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   group.add(plain.group);
   plain.group.remove(...plain.keys, plain.lighthouse, plain.lever, plain.penDoor.parent!, ...plain.flags);
   const random = dice(11);
+  /** Anything tall enough to hide an animal is seen through. Not gates that move, or what's too thin to hide anyone. */
+  const seeThrough = new SeeThrough();
+  const tall = Object.fromEntries(Object.entries(kit).map(([n, o]) => [n, !['gate_leaf', 'lamp', 'net', 'lever_arm'].includes(n) && new THREE.Box3().setFromObject(o).max.y])) as Record<Name, number | false>;
+  const placed: [Name, THREE.Object3D][] = [];
 
   const put = (n: Name, x: number, y: number, z: number, turn = 0, size = 1, parent: THREE.Object3D = group) => {
     const o = kit[n].clone();
@@ -49,6 +54,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     o.scale.setScalar(size);
     o.traverse((m) => (m.castShadow = m.receiveShadow = true));
     parent.add(o);
+    if (+tall[n] * size > 0.8) placed.push([n, o]);
     return o;
   };
   /** Many copies of one model, drawn together in areas about this wide, so that whatever is out of view costs nothing. */
@@ -65,6 +71,7 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
   const windy = new Map<THREE.Material, THREE.Material>();
   const batch = (n: Name, spots: Spot[], wind: number, shadow: boolean) => {
     kit[n].updateMatrixWorld(true);
+    const parts: { from: THREE.Mesh; all: THREE.InstancedMesh }[] = [];
     kit[n].traverse((o) => {
       const src = o as THREE.Mesh;
       if (!src.isMesh) return;
@@ -92,6 +99,15 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
+      parts.push({ from: src, all: mesh });
+    });
+    spots.forEach((s, i) => {
+      const high = Array.isArray(s.size) ? s.size[1] : s.size;
+      // Nobody can be behind what grows far outside the walls.
+      if (+tall[n] * high < 0.8 || Math.abs(s.x) > ground.halfX + 3 || s.z < -ground.halfZ - 3 || s.z > ground.halfZ + 9) return;
+      const [w, h, d] = Array.isArray(s.size) ? s.size : [s.size, s.size, s.size];
+      const place = new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(s.tilt ?? 0, s.turn, 0)), new THREE.Vector3(w, h, d));
+      seeThrough.copies(n, kit[n], parts, i, place);
     });
   };
 
@@ -323,8 +339,9 @@ export async function buildFinished(ground: Ground, loader: GLTFLoader, sun: THR
     return { g, wings, i };
   });
 
+  for (const [n, o] of placed) seeThrough.object(n, o);
   return {
-    group, solid: cove.solid, lever, keys, exitGate, penDoor, flags: plain.flags, lighthouse,
+    group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, flags: plain.flags, lighthouse,
     update(time) {
       clock.value = time;
       updateIce(time);

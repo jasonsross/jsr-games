@@ -2,7 +2,7 @@
 //
 // Measures the skin's lowest point through each clip and moves the whole character up (or tips
 // it, if only its front or back half sinks). Idle and Walk always touch the ground; other clips
-// may jump, but never sink. Swim is left alone: it is in water.
+// may jump, but never sink. Swim and Float are left alone: they are in water.
 //
 // Running it again does nothing.
 //
@@ -38,7 +38,7 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.glb'))) {
   if (asset.group !== 'keeper') {
     const skin = new Skin(glb);
     for (const anim of glb.json.animations) {
-      if (anim.name === 'Swim') continue;
+      if (anim.name === 'Swim' || anim.name === 'Float') continue;
       const seconds = Math.max(...anim.samplers.map((s) => readRows(glb, s.input).at(-1)[0]));
       const frames = Math.round(seconds * 30);
       const loop = anim.name !== 'Action';

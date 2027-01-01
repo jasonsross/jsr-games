@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { SeeThrough } from './seeThrough';
 
 /** What the rules need from whichever look is being shown: plain blocks or finished art. */
 export interface Scenery {
@@ -9,7 +10,8 @@ export interface Scenery {
   exitGate: [THREE.Object3D, THREE.Object3D];
   penDoor: THREE.Object3D;
   flags: THREE.Object3D[];
-  /** Seen through when the player is behind it. */
+  /** Turns faint whatever hides the player. */
+  seeThrough: SeeThrough;
   lighthouse: THREE.Object3D;
   /** Rocks and cliffs that animals can lie or stand on. */
   solid: THREE.Object3D[];

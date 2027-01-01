@@ -36,7 +36,7 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Flamingo | `flamingo.glb` | Keep | 16,361 | 814 | flamingo_t3.glb | char-flamingo.jpg | Action is a cheer |
 | Lion | `lion.glb` | Keep | 15,880 | 948 | lion_walk.glb, lion_run.glb | char-lion.jpg | Action is a cheer |
 | Giant Panda | `panda.glb` | Keep | 15,622 | 945 | panda_walk.glb, panda_run.glb | char-panda.jpg | Action is a cheer |
-| Otter | `otter.glb` | Keep | 16,058 | 944 | otter_walk.glb, otter_run.glb | char-otter.jpg | Action is a cheer |
+| Otter | `otter.glb` | Keep | 16,058 | 1,054 | otter_walk.glb, otter_run.glb | char-otter.jpg | Action is a cheer |
 
 ## Courtyard
 
@@ -109,7 +109,7 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Sea lion, sitting up | `sea_lion.glb` | Keep | 5,000 | 166 | made in Blender | – | No skeleton; the game moves it |
 | Sea lion, asleep | `sea_lion_rest.glb` | Keep | 5,000 | 161 | made in Blender | – |  |
 | Sea lion, swimming | `sea_lion_swim.glb` | Keep | 5,000 | 161 | made in Blender | – |  |
-| Tall spruce | `spruce_tall.glb` | Keep | 892 | 73 | made in Blender | – |  |
+| Tall spruce | `spruce_tall.glb` | Keep | 892 | 492 | made in Blender | – |  |
 | Broad blue spruce | `spruce_wide.glb` | Keep | 798 | 71 | made in Blender | – |  |
 | Young spruce | `spruce_young.glb` | Keep | 438 | 45 | made in Blender | – |  |
 | Snowy spruce | `spruce_snow.glb` | Keep | 1,564 | 115 | made in Blender | – | Near the penguins and on the hills outside |
@@ -124,10 +124,10 @@ Raw files are in Drive `gamedev/zoobreak/assets/`; references are in `gamedev/zo
 | Cotton grass | `cotton_grass.glb` | Keep | 856 | 44 | made in Blender | – |  |
 | Arctic poppies | `arctic_poppy.glb` | Keep | 800 | 57 | made in Blender | – |  |
 | Reeds | `reeds.glb` | Keep | 486 | 28 | made in Blender | – |  |
-| Mossy boulder A | `moss_rock_a.glb` | Keep | 1,300 | 68 | made in Blender | – |  |
+| Mossy boulder A | `moss_rock_a.glb` | Keep | 1,600 | 202 | made in Blender | – |  |
 | Mossy boulder B | `moss_rock_b.glb` | Keep | 1,300 | 68 | made in Blender | – |  |
 | Driftwood | `driftwood.glb` | Keep | 468 | 27 | made in Blender | – |  |
-| Café | `house_cafe.glb` | Keep | 13,000 | 812 | made in Blender | – | Sizes come from the layout file |
+| Café | `house_cafe.glb` | Keep | 13,000 | 1,260 | made in Blender | – | Sizes come from the layout file |
 | Toy shop | `house_shop.glb` | Keep | 9,000 | 540 | made in Blender | – |  |
 | Keepers' hut | `house_keepers.glb` | Keep | 9,000 | 456 | made in Blender | – |  |
 | Ice-cream kiosk | `house_kiosk.glb` | Keep | 9,000 | 460 | made in Blender | – |  |
