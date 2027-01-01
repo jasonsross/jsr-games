@@ -12,7 +12,7 @@ import { buildEdge, buildHouses, buildPenGate } from './parkEdge';
 import { buildPenguinHome, glassWall, ICE_KIT } from './penguinHome';
 import type { Scenery } from './Scenery';
 import { SeeThrough } from './seeThrough';
-import { buildLand, paintCover, paintDepth } from './surface';
+import { buildLand, paintDepth } from './surface';
 
 /** The same places every time, so the level never changes between visits. */
 function dice(seed: number): () => number {
@@ -134,7 +134,8 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   const tools: Tools = { group, kit, put, many, random };
 
   // --- Land and water ---
-  const land = landMaterial(paintCover(ground, true), grassTex, sandTex);
+  const cover = plain.cover;
+  const land = landMaterial(cover, grassTex, sandTex);
   group.add(buildLand(ground, land));
   const exitGate = buildEdge(ground, land, tools);
   const boatAt = at([20.8, 36.4]);
@@ -359,7 +360,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
 
   for (const [n, o] of placed) seeThrough.object(n, o);
   return {
-    group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, lighthouse, moving: [...keys, ...exitGate, penDoor, lever, boat, ...gulls.map((x) => x.g)],
+    group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, lighthouse, cover, moving: [...keys, ...exitGate, penDoor, lever, boat, ...gulls.map((x) => x.g)],
     update(time) {
       clock.value = time;
       updateIce(time);

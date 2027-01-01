@@ -75,6 +75,8 @@ Show the result after each step and agree it before starting the next. Most wast
 - **Random patterns in shaders:** use `NOISE` from `materials.ts`. Hashes made from fractions draw straight lines on phone chips.
 - **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
 - **Buttons:** children hold the stick and press with the other hand, so every button uses `press` in `LevelHud.ts`, never `onclick`. Check with `npm run playtest fingers`.
+- **A rescue hands over control:** the camera follows the freed animal out of its gate, and from there you are that animal. It never vanishes. Keepers go to the far end of their rounds first.
+- **Sounds:** all made in `Sounds.ts`, to hear in `sounds.html`. No music and no constant background (wind, waves, gulls) for now. Only animals on the screen speak or cheer.
 - **Shadows:** what stands still has its shadow drawn once, before the level starts (`shadows.ts`). Anything that moves must be in `moving` (the scenery's list, or `Game.moving`), or its shadow stays behind.
 - **Water:** drawn from two repeating pictures that `art/water/bake.py` makes from simulated waves. No drawn-on line patterns: they look like cracks. See it at phone sharpness with `npm run playtest water`.
 - **Animals:** `npm run playtest motion otter Float` shows a motion from three sides, with the water line.

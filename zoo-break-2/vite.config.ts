@@ -6,6 +6,6 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2020',
-    rollupOptions: { input: ['index.html', 'rocky-coast.html'] },
+    rollupOptions: { input: ['index.html', 'rocky-coast.html', 'sounds.html'] },
   },
 });

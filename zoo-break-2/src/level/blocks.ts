@@ -110,7 +110,8 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
   const tube = (r0: number, r1: number, h: number, n = 20) => new THREE.CylinderGeometry(r1, r0, h, n).translate(0, h / 2, 0);
 
-  if (!rest) group.add(buildLand(ground, plainLandMaterial(paintCover(ground, true))));
+  const cover = paintCover(ground, true);
+  if (!rest) group.add(buildLand(ground, plainLandMaterial(cover)));
   const sea = add(new THREE.PlaneGeometry(...(LEVEL.size as [number, number])).rotateX(-Math.PI / 2), SEA.clone(), 0, WATER_Y, 0);
   Object.assign(sea.material, { transparent: true, opacity: 0.82 });
   sea.castShadow = false;
@@ -251,5 +252,5 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
   return key;
   });
 
-  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, lighthouse, moving: [...keys, ...exitGate, penDoor, lever], update: () => {} };
+  return { group, seeThrough, solid, lever, keys, exitGate, penDoor, lighthouse, cover, moving: [...keys, ...exitGate, penDoor, lever], update: () => {} };
 }

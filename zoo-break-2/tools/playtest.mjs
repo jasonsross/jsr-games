@@ -9,6 +9,8 @@
 //   npm run playtest phone                 a phone screen, with the speed display
 //   npm run playtest fingers               every button, with a thumb held on the stick
 //   npm run playtest water                 the water, as sharp as a phone shows it
+//   npm run playtest marks                 footprints, splashes, and the penguin joining
+//   npm run playtest sounds                records every sound, and checks none is silent or too loud
 //   npm run playtest hitches               what makes the picture stick during play
 //   npm run playtest models lamp table     these models side by side
 //   npm run playtest motion otter Swim     four moments of one motion, from three sides

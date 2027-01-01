@@ -62,6 +62,18 @@ export function paintCover(ground: Ground, snow = false): THREE.DataTexture {
   return tex;
 }
 
+/** What you'd hear and leave prints in, going by what `paintCover` painted here. */
+export function groundKind(cover: THREE.DataTexture, x: number, z: number): 'sand' | 'grass' | 'snow' | 'stone' {
+  const { data, width, height } = cover.image;
+  const i = Math.floor((x / LEVEL.size[0] + 0.5) * width);
+  const j = Math.floor((z / LEVEL.size[1] + 0.5) * height);
+  if (i < 0 || j < 0 || i >= width || j >= height) return 'grass';
+  const [path, sand, square] = (data as Uint8Array).subarray((j * width + i) * 4);
+  if (path > 135) return 'sand';
+  if (square > 128) return sand > 128 ? 'snow' : 'stone';
+  return sand > 128 ? 'sand' : 'grass';
+}
+
 /** The land as one smooth sheet. */
 export function buildLand(ground: Ground, material: THREE.Material): THREE.Mesh {
   const perM = 4;

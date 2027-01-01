@@ -211,6 +211,13 @@ export class Ground {
     return this.landHeight(x, z);
   }
 
+  /** Standing on something built or floating, rather than on the land. */
+  built(x: number, z: number): 'wood' | 'ice' | null {
+    if (this.docks.some((d) => inBox(d, x, z))) return 'wood';
+    const on = this.crossingAt(x, z);
+    return on && on.along > 0 && on.along < on.crossing.length && on.crossing.height(on.along) > this.landHeight(x, z) ? (on.crossing === this.crossings[0] ? 'wood' : 'ice') : null;
+  }
+
   isWater(x: number, z: number): boolean {
     return this.height(x, z) < WADE_Y;
   }

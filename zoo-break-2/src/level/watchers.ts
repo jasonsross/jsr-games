@@ -4,11 +4,15 @@ import type { AnimatedRig } from '../entities/CharacterController';
 import { topOf } from './cove';
 import { WATER_Y, type Ground } from './Ground';
 import { at, curve, type P } from './layout';
+import type { Animal } from './Sounds';
 
 export const WILD = ['puffin', 'puffin_fly', 'sea_lion', 'sea_lion_rest', 'sea_lion_swim'] as const;
 export type Wild = Record<(typeof WILD)[number], THREE.Object3D>;
 
 interface Watcher {
+  kind: Animal;
+  /** Seconds of cheering left. */
+  cheering: number;
   body: THREE.Object3D;
   mixer: THREE.AnimationMixer | null;
   clips: { idle?: THREE.AnimationAction; cheer?: THREE.AnimationAction };
@@ -24,11 +28,13 @@ interface Watcher {
 export class Watchers {
   readonly group = new THREE.Group();
   private readonly all: Watcher[] = [];
-  private cheering = 0;
+  /** Called when one of them drops into the water. */
+  onDive: (at: THREE.Vector3) => void = () => {};
   /** The penguin you rescue. */
   readonly captive: THREE.Object3D;
 
   constructor(private readonly ground: Ground, penguin: AnimatedRig, otter: AnimatedRig, wild: Wild, solid: THREE.Object3D[]) {
+    let wildKind: Animal = 'sea_lion';
     const place = (body: THREE.Object3D, m: number[], yaw: number, y?: number, rig?: AnimatedRig) => {
       const p = at(m);
       body.position.set(p.x, y ?? Math.max(ground.landHeight(p.x, p.z), WATER_Y - 0.12), p.z);
@@ -39,7 +45,7 @@ export class Watchers {
         const a = rig?.actions[name]?.getClip();
         return a && mixer ? mixer.clipAction(a) : undefined;
       };
-      const w: Watcher = { body, mixer, clips: { idle: clip('Idle'), cheer: rig === penguin ? undefined : clip('Action') }, y: body.position.y, phase: this.all.length * 1.7 };
+      const w: Watcher = { kind: rig === penguin ? 'penguin' : rig ? 'otter' : wildKind, cheering: 0, body, mixer, clips: { idle: clip('Idle'), cheer: rig === penguin ? undefined : clip('Action') }, y: body.position.y, phase: this.all.length * 1.7 };
       w.clips.idle?.play();
       mixer?.update(w.phase);
       this.all.push(w);
@@ -111,6 +117,7 @@ export class Watchers {
     const top = topOf(solid);
     const settle = (name: keyof Wild, m: number[], yaw: number, size = 1) => {
       const p = at(m);
+      wildKind = name.startsWith('puffin') ? 'puffin' : 'sea_lion';
       const body = wild[name].clone();
       body.scale.setScalar(size);
       place(body, m, yaw, Math.max(top(p.x, p.z)?.y ?? -9, ground.landHeight(p.x, p.z)) - 0.02);
@@ -136,8 +143,10 @@ export class Watchers {
     };
     const swim = WATER_Y - 0.28;
     const laps = [[25.6, 61, swim], [26, 57.2, swim], [30, 56.4, swim - 0.5], [34, 55.7, swim], [38.2, 55.1, swim], [42, 56.5, swim - 0.4], [44, 58.6, swim], [43.2, 61, swim], [40, 61.8, swim - 0.5], [36, 62, swim + 0.1], [32, 62.4, swim], [28, 63, swim - 0.4]];
+    wildKind = 'sea_lion';
     for (const from of [0, 0.1, 0.45, 0.72]) lap(wild.sea_lion_swim.clone(), laps, 2.4, from);
     const dive = [[11.8, 60.4, 3.5], [13.6, 60.7, 3.1], [15, 60.9, 1.3], [15.7, 61, -0.6], [16.2, 61.8, -1.1], [16.6, 63, -0.8], [16.2, 64.4, -0.45], [15.2, 65.2, 0.6], [13.8, 65.5, 2.4], [12, 64.9, 4], [11.2, 63, 4.5], [11.1, 61.3, 4.2]];
+    wildKind = 'puffin';
     for (const from of [0, 0.3, 0.68]) lap(wild.puffin_fly.clone(), dive, 2.1, from);
   }
 
@@ -157,18 +166,27 @@ export class Watchers {
     return w.body.position;
   }
 
-  cheer(seconds: number): void {
-    if (this.cheering <= 0) for (const w of this.all) if (w.clips.cheer) w.clips.cheer.reset().fadeIn(0.2).play();
-    this.cheering = Math.max(this.cheering, seconds);
+  /** Whoever you can see right now. */
+  seen(inView: (p: THREE.Vector3) => boolean): { kind: Animal; at: THREE.Vector3 }[] {
+    return this.all.filter((w) => w.body.visible && inView(w.body.position)).map((w) => ({ kind: w.kind, at: w.body.position }));
+  }
+
+  /** Only those you can see cheer: a party going on somewhere else would be a riddle. */
+  cheer(seconds: number, inView: (p: THREE.Vector3) => boolean): void {
+    for (const w of this.all) {
+      if (!w.body.visible || !inView(w.body.position)) continue;
+      if (w.cheering <= 0) w.clips.cheer?.reset().fadeIn(0.2).play();
+      w.cheering = Math.max(w.cheering, seconds);
+    }
   }
 
   update(time: number, dt: number): void {
-    const was = this.cheering > 0;
-    this.cheering -= dt;
-    if (was && this.cheering <= 0) for (const w of this.all) w.clips.cheer?.fadeOut(0.3);
     for (const w of this.all) {
+      const was = w.cheering > 0;
+      w.cheering -= dt;
+      if (was && w.cheering <= 0) w.clips.cheer?.fadeOut(0.3);
       w.mixer?.update(dt);
-      const hop = this.cheering > 0 && !w.afloat ? Math.abs(Math.sin(time * 7 + w.phase)) * 0.22 : 0;
+      const hop = w.cheering > 0 && !w.afloat ? Math.abs(Math.sin(time * 7 + w.phase)) * 0.22 : 0;
       const sway = w.mixer ? 0 : Math.sin(time * 1.6 + w.phase) * 0.06;
       if (w.round) {
         const { pts, speed, length } = w.round;
@@ -179,7 +197,9 @@ export class Watchers {
         w.body.position.x = p.x + (q.x - p.x) * f;
         w.body.position.z = p.z + (q.z - p.z) * f;
         if (p.y !== undefined && q.y !== undefined) {
-          w.y = p.y + (q.y - p.y) * f;
+          const y = p.y + (q.y - p.y) * f;
+          if (w.y > WATER_Y && y <= WATER_Y) this.onDive(w.body.position);
+          w.y = y;
           // Nose down when diving, up when climbing, and a little roll
           const pitch = -Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z));
           w.body.rotation.x += (pitch - w.body.rotation.x) * Math.min(1, dt * 6);

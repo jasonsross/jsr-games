@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SoundFX } from '../audio/SoundFX';
 import { ModelLoader } from '../ModelLoader';
 import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/CharacterController';
 import '../style.css';
@@ -17,10 +16,12 @@ import { Nav } from './Nav';
 import { towards } from './pointer';
 import { Pace } from './pace';
 import { Sun } from './shadows';
+import { Sounds } from './Sounds';
 import { SpeedDisplay } from './SpeedDisplay';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
-const SUN = new THREE.Vector3(-13, 22, 9);
+/** Low enough for long, soft-edged afternoon shadows. */
+const SUN = new THREE.Vector3(-15, 18.5, 9.5);
 
 /** A picture of an animal, for the picker and bubbles. */
 function portrait(renderer: THREE.WebGLRenderer, rig: AnimatedRig): string {
@@ -56,16 +57,16 @@ async function start(): Promise<void> {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#bfe0e8');
-  scene.add(new THREE.HemisphereLight('#f3fbff', '#9fae7c', 1.0));
-  const sun = new Sun(renderer, '#fff0d2', 2.3, SUN, LEVEL.size[0] / 2, LEVEL.size[1] / 2);
+  scene.background = new THREE.Color('#cfe3e0');
+  scene.add(new THREE.HemisphereLight('#eef2fa', '#cfa56a', 0.95));
+  const sun = new Sun(renderer, '#ffd390', 3.15, SUN, LEVEL.size[0] / 2, LEVEL.size[1] / 2);
   scene.add(sun.lights);
   const look = new THREE.Vector3();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 220);
 
-  const sfx = new SoundFX();
+  const sfx = new Sounds();
   const volume = Number(localStorage.getItem('zb2_volume') ?? 0.7);
-  sfx.setSettings(volume, false);
+  sfx.setSettings(volume);
 
   // ?finished: walk round the whole level with both animals and no keepers. ?blocks: the game in plain shapes, for trying out layouts.
   const query = new URLSearchParams(location.search);
@@ -143,7 +144,7 @@ async function start(): Promise<void> {
     },
     speed: () => speed.show(!speed.on),
     volume: (v) => {
-      sfx.setSettings(v, false);
+      sfx.setSettings(v);
       localStorage.setItem('zb2_volume', String(v));
     },
   });
@@ -152,6 +153,11 @@ async function start(): Promise<void> {
     hud.hideScore();
   }
   scene.add(game.group);
+  const spot = new THREE.Vector3();
+  game.inView = (p) => {
+    spot.copy(p).project(camera);
+    return Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 && Math.abs(spot.z) < 1;
+  };
   const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)], () => loader.memory);
 
   const resize = () => {
@@ -259,7 +265,7 @@ async function start(): Promise<void> {
   const total = new Set(inView.flatMap((o) => loader.on(o))).size;
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
-  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a>`);
+  hud.ready(pictures, volume, `<a href="./rocky-coast.html${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a> · <a href="./sounds.html">All the sounds</a>`);
   // Places are worked out once for both the shadows and the picture.
   scene.matrixWorldAutoUpdate = false;
   renderer.info.autoReset = false;

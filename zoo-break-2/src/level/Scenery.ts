@@ -16,5 +16,7 @@ export interface Scenery {
   lighthouse: THREE.Object3D;
   /** Rocks and cliffs that animals can lie or stand on. */
   solid: THREE.Object3D[];
+  /** What covers the ground, as painted by `paintCover`. */
+  cover: THREE.DataTexture;
   update: (time: number, dt: number) => void;
 }

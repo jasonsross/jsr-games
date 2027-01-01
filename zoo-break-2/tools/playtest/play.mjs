@@ -34,13 +34,14 @@ export default async function ({ page, run, shot }) {
     });
   });
   await step('up the net', () => [window.__LEVEL__.go(window.__LEVEL__.LEVEL.lighthouse.net.foot), window.__LEVEL__.climb(0, true)]);
-  await step('lever', () => { const L = window.__LEVEL__; const r = L.to(L.LEVEL.lighthouse.lever, () => !!L.game.scene || L.game.freed); L.wait(5.6); return [r, L.game.team, L.climb(0, false)]; });
+  await step('lever', () => { const L = window.__LEVEL__; const r = L.to(L.LEVEL.lighthouse.lever, () => !!L.game.scene || L.game.freed); L.wait(5.6); return [r, 'now the', L.game.animal, 'at', L.map(L.game.pos), 'gate open by', L.scenery.penDoor.rotation.y.toFixed(2)]; });
   await step('dock', () => window.__LEVEL__.go([25.1, 35.6]));
+  await step('swim', () => [window.__LEVEL__.go([24, 40.5]), window.__LEVEL__.game.animal, window.__LEVEL__.game.swimming]);
+  await step('land', () => { const L = window.__LEVEL__; const r = L.go([22.4, 48.6]); L.wait(0.4); return r; });
   await page.keyboard.press('Tab');
   await page.waitForTimeout(150);
   await page.keyboard.press('Enter');
-  await step('swim', () => [window.__LEVEL__.go([24, 40.5]), window.__LEVEL__.game.animal, window.__LEVEL__.game.swimming]);
-  await step('land', () => { const L = window.__LEVEL__; const r = L.go([22.4, 48.6]); L.wait(0.4); return [r, L.game.switchTo('monkey')]; });
+  await step('back to the monkey', () => window.__LEVEL__.game.animal);
   await step('cliff key', () => { const L = window.__LEVEL__; return [L.go(L.LEVEL.cliff.net.foot), L.climb(1, true), L.to(L.LEVEL.keys[2].at, () => L.game.got[2]), L.climb(1, false)]; });
   await step('sea lions', () => { const L = window.__LEVEL__; return [L.go(L.LEVEL.keys[3].at), L.game.got]; });
   const won = await run(() => { const L = window.__LEVEL__; L.go([41, 79], 60, () => L.game.won); L.wait(2); return L.game.won; });

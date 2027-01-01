@@ -149,6 +149,11 @@ export class LevelHud {
     show(this.el.swap, team.length > 1);
   }
 
+  /** Somebody new joined: makes the button to change animals stand out for a while. */
+  showSwap(): void {
+    this.el.swap.animate([{ scale: 1 }, { scale: 1.28 }, { scale: 1 }], { duration: 750, iterations: 7, easing: 'ease-in-out' });
+  }
+
   setCooldown(part: number): void {
     (this.el.ability.lastElementChild as HTMLElement).style.height = `${part * 100}%`;
   }

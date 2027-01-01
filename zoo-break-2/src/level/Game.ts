@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { lerpAngle, PENGUIN_SLIDE_SPEED, type AnimatedRig } from '../entities/CharacterController';
 import { matchStride, pickGait, STRIDE } from '../entities/gait';
-import type { SoundFX } from '../audio/SoundFX';
 import { ANIMAL_ROSTER, type AnimalId, type KeeperState } from '../types';
 import { Ground, WATER_Y } from './Ground';
 import { Keeper, type Quarry } from './Keeper';
 import { at, LEVEL, type P } from './layout';
 import type { LevelHud, Picture } from './LevelHud';
+import { Marks } from './marks';
 import { Nav } from './Nav';
 import type { Scenery } from './Scenery';
+import type { From, Sounds, Surface } from './Sounds';
+import { groundKind } from './surface';
 import { Watchers, type Wild } from './watchers';
 
 type Hero = 'monkey' | 'penguin';
@@ -33,6 +35,10 @@ interface Bit {
 
 const near = (p: P, q: P, d: number) => Math.hypot(p.x - q.x, p.z - q.z) < d;
 const BIT = new THREE.IcosahedronGeometry(0.11, 0);
+/** How far each animal goes between one footstep and the next, in metres. */
+const PACE: Record<Hero, number> = { monkey: 0.55, penguin: 0.42 };
+/** The six keepers' voices, higher or lower. */
+const VOICES = [1, 1.6, 0.88, 1.75, 0.95, 1.08];
 const LEAVES = ['#6fae4e', '#4f8f3a', '#a4c75a'];
 
 /** The rules of a level. */
@@ -76,6 +82,18 @@ export class Game {
   private bubble: { p: Picture; left: number } | null = null;
   private peels: { mesh: THREE.Object3D; pos: P; age: number }[] = [];
   private bits: Bit[] = [];
+  readonly marks = new Marks();
+  /** Whether a place is on the screen. The camera knows. */
+  inView: (p: THREE.Vector3) => boolean = () => true;
+  private walked = 0;
+  private foot = 1;
+  private stepped = 0;
+  private strokes = 0;
+  private clockNow = 0;
+  /** Seconds until one of the animals in view says something. */
+  private chatter = 3;
+  private readonly lastHey = new Map<Keeper, number>();
+  private readonly keeperSteps = new Map<Keeper, { x: number; z: number; side: number }>();
   private readonly bitMats = new Map<string, THREE.MeshStandardMaterial>();
   private readonly ring: THREE.Mesh;
   private readonly lever = at(LEVEL.lighthouse.lever);
@@ -95,7 +113,7 @@ export class Game {
     keeperRigs: AnimatedRig[],
     private readonly peel: THREE.Object3D,
     private readonly hud: LevelHud,
-    private readonly sfx: SoundFX,
+    private readonly sfx: Sounds,
     private readonly options: GameOptions,
   ) {
     this.watchers = new Watchers(ground, rigs.penguin, otter, options.wild, scenery.solid);
@@ -103,12 +121,21 @@ export class Game {
       new THREE.RingGeometry(0.5, 0.66, 32).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.75, depthWrite: false }),
     );
-    this.group.add(scenery.group, this.watchers.group, rigs.monkey.root, rigs.penguin.root, this.ring);
+    this.group.add(scenery.group, this.watchers.group, rigs.monkey.root, rigs.penguin.root, this.ring, this.marks.group);
+    // One bit of confetti too small to see, so its shape is ready before the first burst.
+    const ready = new THREE.Mesh(BIT, new THREE.MeshStandardMaterial());
+    ready.scale.setScalar(0);
+    this.group.add(ready);
+    this.watchers.onDive = (p) => {
+      if (!this.inView(p)) return;
+      this.marks.splash(p.x, p.z, 0.6);
+      this.sfx.splash({ ...this.from(p), vol: this.from(p).vol * 0.35 });
+    };
     const nav = new Nav(ground, 0.45);
     this.keepers = keeperRigs.map(
       (rig, i) =>
         new Keeper(rig, LEVEL.keepers.routes[i], ground, nav, {
-          onState: (s) => this.keeperSound(s),
+          onState: (k, s, before) => this.keeperSound(k, s, before),
           onCaught: (k) => this.catch(k),
           onNetMissed: (x, y, z) => this.burst(x, y, z, ['#d8c49a'], 7),
         }, this.group),
@@ -140,6 +167,7 @@ export class Game {
     s.lever.rotation.z = this.freed ? -0.6 : 0.6;
     s.penDoor.rotation.y = 0;
     s.exitGate.forEach((g) => (g.rotation.y = 0));
+    this.marks.clear();
     this.watchers.captive.visible = !this.freed;
     this.watchers.lead(0);
     this.focus.copy(this.pos);
@@ -156,9 +184,79 @@ export class Game {
     for (const id of ['monkey', 'penguin'] as const) this.rigs[id].root.visible = id === this.animal;
   }
 
-  private keeperSound(s: KeeperState): void {
-    if (s === 'curious') this.sfx.playCurious();
-    else if (s === 'chase') this.sfx.playChase();
+  /** How something over there sounds from where the camera looks: quieter further off, and to its own side. */
+  private from(p: P): Required<Pick<From, 'vol' | 'pan'>> {
+    const [dx, dz] = [p.x - this.focus.x, p.z - this.focus.z];
+    return { vol: THREE.MathUtils.clamp(1.15 - Math.hypot(dx, dz) / 16, 0, 1), pan: THREE.MathUtils.clamp(dx / 12, -0.7, 0.7) };
+  }
+
+  private keeperSound(k: Keeper, s: KeeperState, before: KeeperState): void {
+    const from = { ...this.from(k.pos), pitch: VOICES[this.keepers?.indexOf(k) ?? 0] };
+    if (s === 'curious') this.sfx.hm(from);
+    else if (s === 'swing') this.sfx.net(from);
+    else if (s === 'chase' && before !== 'stagger' && this.clockNow - (this.lastHey.get(k) ?? -9) > 4) {
+      this.lastHey.set(k, this.clockNow);
+      this.sfx.hey(from);
+    }
+  }
+
+  /** The animals in view cheer, a few of them out loud. */
+  private cheer(seconds: number, loud = true): void {
+    this.watchers.cheer(seconds, this.inView);
+    if (!loud) return;
+    const kinds = new Map(this.watchers.seen(this.inView).map((w) => [w.kind, w]));
+    [...kinds.values()].forEach((w, i) => {
+      for (const k of [0, 1]) setTimeout(() => this.sfx.call(w.kind, { ...this.from(w.at), pitch: 1 + k * 0.15 }), 450 + i * 180 + k * 520);
+    });
+    this.chatter = 6;
+  }
+
+  /** Now and then one of the animals in view says something. One at a time, so it never gets noisy. */
+  private chat(dt: number): void {
+    if ((this.chatter -= dt) > 0 || this.won) return;
+    this.chatter = 3.5 + Math.random() * 4;
+    const near = this.watchers.seen(this.inView).filter((w) => this.from(w.at).vol > 0.25);
+    const w = near[Math.floor(Math.random() * near.length)];
+    if (w) this.sfx.call(w.kind, { pan: this.from(w.at).pan, vol: this.from(w.at).vol * 0.45 });
+  }
+
+  private surface(x: number, z: number): Surface {
+    if (this.onRock) return this.rockOn === 0 ? 'stone' : 'grass';
+    const kind = this.ground.built(x, z);
+    return kind === 'ice' ? 'snow' : (kind ?? groundKind(this.scenery.cover, x, z));
+  }
+
+  /** Footsteps and prints, strokes and rings, by how far the animal went. */
+  private leaveMarks(went: number, dt: number): void {
+    this.stepped += dt;
+    this.walked += went;
+    const { x, z } = this.pos;
+    if (this.swimming) {
+      if (this.walked < 0.75) return;
+      this.walked = 0;
+      this.marks.ring(x, z, 1.7, 1.5, 0.5);
+      this.marks.flick(x - Math.sin(this.yaw) * 0.3, z - Math.cos(this.yaw) * 0.3);
+      if (this.strokes++ % 2 === 0) this.sfx.paddle({ vol: 0.8 });
+      return;
+    }
+    // Short legs at full speed would rattle like a drum: no more than six steps a second.
+    if (this.slide > 0 || this.walked < PACE[this.animal] || this.stepped < 0.16) return;
+    this.walked = this.stepped = 0;
+    this.foot = -this.foot;
+    const on = this.surface(x, z);
+    this.sfx.step(on, { vol: this.animal === 'penguin' ? 0.7 : 0.85, pan: this.foot * 0.08 });
+    if (on === 'snow') this.marks.print(this.animal, x, this.ground.height(x, z), z, this.yaw, this.foot);
+  }
+
+  private keeperPrints(): void {
+    for (const k of this.keepers) {
+      const was = this.keeperSteps.get(k) ?? { x: k.pos.x, z: k.pos.z, side: 1 };
+      this.keeperSteps.set(k, was);
+      const [dx, dz] = [k.pos.x - was.x, k.pos.z - was.z];
+      if (Math.hypot(dx, dz) < 0.62) continue;
+      Object.assign(was, { x: k.pos.x, z: k.pos.z, side: -was.side });
+      if (this.ground.built(was.x, was.z) === 'ice' || (!this.ground.built(was.x, was.z) && groundKind(this.scenery.cover, was.x, was.z) === 'snow')) this.marks.print('keeper', was.x, this.ground.height(was.x, was.z), was.z, Math.atan2(dx, dz), was.side);
+    }
   }
 
   /** Everything that moves about and throws a shadow. */
@@ -206,7 +304,7 @@ export class Game {
     this.bubble = null;
     this.showHero();
     this.burst(this.pos.x, this.bodyY + 0.6, this.pos.z, LEAVES, 18);
-    this.sfx.playSwitch();
+    this.sfx.swap(this.animal);
     this.hud.setAnimal(this.animal, this.team);
     return true;
   }
@@ -219,7 +317,8 @@ export class Game {
     rig.playClip('Action', 0.08, true);
     if (this.animal === 'penguin') {
       this.slide = 0.72;
-      this.sfx.playSlide();
+      this.sfx.slide();
+      if (this.swimming) this.splash(0.6);
       return;
     }
     const spot = { x: this.pos.x - Math.sin(this.yaw) * 0.7, z: this.pos.z - Math.cos(this.yaw) * 0.7 };
@@ -228,20 +327,20 @@ export class Game {
     mesh.position.set(spot.x, this.ground.height(spot.x, spot.z) + 0.02, spot.z);
     this.group.add(mesh);
     this.peels.push({ mesh, pos: spot, age: 0 });
-    this.sfx.playPeelDrop();
+    this.sfx.peel();
   }
 
   wriggle(): void {
     if (!this.trap) return;
     this.trap.taps++;
-    this.sfx.playSwitch();
+    this.sfx.wriggle(this.trap.taps / TAPS);
     this.burst(this.pos.x, this.bodyY + 0.6, this.pos.z, ['#fff3a1'], 5);
     this.hud.setNet(this.trap.taps / TAPS);
     if (this.trap.taps < TAPS) return;
     const { by } = this.trap;
     this.trap = null;
     this.hud.setNet(null);
-    this.sfx.playNetEscape();
+    this.sfx.escape();
     by.release();
     this.safe = 3;
     if (this.caught < 3) {
@@ -258,11 +357,11 @@ export class Game {
       this.netUsed = true;
       this.rockOn = -1;
       this.burst(p.x, this.bodyY + 1, p.z, ['#ffd54f', '#fff3a1'], 18);
-      this.sfx.playSwitch();
+      this.sfx.swap(this.animal);
       this.focus.copy(this.pos);
       this.caught = 0;
       this.hud.setCaught(0);
-      for (const k of this.keepers) k.reset();
+      for (const k of this.keepers) k.reset(p);
       this.safe = 3;
     });
   }
@@ -274,7 +373,7 @@ export class Game {
     this.bubble = null;
     this.hud.setCaught(this.caught);
     this.hud.setNet(0);
-    this.sfx.playSlipDizzy();
+    this.sfx.caught();
   }
 
   // --- Each frame ---
@@ -284,6 +383,10 @@ export class Game {
     for (const id of ['monkey', 'penguin'] as const) this.cooldown[id] = Math.max(0, this.cooldown[id] - dt);
     this.hud.setCooldown(this.cooldown[this.animal] / ANIMAL_ROSTER[this.animal].abilityCooldown);
     this.safe = Math.max(0, this.safe - dt);
+    this.clockNow = time;
+    this.chat(dt);
+    this.keeperPrints();
+    this.marks.update(time, dt);
 
     if (this.scene) this.playScene(dt);
     else if (this.climb) this.updateClimb(dt);
@@ -331,7 +434,9 @@ export class Game {
       : this.ground.move(this.pos, this.vx * dt, this.vz * dt, stats.radius, swims);
     if (wet && push > 0.3) this.bubble = { p: this.team.includes('penguin') ? 'penguin' : 'lighthouse', left: 1.6 };
     if (!wasWet && this.swimming) this.splash();
-    const went = Math.hypot(this.pos.x - from.x, this.pos.z - from.z) / Math.max(dt, 1e-4);
+    const gone = Math.hypot(this.pos.x - from.x, this.pos.z - from.z);
+    this.leaveMarks(gone, dt);
+    const went = gone / Math.max(dt, 1e-4);
     this.pace += (went - this.pace) * Math.min(1, dt * 12);
     this.step(push > 0.08);
     this.checkNet(dt, mx, mz);
@@ -416,11 +521,14 @@ export class Game {
   private checkPlaces(): void {
     if (this.rockOn === 0 && !this.freed && near(this.pos, this.lever, 1)) {
       this.freed = true;
-      this.milestone = this.ground.climbs[0].foot;
       this.scene = { t: 0, joined: false };
-      this.sfx.playGateOpen();
+      this.sfx.lever();
       this.rigs.monkey.playClip('Action', 0.1, true);
-      for (const k of this.keepers) k.reset();
+      const out = this.ground.penGate.path.pts;
+      for (const k of this.keepers) {
+        k.reset(out[out.length - 1]);
+        k.animate(this.quarry(), 0);
+      }
       return;
     }
     this.keys.forEach((k, i) => {
@@ -431,9 +539,9 @@ export class Game {
       this.milestone = up ? up.foot : k;
       this.scenery.keys[i].visible = false;
       this.hud.setKeys(this.got.filter(Boolean).length, this.keys.length);
-      this.sfx.playKeyPickup();
+      this.sfx.key(this.got.filter(Boolean).length);
       this.burst(k.x, this.bodyY + 1, k.z, ['#ffd54f', '#fff3a1'], 18);
-      this.watchers.cheer(3);
+      this.cheer(3);
     });
     if (near(this.pos, this.exit, 2)) {
       if (!this.hasAll) this.bubble = { p: 'key', left: 1.2 };
@@ -443,33 +551,52 @@ export class Game {
 
   private win(): void {
     this.won = true;
-    this.sfx.playGateOpen();
+    this.sfx.creak();
+    setTimeout(() => this.sfx.win(), 500);
     for (const k of this.keepers) k.hide();
-    this.watchers.cheer(99);
+    this.cheer(99);
     for (const id of ['monkey', 'penguin'] as const) this.rigs[id].root.visible = true;
     setTimeout(() => this.won && this.hud.setWon(true), 3200);
   }
 
-  /** The lever's little scene: look over at the penguins, their gate swings open, one walks out and joins. */
+  /**
+   * The lever's little scene: look over at the penguins, their gate swings open, and one walks out. From there on you are
+   * that penguin: nobody has to guess where it went. The monkey is one tap away.
+   */
   private playScene(dt: number): void {
     const s = this.scene!;
+    const was = s.t;
     s.t += dt;
+    const passed = (t: number) => was < t && s.t >= t;
     const pen = this.watchers.lead(THREE.MathUtils.clamp((s.t - 2) / 1.8, 0, 1));
-    const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4) - THREE.MathUtils.smoothstep(s.t, 4.5, 5.3);
-    this.focus.set(this.pos.x + (pen.x - this.pos.x) * k, 0, this.pos.z + (pen.z - this.pos.z) * k);
+    const k = THREE.MathUtils.smoothstep(s.t, 0.5, 1.4);
+    if (!s.joined) this.focus.set(this.pos.x + (pen.x - this.pos.x) * k, 0, this.pos.z + (pen.z - this.pos.z) * k);
     this.scenery.penDoor.rotation.y = THREE.MathUtils.smoothstep(s.t, 1.3, 2) * 1.75 * (1 - THREE.MathUtils.smoothstep(s.t, 4.3, 5));
-    if (s.t > 1.9) this.watchers.cheer(2.5);
+    if (passed(1.3)) this.sfx.creak();
+    if (passed(1.9)) this.cheer(3);
     if (s.t > 3.9 && !s.joined) {
       s.joined = true;
-      this.burst(pen.x, pen.y + 0.7, pen.z, LEAVES, 26);
       this.watchers.captive.visible = false;
-      this.sfx.playKeyPickup();
       this.team = ['monkey', 'penguin'];
+      this.animal = 'penguin';
+      this.rockOn = -1;
+      this.pos.set(pen.x, 0, pen.z);
+      this.focus.copy(this.pos);
+      this.bodyY = pen.y;
+      this.yaw = this.watchers.captive.rotation.y;
+      this.vx = this.vz = this.slide = 0;
+      this.milestone = { x: pen.x, z: pen.z };
+      this.showHero();
+      this.rigs.penguin.playClip('Idle', 0);
+      this.burst(pen.x, pen.y + 0.7, pen.z, ['#ffd54f', '#fff3a1'], 22);
+      this.sfx.escape();
+      this.sfx.call('penguin');
       this.hud.setAnimal(this.animal, this.team);
+      this.hud.showSwap();
     }
-    if (s.t > 5.3) {
+    if (s.t > 5) {
       this.scene = null;
-      this.safe = 2;
+      this.safe = 3;
     }
   }
 
@@ -480,8 +607,8 @@ export class Game {
       if (k) {
         k.slip(4);
         this.burst(k.pos.x, 2, k.pos.z, ['#ffe066'], 14);
-        this.sfx.playSlipDizzy();
-        this.watchers.cheer(2);
+        this.sfx.whoops(this.from(k.pos));
+        this.cheer(2, false);
       }
       if (!k && p.age < 20) return true;
       this.group.remove(p.mesh);
@@ -489,8 +616,9 @@ export class Game {
     });
   }
 
-  private splash(): void {
-    this.burst(this.pos.x, WATER_Y + 0.1, this.pos.z, ['#d8f4fb', '#ffffff'], 16);
+  private splash(size = 1): void {
+    this.marks.splash(this.pos.x, this.pos.z, size);
+    this.sfx.splash({ vol: size });
   }
 
   private burst(x: number, y: number, z: number, colors: string[], n: number): void {
@@ -531,7 +659,7 @@ export class Game {
       this.bodyY = y;
     } else this.bodyY += (y - this.bodyY) * Math.min(1, dt * 13);
     const shake = this.trap ? Math.sin(time * 32) * 0.16 : 0;
-    const hop = this.won ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
+    const hop = this.won || this.scene?.joined ? Math.abs(Math.sin(time * 6)) * 0.35 : 0;
     rig.root.position.set(this.pos.x, this.bodyY + hop, this.pos.z);
     rig.root.rotation.set(tilt, this.yaw + shake, 0);
     rig.mixer.update(dt);
@@ -555,6 +683,7 @@ export class Game {
     }
     this.ring.visible = !wet && !this.climb && !this.won;
     this.ring.position.set(this.pos.x, this.bodyY + 0.05, this.pos.z);
+    if (!this.scene && this.freed) this.scenery.penDoor.rotation.y *= Math.max(0, 1 - dt * 7);
     if (this.freed && !this.options.stroll) this.scenery.lever.rotation.z += (-0.6 - this.scenery.lever.rotation.z) * Math.min(1, dt * 7);
     if (this.bubble && (this.bubble.left -= dt) <= 0) this.bubble = null;
   }

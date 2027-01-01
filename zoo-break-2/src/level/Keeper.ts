@@ -25,7 +25,7 @@ export interface Quarry {
 }
 
 export interface KeeperEvents {
-  onState: (state: KeeperState) => void;
+  onState: (k: Keeper, state: KeeperState, before: KeeperState) => void;
   onCaught: (k: Keeper) => void;
   onNetMissed: (x: number, y: number, z: number) => void;
 }
@@ -80,8 +80,12 @@ export class Keeper {
     this.reset();
   }
 
-  /** Back to the start of his round. */
-  reset(): void {
+  /** Back on his round: where he was heading, or the point furthest from `away`. */
+  reset(away?: P): void {
+    if (away) {
+      const far = this.route.map((r) => Math.hypot(r.x - away.x, r.z - away.z));
+      this.leg = far.indexOf(Math.max(...far));
+    }
     const p = this.route[this.leg];
     this.pos.set(p.x, 0, p.z);
     this.lastPos.copy(this.pos);
@@ -93,6 +97,7 @@ export class Keeper {
   }
 
   private set(next: KeeperState): void {
+    const before = this.state;
     this.state = next;
     this.plan = null;
     for (const b of Object.values(this.badges)) b.visible = false;
@@ -104,7 +109,7 @@ export class Keeper {
     this.view.mat.opacity = opacity;
     const clip = { patrol: 'Walk', idle: 'Idle', curious: 'Curious', search: 'Walk', chase: 'Run', swing: 'NetSwing', stagger: 'Stagger', dizzy: 'Slip' }[next];
     this.rig.playClip(clip, 0.14, next === 'swing' || next === 'stagger' || next === 'dizzy');
-    this.events.onState(next);
+    this.events.onState(this, next, before);
   }
 
   slip(seconds: number): void {
