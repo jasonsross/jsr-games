@@ -11,6 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]  # zoo-break-2/
 CHARACTERS = ROOT / "art" / "models" / "characters"
 COURTYARD = ROOT / "art" / "models" / "courtyard"
 COAST = ROOT / "art" / "models" / "coast"
+JUNGLE = ROOT / "art" / "models" / "jungle"
 TEXTURES = ROOT / "public" / "textures"
 RAW = pathlib.Path(os.environ.get("ZB2_RAW", ROOT / "art" / "raw"))
 FIXES = ROOT / "art" / "fixes"  # hand-made repairs the scripts apply (in git)

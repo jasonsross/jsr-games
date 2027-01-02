@@ -4,55 +4,25 @@ import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
 import { buildCove, COVE_KIT } from './cove';
 import { at, ROCKY as LEVEL } from './layout';
-import { clock, landMaterial, sway, waterMaterial } from './materials';
-import { COAST, COURTYARD, FLORA, PARK, type Name, type Spot, type Tools } from './kit';
+import { clock, landMaterial, waterMaterial } from './materials';
+import { COAST, COURTYARD, FLORA, PARK, type Name, type Spot } from './kit';
+import { dice, hangKeys, loadKit, loadPictures, makeTools, type Pictures } from './kitTools';
 import { buildLandscape } from './landscape';
 import { buildOtterHome, SPLASH } from './otterHome';
 import { buildEdge, buildHouses, buildPenGate } from './parkEdge';
 import { buildPenguinHome, glassWall, ICE_KIT } from './penguinHome';
 import type { Scenery } from './Scenery';
-import { SeeThrough } from './seeThrough';
 import { buildLand, paintDepth } from './surface';
 
-/** The same places every time, so the level never changes between visits. */
-function dice(seed: number): () => number {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
-
-type Kit = Record<Name, THREE.Group>;
-export interface Parts {
-  kit: Kit;
-  grass: THREE.Texture;
-  sand: THREE.Texture;
-  waves: THREE.Texture;
-  light: THREE.Texture;
+export interface Parts extends Pictures {
+  kit: Record<Name, THREE.Group>;
 }
 
 /** Fetches the shapes that the level is made from. `each` is called with the share that's in, up to 1. */
 export async function loadParts(loader: ModelLoader, each: (share: number) => void): Promise<Parts> {
-  const texture = async (name: string, colors = true) => {
-    const t = await new THREE.TextureLoader().loadAsync(`./textures/${name}.webp`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    if (colors) t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  };
   const names = [...COAST, ...FLORA, ...PARK, ...ICE_KIT, ...COVE_KIT];
-  let done = 0;
-  const load = async (dir: string, n: Name) => {
-    const { scene } = await loader.loadAsync(`./models/${dir}/${n}.glb`);
-    each(++done / (names.length + COURTYARD.length));
-    return [n, scene] as const;
-  };
-  const [grass, sand, waves, light, ...loaded] = await Promise.all([
-    texture('grass'),
-    texture('sand_paddock'),
-    texture('water_waves', false),
-    texture('water_light', false),
-    ...names.map((n) => load('coast', n)),
-    ...COURTYARD.map((n) => load('courtyard', n)),
-  ]);
-  return { kit: Object.fromEntries(loaded) as Kit, grass, sand, waves, light };
+  const [pictures, kit] = await Promise.all([loadPictures(), loadKit(loader, [...names.map((n) => ['coast', n] as const), ...COURTYARD.map((n) => ['courtyard', n] as const)], each)]);
+  return { kit, ...pictures };
 }
 
 /** The finished look: the same layout as the blocks, dressed by rule from a small kit of models. */
@@ -62,76 +32,8 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   group.add(plain.group);
   plain.group.remove(...plain.keys, plain.lighthouse!, plain.lever!, plain.penDoor!.parent!);
   const random = dice(11);
-  /** Anything tall enough to hide an animal is seen through. Not gates that move, or what's too thin to hide anyone. */
-  const seeThrough = new SeeThrough();
-  const tall = Object.fromEntries(Object.entries(kit).map(([n, o]) => [n, !['gate_leaf', 'lamp', 'net', 'lever_arm'].includes(n) && new THREE.Box3().setFromObject(o).max.y])) as Record<Name, number | false>;
-  const placed: [Name, THREE.Object3D][] = [];
-
-  const put = (n: Name, x: number, y: number, z: number, turn = 0, size = 1, parent: THREE.Object3D = group) => {
-    const o = kit[n].clone();
-    o.position.set(x, y, z);
-    o.rotation.y = turn;
-    o.scale.setScalar(size);
-    o.traverse((m) => (m.castShadow = m.receiveShadow = true));
-    parent.add(o);
-    if (+tall[n] * size > 0.8) placed.push([n, o]);
-    return o;
-  };
-  /** Many copies of one model, drawn together in areas about this wide, so that whatever is out of view costs nothing. */
-  const AREA = 17;
-  const many = (n: Name, spots: Spot[], wind = 0, shadow = true) => {
-    if (!spots.length) return;
-    const areas = new Map<string, Spot[]>();
-    for (const s of spots) {
-      const key = spots.length > 12 ? `${Math.floor(s.x / AREA)},${Math.floor(s.z / AREA)}` : '';
-      (areas.get(key) ?? areas.set(key, []).get(key)!).push(s);
-    }
-    for (const some of areas.values()) batch(n, some, wind, shadow);
-  };
-  const windy = new Map<THREE.Material, THREE.Material>();
-  const batch = (n: Name, spots: Spot[], wind: number, shadow: boolean) => {
-    kit[n].updateMatrixWorld(true);
-    const parts: { from: THREE.Mesh; all: THREE.InstancedMesh }[] = [];
-    kit[n].traverse((o) => {
-      const src = o as THREE.Mesh;
-      if (!src.isMesh) return;
-      let mat = src.material as THREE.Material;
-      let geo = src.geometry;
-      if (wind) {
-        // The same shape, with a note of where each copy is rooted
-        geo = new THREE.BufferGeometry();
-        geo.setIndex(src.geometry.index);
-        for (const [k, a] of Object.entries(src.geometry.attributes)) geo.setAttribute(k, a);
-        geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(spots.map((s) => s.y)), 1));
-        if (!windy.has(mat)) windy.set(mat, Object.assign(sway(mat.clone(), wind), { side: THREE.DoubleSide }));
-        mat = windy.get(mat)!;
-      }
-      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
-      const q = new THREE.Quaternion();
-      const e = new THREE.Euler();
-      const size = new THREE.Vector3();
-      spots.forEach((s, i) => {
-        q.setFromEuler(e.set(s.tilt ?? 0, s.turn, 0));
-        Array.isArray(s.size) ? size.set(...s.size) : size.setScalar(s.size);
-        mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), q, size).multiply(src.matrixWorld));
-      });
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      group.add(mesh);
-      parts.push({ from: src, all: mesh });
-    });
-    spots.forEach((s, i) => {
-      const high = Array.isArray(s.size) ? s.size[1] : s.size;
-      // Nobody can be behind what grows far outside the walls.
-      if (+tall[n] * high < 0.8 || Math.abs(s.x) > ground.halfX + 3 || s.z < -ground.halfZ - 3 || s.z > ground.halfZ + 9) return;
-      const [w, h, d] = Array.isArray(s.size) ? s.size : [s.size, s.size, s.size];
-      const place = new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(s.tilt ?? 0, s.turn, 0)), new THREE.Vector3(w, h, d));
-      seeThrough.copies(n, kit[n], parts, i, place);
-    });
-  };
-
-  const tools: Tools = { group, kit, put, many, random };
+  const { tools, seeThrough, settle } = makeTools(ground, kit, group, random, ['gate_leaf', 'lamp', 'net', 'lever_arm']);
+  const { put, many } = tools;
 
   // --- Land and water ---
   const cover = plain.cover;
@@ -325,18 +227,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   buildLandscape(ground, tools, extra);
 
   // --- Keys, gulls ---
-  const keys = LEVEL.keys.map((k) => {
-  const key = new THREE.Group();
-  key.add(kit.golden_key.clone());
-  const keyBox = new THREE.Box3().setFromObject(key);
-  const keySize = 0.95 / Math.max(...keyBox.getSize(new THREE.Vector3()).toArray());
-  key.children[0].scale.multiplyScalar(keySize);
-  key.children[0].position.copy(keyBox.getCenter(new THREE.Vector3()).multiplyScalar(-keySize));
-  key.position.set(at(k.at).x, ground.keyHeight(k.at) + 0.95, at(k.at).z);
-  key.traverse((m) => (m.castShadow = true));
-  group.add(key);
-  return key;
-  });
+  const keys = hangKeys(ground, kit.golden_key, group);
 
   const wing = (side: number) => {
     const g = new THREE.BufferGeometry();
@@ -358,7 +249,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
     return { g, wings, i };
   });
 
-  for (const [n, o] of placed) seeThrough.object(n, o);
+  settle();
   return {
     group, seeThrough, solid: cove.solid, lever, keys, exitGate, penDoor, lighthouse, cover, moving: [...keys, ...exitGate, penDoor, lever, boat, ...gulls.map((x) => x.g)],
     update(time) {

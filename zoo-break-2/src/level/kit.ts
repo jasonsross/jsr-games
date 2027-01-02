@@ -20,11 +20,11 @@ export interface Spot {
   tilt?: number;
 }
 
-export interface Tools {
+export interface Tools<N extends string = Name> {
   group: THREE.Group;
-  kit: Record<Name, THREE.Group>;
-  put: (n: Name, x: number, y: number, z: number, turn?: number, size?: number, parent?: THREE.Object3D) => THREE.Object3D;
+  kit: Record<N, THREE.Group>;
+  put: (n: N, x: number, y: number, z: number, turn?: number, size?: number, parent?: THREE.Object3D) => THREE.Object3D;
   /** Many copies of one model, drawn together. `wind`: how far they lean, in metres, at 1 m high. */
-  many: (n: Name, spots: Spot[], wind?: number, shadow?: boolean) => void;
+  many: (n: N, spots: Spot[], wind?: number, shadow?: boolean) => void;
   random: () => number;
 }

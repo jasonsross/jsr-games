@@ -15,6 +15,6 @@ export default async function ({ run, shot, args }) {
       L.camera.position.set(c.x + v[3], v[2] + v[4], c.z + v[5]);
       L.wait(0.4);
     }, a.split(',').map(Number));
-    await shot(`look${i + 1}`);
+    await shot(`${process.env.SHOT ?? 'look'}${i + 1}`);
   }
 }

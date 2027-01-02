@@ -143,3 +143,58 @@ KB is what players download, packed. Raw files are in Drive `gamedev/zoobreak/as
 | Waterfall rocks | `waterfall_rocks.glb` | Keep | 3,520 | 451 | made in Blender | – |  |
 | Otter holt | `otter_holt.glb` | Keep | 2,260 | 185 | made in Blender | – |  |
 | Mossy log | `mossy_log.glb` | Keep | 644 | 141 | made in Blender | – |  |
+
+## Bamboo Jungle
+
+| Asset | File | Status | Triangles | KB | Raw file | Reference | Notes |
+|---|---|---|---:|---:|---|---|---|
+| Tall bamboo | `bamboo_tall.glb` | Keep | 2,367 | 112 | made in Blender | – |  |
+| Old green bamboo | `bamboo_old.glb` | Keep | 1,878 | 108 | made in Blender | – |  |
+| Golden bamboo | `bamboo_gold.glb` | Keep | 2,151 | 115 | made in Blender | – |  |
+| Slim bamboo | `bamboo_slim.glb` | Keep | 2,235 | 110 | made in Blender | – |  |
+| Young bamboo | `bamboo_young.glb` | Keep | 1,599 | 101 | made in Blender | – |  |
+| Bamboo shoots | `bamboo_shoots.glb` | Keep | 544 | 34 | made in Blender | – |  |
+| Great fig | `fig_tree.glb` | Keep | 4,268 | 311 | made in Blender | – |  |
+| Red maple A | `maple_a.glb` | Keep | 2,856 | 138 | made in Blender | – |  |
+| Red maple B | `maple_b.glb` | Keep | 2,856 | 140 | made in Blender | – |  |
+| Banana plant | `banana_plant.glb` | Keep | 3,158 | 136 | made in Blender | – |  |
+| Tree fern | `tree_fern.glb` | Keep | 861 | 101 | made in Blender | – |  |
+| Elephant ears | `taro.glb` | Keep | 552 | 36 | made in Blender | – |  |
+| Torch ginger | `ginger.glb` | Keep | 3,192 | 74 | made in Blender | – |  |
+| Pink azalea | `azalea_pink.glb` | Keep | 2,582 | 70 | made in Blender | – |  |
+| White azalea | `azalea_white.glb` | Keep | 2,618 | 69 | made in Blender | – |  |
+| Orchids | `orchid.glb` | Keep | 1,340 | 44 | made in Blender | – |  |
+| Fallen leaves | `fallen_leaves.glb` | Keep | 32 | 11 | made in Blender | – |  |
+| Lotus | `lotus.glb` | Keep | 2,290 | 55 | made in Blender | – |  |
+| Mossy rock, wide | `jungle_rock_a.glb` | Keep | 1,600 | 168 | made in Blender | – |  |
+| Mossy rock, tall | `jungle_rock_b.glb` | Keep | 1,600 | 169 | made in Blender | – |  |
+| Pagoda | `pagoda.glb` | Keep | 15,500 | 754 | made in Blender | – |  |
+| Pagoda terrace | `pagoda_rock.glb` | Keep | 12,000 | 680 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Tree-stump lookout | `tree_stump.glb` | Keep | 9,754 | 829 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Lookout's living branch | `stump_branch.glb` | Keep | 2,096 | 130 | made in Blender | – |  |
+| Bridge tread | `bridge_tread.glb` | Keep | 432 | 30 | made in Blender | – | Stretched to the width of the bridge |
+| Red post | `bridge_post.glb` | Keep | 812 | 49 | made in Blender | – |  |
+| Paper lantern | `paper_lantern.glb` | Keep | 624 | 32 | made in Blender | – |  |
+| Stone lantern | `stone_lantern.glb` | Keep | 1,080 | 158 | made in Blender | – |  |
+| Bamboo fence | `bamboo_fence.glb` | Keep | 900 | 47 | made in Blender | – | On top of wall stones |
+| Monkey's gate | `home_gate.glb` | Keep | 1,404 | 100 | made in Blender | – |  |
+| Garden wall | `garden_wall.glb` | Keep | 1,084 | 358 | made in Blender | – |  |
+| Garden wall pillar | `garden_pillar.glb` | Keep | 454 | 122 | made in Blender | – |  |
+| Great gateway | `jungle_gate.glb` | Keep | 8,500 | 589 | made in Blender | – |  |
+| Great gate leaf | `jungle_leaf.glb` | Keep | 5,068 | 165 | made in Blender | – |  |
+| Tea house | `tea_house.glb` | Keep | 10,066 | 721 | made in Blender | – | Size comes from the layout file |
+| Panda sign | `panda_sign.glb` | Keep | 3,000 | 116 | made in Blender | – |  |
+| Red panda sign | `redpanda_sign.glb` | Keep | 3,000 | 115 | made in Blender | – |  |
+| Peacock sign | `peacock_sign.glb` | Keep | 3,000 | 125 | made in Blender | – |  |
+| Rhino sign | `rhino_sign.glb` | Keep | 2,950 | 113 | made in Blender | – |  |
+| Pandas: climbing frame | `panda_frame.glb` | Keep | 2,980 | 399 | made in Blender | – |  |
+| Red pandas: climbing tree | `climbing_tree.glb` | Keep | 1,940 | 156 | made in Blender | – |  |
+| Monkey: climbing frame | `monkey_frame.glb` | Keep | 1,134 | 145 | made in Blender | – |  |
+| Bamboo bench | `bamboo_bench.glb` | Keep | 864 | 34 | made in Blender | – |  |
+| Rhinos: hay | `hay.glb` | Keep | 574 | 64 | made in Blender | – |  |
+| Rhinos: rubbing post | `rubbing_post.glb` | Keep | 1,892 | 72 | made in Blender | – |  |
+| Red panda | `red_panda.glb` | Keep | 8,170 | 318 | made in Blender | – |  |
+| Peacock, tail open | `peacock_fan.glb` | Keep | 9,498 | 322 | made in Blender | – |  |
+| Peacock, tail folded | `peacock.glb` | Keep | 7,946 | 290 | made in Blender | – |  |
+| Peahen | `peahen.glb` | Keep | 6,401 | 235 | made in Blender | – | Small ones are the chicks |
+| Rhino | `rhino.glb` | Keep | 10,196 | 376 | made in Blender | – |  |

@@ -7,7 +7,7 @@ const FAINT = 0.38;
 const BODY = [[0, 0.15], [-0.22, 0.4], [0.22, 0.4], [0, 0.45], [0, 0.75]] as const;
 
 /** Cliffs stay solid, or whatever stands on them would float. Anyone behind shows through the rock instead. */
-const LAND = new Set(['crag', 'puffin_cliff', 'ice_ledges', 'waterfall_rocks', 'penguin_den']);
+const LAND = new Set(['crag', 'puffin_cliff', 'ice_ledges', 'waterfall_rocks', 'penguin_den', 'pagoda_rock', 'tree_stump']);
 
 type Cells = Set<number>;
 const key = (x: number, y: number, z: number) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;

@@ -1,56 +1,57 @@
-import * as THREE from 'three';
 import type { AnimatedRig } from '../entities/CharacterController';
+import { curve } from './layout';
 import type { Cast } from './watchers';
 
-/** Stand-ins for animals that have no model yet: a few round shapes in the right size and colours. Each is [colour, x, y, z, w, h, d]. */
-type Blob = [string, number, number, number, number, number, number];
-function standIn(parts: Blob[]): THREE.Group {
-  const g = new THREE.Group();
-  for (const [color, x, y, z, w, h, d] of parts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-    m.position.set(x, y, z);
-    m.scale.set(w, h, d);
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  }
-  return g;
-}
-const both = (color: string, x: number, ...rest: [number, number, number, number, number]): Blob[] => [[color, x, ...rest], [color, -x, ...rest]];
-const redPanda = () => standIn([
-  ['#b9502a', 0, 0.42, 0, 0.5, 0.5, 0.85], ['#c8622f', 0, 0.68, 0.5, 0.52, 0.46, 0.44], ['#fff3e2', 0, 0.6, 0.69, 0.26, 0.2, 0.18], ['#2b1a14', 0, 0.64, 0.79, 0.07, 0.06, 0.06],
-  ...both('#fff3e2', 0.2, 0.93, 0.46, 0.17, 0.2, 0.09), ...both('#2b1a14', 0.17, 0.15, 0.25, 0.15, 0.32, 0.16), ...both('#2b1a14', 0.17, 0.15, -0.25, 0.15, 0.32, 0.16),
-  ['#b9502a', 0, 0.45, -0.6, 0.26, 0.28, 0.5], ['#e0a46c', 0, 0.52, -0.9, 0.27, 0.28, 0.3], ['#8a3a1e', 0, 0.58, -1.12, 0.24, 0.25, 0.3],
-]);
-const peacock = (open: boolean) => standIn([
-  ['#1f5fb8', 0, 0.62, 0, 0.42, 0.42, 0.66], ['#2470d0', 0, 0.95, 0.26, 0.18, 0.6, 0.2], ['#2470d0', 0, 1.25, 0.32, 0.22, 0.22, 0.25], ['#e0b04a', 0, 1.23, 0.47, 0.07, 0.07, 0.16], ...both('#8a7350', 0.1, 0.2, 0, 0.05, 0.42, 0.05),
-  ...(open
-    ? [...Array.from({ length: 9 }, (_, i): Blob => { const a = -1.25 + i * 0.3125; return ['#2f9a6a', Math.sin(a) * 0.8, 0.6 + Math.cos(a) * 0.8, -0.25, 0.42, 0.42, 0.06]; }),
-      ...Array.from({ length: 9 }, (_, i): Blob => { const a = -1.25 + i * 0.3125; return ['#2b55b0', Math.sin(a) * 0.84, 0.6 + Math.cos(a) * 0.84, -0.21, 0.17, 0.17, 0.05]; })]
-    : [['#2f9a6a', 0, 0.5, -0.9, 0.34, 0.16, 1.5] as Blob]),
-]);
-const rhino = () => standIn([
-  ['#8b8983', 0, 0.95, 0, 1.15, 1.15, 2], ['#96938c', 0, 0.95, 0.55, 1.1, 1.1, 0.8], ['#8b8983', 0, 0.85, 1.25, 0.66, 0.66, 0.95], ['#8b8983', 0, 0.72, 1.62, 0.48, 0.48, 0.5], ['#e5dcc4', 0, 1.12, 1.72, 0.14, 0.5, 0.16],
-  ...both('#a5a199', 0.25, 1.24, 1.02, 0.17, 0.3, 0.12), ...both('#26221e', 0.29, 0.98, 1.4, 0.07, 0.09, 0.07), ...both('#7c7a74', 0.34, 0.3, 0.6, 0.38, 0.75, 0.4), ...both('#7c7a74', 0.34, 0.3, -0.6, 0.38, 0.75, 0.4),
-]);
+export const BAMBOO_RIGS = { panda: ['characters', 1.5], red_panda: ['jungle', 0.86], peacock_fan: ['jungle', 1.9], peacock: ['jungle', 1.25], peahen: ['jungle', 1.1], rhino: ['jungle', 1.42] } as const;
+export type BambooRigs = Record<keyof typeof BAMBOO_RIGS, AnimatedRig>;
 
-/** Bamboo Jungle's animals, each in its place. Only the pandas are finished models. */
-export function bambooAnimals(panda: AnimatedRig): Cast {
-  return ({ place, copy }) => {
-    const big = (o: THREE.Object3D, s: number) => (o.scale.setScalar(s), o);
-    place(copy(panda), [12.4, 27], 0.5, undefined, panda, true);
-    place(copy(panda), [14.6, 24], 0.2, undefined, panda, true);
-    place(big(copy(panda), 0.55), [15.4, 24.6], -0.5, undefined, panda, true);
-    place(copy(panda), [23.4, 29], -0.4, undefined, panda, true);
-    place(copy(panda), [11.2, 23], 0.9, undefined, panda, true);
-    place(redPanda(), [2.3, 32.2], 1.1);
-    place(redPanda(), [3.9, 36.2], 0.9);
-    place(big(redPanda(), 0.6), [6.4, 39.4], 0.6);
-    place(peacock(true), [25.6, 15.4], 0.3);
-    place(peacock(false), [27.3, 15.2], -0.6);
-    place(big(peacock(false), 0.75), [24.6, 16.9], 1.2);
-    place(rhino(), [27, 4.1], 0.9, -0.55);
-    place(rhino(), [31, 5], -0.5);
-    place(big(rhino(), 0.5), [29.9, 6], 0.3);
+/** Bamboo Jungle's animals, each in its place, with somebody always on the move. */
+export function bambooAnimals(rigs: BambooRigs): Cast {
+  return ({ ground, place, copy, newest }) => {
+    const stand = (n: keyof BambooRigs, m: number[], yaw: number, size = 1, up?: number) => {
+      const body = copy(rigs[n]);
+      body.scale.setScalar(size);
+      return place(body, m, yaw, up, rigs[n], true);
+    };
+    /** Walks round and round a loop on the map. `late`: how many metres behind the loop's start it sets off. */
+    const walk = (n: keyof BambooRigs, pts: number[][], speed: number, size = 1, late = 0) => {
+      const line = curve(pts, true, 0.2);
+      const k = Math.round(late / 0.2) % line.length;
+      const round = [...line.slice(line.length - k), ...line.slice(0, line.length - k)];
+      stand(n, pts[0], 0, size);
+      const w = newest();
+      w.round = { pts: round, speed, length: line.length };
+      const a = rigs[n].actions.Walk?.getClip();
+      if (!a) return;
+      w.clips.idle?.stop();
+      w.clips.idle = w.mixer!.clipAction(a);
+      w.clips.idle.play();
+      // Nobody cheers in mid-stride.
+      w.clips.cheer = undefined;
+    };
+
+    // Pandas: a mother and her young one, one sunning itself by the pool, and one off to find more bamboo
+    stand('panda', [14.3, 24.1], 0.2);
+    stand('panda', [15.3, 24.6], -0.5, 0.55);
+    stand('panda', [25.6, 22.9], -0.5);
+    stand('panda', [20.4, 22], 0.3, 0.95);
+    walk('panda', [[10.5, 23.2], [12.6, 22.4], [13, 24], [15.7, 26.9], [14.6, 27.3], [11.4, 26.7], [10.3, 25]], 0.55);
+    // Red pandas: one up in the tree, one on the log, two about
+    const tree = [3.4, 34.9];
+    stand('red_panda', [tree[0] + 0.04, tree[1] - 0.14], 0.6, 0.92, 0.48);
+    stand('red_panda', [2.5, 32.5], 0.9);
+    stand('red_panda', [5.9, 38.6], 0.5, 0.6);
+    walk('red_panda', [[5, 37.7], [6, 39.2], [7.3, 40], [7.4, 39.4], [6.3, 37.9], [5.4, 37]], 0.5);
+    // Peacocks: one showing off, one strolling, and a mother with two chicks
+    stand('peacock_fan', [25.3, 15.5], 0.12);
+    walk('peacock', [[26.9, 14.6], [28, 15], [28.3, 16], [27.5, 16.7], [26.7, 16.2], [26.6, 15.3]], 0.42, 0.95);
+    stand('peahen', [24.4, 14.3], 0.5, 0.95);
+    for (const late of [0, 0.5]) walk('peahen', [[24.9, 14.1], [25.7, 14], [25.8, 14.4], [25.1, 14.5]], 0.25, 0.4, late);
+    // Rhinos: one in the mud, and a mother out walking with her calf behind her
+    stand('rhino', [27, 4.2], 0.75, 1, ground.landHeight(0, 0) - 0.62);
+    const round = [[29.9, 5.5], [31.4, 5.9], [32.3, 5], [32.1, 3.6], [31, 2.9], [29.9, 3.7]];
+    walk('rhino', round, 0.5);
+    walk('rhino', round, 0.5, 0.5, 2.5);
     return null;
   };
 }

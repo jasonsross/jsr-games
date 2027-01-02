@@ -24,6 +24,9 @@ RECIPES = {
     **dict.fromkeys(("Pad1", "Pad2", "Jun1", "Jun2"), ("turf", 0.04, 0.5)),
     "RoofTurf": ("turf", 0.05, 0.5), "Earth": ("turf", 0.02, 0.35), "BirchBark": ("bark", 0.006, 0.14),
     "Shingle": ("shingle", 0.015, 0.45), "Rope": ("rope", 0.01, 0.45),
+    # Bamboo Jungle
+    **dict.fromkeys(("JungleStone", "Flag"), _ROCK), "Plaster": ("render", 0.01, 0.14), "Lacquer": ("wood", 0.005, 0.14), "Thatch": ("needles", 0.05, 0.55),
+    "FigBark": _BARK, "FernTrunk": ("bark", 0.03, 0.55), "Hay": ("needles", 0.04, 0.45), "Hide": ("stone", 0.012, 0.2), "Fur": ("fur", 0.008, 0.2),
     "Snow": ("snow", 0.015, 0.05), "Ice": ("ice", 0.02, 0.14),
 }
 # For the few models where a material means something else, such as a red wall.
@@ -117,6 +120,8 @@ def _height(nt, kind):
         link(along_piece, xyz.inputs[0])
         turn = math_("ARCTAN2", xyz.outputs[2], xyz.outputs[1])
         return math_("MULTIPLY_ADD", math_("SINE", math_("ADD", math_("MULTIPLY", xyz.outputs[0], 75.0), turn)), 0.5, 0.5)
+    if kind == "fur":
+        return ramp(noise(9, (1.6, 0.35, 1.0), detail=3, rough=0.7), 0.3, 0.7)
     if kind == "render":
         return math_("ADD", math_("MULTIPLY", ramp(noise(3.5), 0.3, 0.7), 0.5), math_("MULTIPLY", ramp(noise(14, detail=4), 0.3, 0.7), 0.5))
     if kind == "ice":

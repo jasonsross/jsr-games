@@ -10,7 +10,7 @@ import { Ground } from './Ground';
 import { at, LEVEL, LEVEL_ID } from './layout';
 import './level.css';
 import { LevelHud } from './LevelHud';
-import { LOOKS } from './looks';
+import { LOOKS, moodOf } from './looks';
 import { markerAt, type Marker } from './pointer';
 import { Pace } from './pace';
 import { Sun } from './shadows';
@@ -55,9 +55,11 @@ async function start(): Promise<void> {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#cfe3e0');
-  scene.add(new THREE.HemisphereLight('#eef2fa', '#cfa56a', 0.95));
-  const sun = new Sun(renderer, '#ffd390', 3.15, SUN, LEVEL.size[0] / 2, LEVEL.size[1] / 2);
+  const mood = moodOf(LOOKS[LEVEL_ID]);
+  scene.background = new THREE.Color(mood.sky);
+  if (mood.mist) scene.fog = new THREE.Fog(...mood.mist);
+  scene.add(new THREE.HemisphereLight(mood.above, mood.below, 0.95));
+  const sun = new Sun(renderer, mood.sun, 3.15, SUN, LEVEL.size[0] / 2, LEVEL.size[1] / 2);
   scene.add(sun.lights);
   const look = new THREE.Vector3();
   const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 220);
@@ -87,7 +89,7 @@ async function start(): Promise<void> {
   const KEEPERS = ['zookeeper', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper_female', 'zookeeper_male_2', 'zookeeper'];
   let [done, all] = [0, 0];
   const counted = <T,>(p: Promise<T>) => (all++, p.then((v) => (progress('rigs', ++done / all), v)));
-  const parts = art?.load(loader, (share) => progress('parts', share));
+  const parts = art?.(loader, (share) => progress('parts', share));
   const penguinRig = counted(load('penguin', ANIMAL_ROSTER.penguin.targetHeight));
   const [monkey, penguin, cast, peel, ...keepers] = await Promise.all([
     counted(load('monkey', ANIMAL_ROSTER.monkey.targetHeight)),
@@ -96,11 +98,12 @@ async function start(): Promise<void> {
     counted(loader.loadAsync('./models/courtyard/banana_peel.glb').then((g) => g.scene as THREE.Object3D)),
     ...LEVEL.keepers.routes.map((_, i) => counted(load(KEEPERS[i % KEEPERS.length], KEEPER_HEIGHT_M))),
   ] as const);
-  await loader.textures([monkey.root, penguin.root]);
+  // The peel isn't in the level until one is dropped, so nothing later would ask for its picture.
+  await loader.textures([monkey.root, penguin.root, peel]);
   const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
 
   const ground = new Ground();
-  const scenery = art && parts ? art.build(ground, await parts) : buildBlocks(ground);
+  const scenery = parts ? (await parts)(ground) : buildBlocks(ground);
   let game: Game;
   const orbit = new OrbitControls(camera, canvas);
   Object.assign(orbit, { enabled: false, enableDamping: true, dampingFactor: 0.12, minDistance: 2, maxDistance: 75, maxPolarAngle: 1.5, screenSpacePanning: false });

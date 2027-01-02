@@ -67,7 +67,7 @@ def paint_mat(name, base, dark, light):
     return mat(name, base, dark, light, ao_strength=0.5, grad_strength=0.22, noise_scale=6.0, noise_strength=0.18)
 
 
-def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=None):
+def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=None, folder=paths.COAST):
     """Joins, bakes and saves a model, with the grain, bark and chips its materials call for. `relief`: other recipes for this model only (see relief.py)."""
     note_grain(parts)
     obj = join_meshes(parts, name)
@@ -83,11 +83,12 @@ def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=None):
         # The relief is measured from the smoothed surface, so smooth it first.
         set_smooth(obj)
         obj.data.set_sharp_from_angle(angle=math.radians(edge))
-    bake_character_textures(obj, str(paths.BAKES), f"coast_{name}", albedo_size=size, rough_size=128, samples=samples, bake_normal=any(rough), normal_strength=1.0, normal_size=min(size, 1024))
+    bake_character_textures(obj, str(paths.BAKES), f"{folder.name}_{name}", albedo_size=size, rough_size=128, samples=samples, bake_normal=any(rough), normal_strength=1.0, normal_size=min(size, 1024))
     if not any(rough):
         set_smooth(obj)
         obj.data.set_sharp_from_angle(angle=math.radians(edge))
-    out = paths.COAST / f"{name}.glb"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"{name}.glb"
     export_static_glb(obj, str(out))
     compress_glb(out)
     print(f"{name}: {sum(len(p.vertices) - 2 for p in obj.data.polygons)} triangles, {out.stat().st_size // 1024} KB")

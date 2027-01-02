@@ -74,25 +74,27 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 | `tools/level/find-gaps.mjs` | Suggests places for lamps, trees and boulders that keep paths clear |
 | `src/level/Ground.ts` | Works out land, water, what's solid and who can stand where |
 | `src/level/blocks.ts` | The level in plain shapes |
-| `src/level/finished.ts` | The level in finished art. It calls the files below |
+| `src/level/kitTools.ts` | Shared by all finished levels: fetching models, placing one or many, hanging keys |
+| `src/level/bambooFinished.ts` | Bamboo Jungle in finished art, with `bambooKit.ts` (its models), `bambooLand.ts` (plants), `bambooEdge.ts` (walls, gate, forest outside) and `bambooAnimals.ts` |
+| `src/level/finished.ts` | Rocky Coast in finished art. It calls the five files below |
 | `src/level/landscape.ts` | Plants: which grow in which area |
 | `src/level/parkEdge.ts` | Outer wall, gates, houses, the country outside |
 | `src/level/penguinHome.ts`, `otterHome.ts`, `cove.ts` | One file for each enclosure |
 | `src/level/seeThrough.ts` | Fades whatever hides the player |
 | `src/level/watchers.ts`, `coastAnimals.ts` | How the animals move and cheer; which live on Rocky Coast, and where |
-| `src/level/looks.ts` | Each level's animals and finished art |
+| `src/level/looks.ts` | Each level's animals, finished art and mood (sky, sunlight, mist) |
 | `src/level/materials.ts`, `surface.ts` | Ground, water, wind, snow |
-| `art/blender/coast/` | Scripts that make the models |
+| `art/blender/coast/`, `jungle/` | Scripts that make each level's models. `build_jungle_animals.py` also makes animals that walk, by rule |
 
-**Reuse for the next level:** ground, water, wind, walls, gates, lamps, tables, signs (a new picture each), the land outside, keepers and all the tools. **Make new:** enclosures, plants, houses in that place's style, one landmark.
+**Copy Bamboo Jungle's files to start the next level's:** they're the shortest example of a whole finished level. **Reuse:** ground, water, wind, walls, gates, lamps, tables, signs (a new picture each), the land outside, keepers and all the tools. **Make new:** enclosures, plants, houses in that place's style, one landmark.
 
 **Starting a new level**
 1. Write `art/levels/<name>.json`. `test-park.json` is the smallest example; `LevelFile` in `layout.ts` lists everything a level can have, and most of it can be left out (water, crossings, rocks to climb, a rescue).
 2. Add it to `LEVELS` in `layout.ts`. It can be played straight away in plain shapes: `level.html?level=<name>`.
-3. Later, give it its animals and finished art in `looks.ts`. `coastAnimals.ts` and `finished.ts` are Rocky Coast's.
+3. Later, give it its animals and finished art in `looks.ts`. Its ground is one piece of shader text, like `JUNGLE_FLOOR` in `materials.ts`. Each part of the map gets its own plants (`ZONES` in `bambooLand.ts`), and trees too tall for their spot are swapped for lower ones by rule.
 4. `npm run playtest tour -- --level=<name>` plays any level the monkey can finish alone. `--level` works with the other tools too, except those that follow Rocky Coast's own route.
 
-Only the penguin can be rescued so far. Level 3's elephant will need its own trick and its own lever scene. Before and after tidying shared code, run `npm run playtest fingerprint`: if the line is the same, nothing in the level moved.
+Only the penguin can be rescued so far. Level 3's elephant will need its own trick and its own lever scene. `npm run playtest load` shows how much there is to draw: stay near Rocky Coast's 1.8 million triangles and 310 draws. Before and after tidying shared code, run `npm run playtest fingerprint`: if the line is the same, nothing in the level moved.
 
 ## Making models
 

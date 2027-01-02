@@ -16,5 +16,5 @@ export default async function ({ page, shot, args, url }) {
     r.render(s, cam); window.done = true;</script>` }));
   await page.goto(`${url}/models-page`);
   await page.waitForFunction(() => window.done, null, { timeout: 30000 });
-  await shot('models');
+  await shot(process.env.SHOT ?? 'models');
 }
