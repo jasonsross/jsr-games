@@ -112,6 +112,7 @@ Only the penguin can be rescued so far. Level 3's elephant will need its own tri
 - **Relief:** wood grain, bark, rope, chipped stone, ice and so on are added by material name, from `art/blender/relief.py`, so name a new material after one in `RECIPES`. Grain runs along each piece by itself. Leaves, flowers, metal and the painted pictures stay smooth. `grow_on` puts moss and lichen on stone and logs.
 - **Pack:** after baking, `npm run pack`, or the game still shows the old model (see PIPELINE.md).
 - **Random patterns in shaders:** use `NOISE` from `materials.ts`. Hashes made from fractions draw straight lines on phone chips.
+- **Speed:** full detail, but only for what's on the screen. Anything there are many of goes through `many` in `kitTools.ts`, which hands the graphics chip only the copies in view (`copies.ts`); `npm run playtest same` proves that it changes nothing you see. The ground looks its random patterns up (`LOOKED_UP` in `materials.ts`) rather than working them out for every dot. On a phone, **Speed test** in the pause menu (For grown-ups) times each part: measure there before changing anything, because this computer has no graphics chip.
 - **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
 - **The marker** (`Guide.ts` says what's next, `pointer.ts` where it goes) sits at the edge of the screen. Where this animal can't go on (ropes, water), a picture of the one who can stays up for as long as you stand there. `npm run playtest follow` plays a whole level that way, and checks that the marker never covers a button: every level must pass it.
 - **Buttons:** children hold the stick and press with the other hand, so every button uses `press` in `LevelHud.ts`, never `onclick`. Check with `npm run playtest fingers`.
@@ -154,4 +155,5 @@ Also open `?blocks`, and read the speed display on a real phone (pause menu, For
 | A tree was suggested in the middle of the ice bridge | Look at suggested places on the map before keeping them |
 | Put the game down for a second and a keeper had you | It pauses itself when the page is hidden |
 | A button covered what it was celebrating | Look at every menu on a phone-sized screen, both ways up |
+| A bench stood in the middle of a path | `props.test.ts` checks benches and tables too |
 | Scripts lived outside the project | Anything used twice goes in `tools/` |

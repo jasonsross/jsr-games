@@ -17,6 +17,40 @@ export const NOISE = /* glsl */ `
     f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
   }`;
+/**
+ * The same chances as `hash` above, worked out once and looked up. The ground asks for over a hundred of them for every dot
+ * on the screen, which was too much for a phone to work out afresh. The pattern repeats after 256 squares.
+ */
+function chances(pick: (x: number, y: number) => number[]): THREE.DataTexture {
+  const data = new Uint8Array(256 * 256 * 4);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) data.set(pick(x < 128 ? x : x - 256, y < 128 ? y : y - 256).map((v) => Math.min(255, Math.round(v * 255))), (y * 256 + x) * 4);
+  const t = new THREE.DataTexture(data, 256, 256);
+  t.needsUpdate = true;
+  return t;
+}
+const chance = (x: number, y: number) => (Math.imul(Math.imul(x, 1597334673) ^ Math.imul(y, 3812015801), 1597334673) >>> 8) / 16777216;
+let looked: { uCorners: { value: THREE.Texture }; uStones: { value: THREE.Texture } } | undefined;
+const LOOKED_UP = /* glsl */ `
+  uniform sampler2D uCorners, uStones;
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = p - i;
+    f = f * f * (3. - 2. * f);
+    vec4 c = texelFetch(uCorners, ivec2(i) & 255, 0);
+    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+  }
+  // Rounded stones: x = how far inside a stone, y = a number for that stone.
+  vec2 stones(vec2 p) {
+    vec2 i = floor(p), f = p - i;
+    float a = 9., b = 9., id = 0.;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(x, y);
+      vec3 c = texelFetch(uStones, ivec2(i + g) & 255, 0).xyz;
+      vec2 o = g + .5 + .38 * (c.xy * 2. - 1.) - f;
+      float d = dot(o, o);
+      if (d < a) { b = a; a = d; id = c.z; } else if (d < b) b = d;
+    }
+    return vec2(sqrt(b) - sqrt(a), id);
+  }`;
 /** Beaches beyond this line (towards the gate) are grey shingle, not sand. */
 const SHINGLE = (LEVEL.size[1] / 2 - 51.6).toFixed(1);
 const COVER = `vec2(${LEVEL.size[0]}., ${LEVEL.size[1]}.)`;
@@ -65,7 +99,7 @@ const COASTLAND = /* glsl */ `
         float onPath = smoothstep(.42, .62, c.r);
         float edge = smoothstep(.16, .4, c.r) * (1. - smoothstep(.62, .95, c.r));
         col = mix(col, path, onPath);
-        vec2 pebble = stones(w * 4.6);
+        vec2 pebble = edge > 0. ? stones(w * 4.6) : vec2(0.);
         float isPebble = smoothstep(.1, .24, pebble.x) * step(.35, pebble.y) * smoothstep(.35, .7, edge);
         col *= 1. - .3 * edge * (1. - isPebble);
         col = mix(col, mix(vec3(.42, .36, .29), vec3(.68, .61, .5), pebble.y), isPebble);
@@ -97,7 +131,7 @@ export const JUNGLE_FLOOR = /* glsl */ `
         float moss = smoothstep(.56, .7, noise(w * .8 + 40.) * .7 + noise(w * 2.6) * .3);
         col = mix(col, vec3(.17, .29, .07) * (.75 + .5 * noise(w * 11.)), moss * .7);
         float litter = smoothstep(.52, .68, noise(w * .55 + 60.) * .65 + noise(w * 2.1 + 3.) * .35);
-        vec2 leaf = stones(w * 6.5);
+        vec2 leaf = litter > 0. ? stones(w * 6.5) : vec2(0.);
         col = mix(col, mix(vec3(.27, .24, .09), vec3(.42, .38, .15), leaf.y), litter * (.25 + .3 * smoothstep(.06, .2, leaf.x) * step(.5, leaf.y)));
         // Mud: dark, smooth and shiny where it's wettest
         float muddy = smoothstep(.3, .7, c.g);
@@ -109,12 +143,12 @@ export const JUNGLE_FLOOR = /* glsl */ `
         float onPath = smoothstep(.42, .62, c.r);
         float edge = smoothstep(.16, .4, c.r) * (1. - smoothstep(.62, .95, c.r));
         col = mix(col, sand * mix(vec3(.66, .59, .50), vec3(.90, .80, .67), big), onPath);
-        vec2 flag = stones(w * 1.25 + wobble * .25);
+        vec2 flag = c.r > .8 ? stones(w * 1.25 + wobble * .25) : vec2(0.);
         float isFlag = smoothstep(.09, .15, flag.x) * step(.5, flag.y) * smoothstep(.8, .95, c.r) * (1. - c.b);
         vec3 slab = mix(vec3(.40, .39, .33), vec3(.60, .57, .47), fract(flag.y * 7.)) * (.86 + .26 * noise(w * 8.));
         col *= 1. - .3 * smoothstep(.02, .09, flag.x) * (1. - smoothstep(.09, .15, flag.x)) * step(.5, flag.y) * smoothstep(.8, .95, c.r) * (1. - c.b);
         col = mix(col, slab, isFlag);
-        vec2 pebble = stones(w * 4.6);
+        vec2 pebble = edge > 0. ? stones(w * 4.6) : vec2(0.);
         float isPebble = smoothstep(.1, .24, pebble.x) * step(.35, pebble.y) * smoothstep(.35, .7, edge);
         col *= 1. - .3 * edge * (1. - isPebble);
         col = mix(col, mix(vec3(.33, .34, .27), vec3(.60, .58, .47), pebble.y), isPebble);
@@ -137,7 +171,8 @@ export const JUNGLE_FLOOR = /* glsl */ `
 export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: THREE.Texture, paint = COASTLAND): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCover: { value: cover }, uGrass: { value: grass }, uSand: { value: sand }, uTime: clock });
+    looked ??= { uCorners: { value: chances((x, y) => [chance(x, y), chance(x + 1, y), chance(x, y + 1), chance(x + 1, y + 1)]) }, uStones: { value: chances((x, y) => [chance(x, y), chance(x + 17, y + 17), chance(x + 5, y + 5), 1]) } };
+    Object.assign(s.uniforms, looked, { uCover: { value: cover }, uGrass: { value: grass }, uSand: { value: sand }, uTime: clock });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
@@ -149,19 +184,7 @@ export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: T
         uniform float uTime;
         varying vec3 vAt;
         float wetness;
-        ${NOISE}
-        // Rounded stones: x = how far inside a stone, y = a number for that stone.
-        vec2 stones(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          float a = 9., b = 9., id = 0.;
-          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(x, y);
-            vec2 o = g + .5 + .38 * (vec2(hash(i + g), hash(i + g + 17.)) * 2. - 1.) - f;
-            float d = dot(o, o);
-            if (d < a) { b = a; a = d; id = hash(i + g + 5.); } else if (d < b) b = d;
-          }
-          return vec2(sqrt(b) - sqrt(a), id);
-        }`,
+        ${LOOKED_UP}`,
       )
       .replace(
         '#include <map_fragment>',

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Copies } from './copies';
 import type { ModelLoader } from '../ModelLoader';
 import type { Ground } from './Ground';
 import type { Spot, Tools } from './kit';
@@ -91,7 +92,7 @@ export function makeTools<N extends string>(ground: Ground, kit: Record<N, THREE
   const windy = new Map<THREE.Material, THREE.Material>();
   const batch = (n: N, spots: Spot[], wind: number, shadow: boolean) => {
     kit[n].updateMatrixWorld(true);
-    const parts: { from: THREE.Mesh; all: THREE.InstancedMesh }[] = [];
+    const parts: { from: THREE.Mesh; all: Copies }[] = [];
     kit[n].traverse((o) => {
       const src = o as THREE.Mesh;
       if (!src.isMesh) return;
@@ -106,7 +107,7 @@ export function makeTools<N extends string>(ground: Ground, kit: Record<N, THREE
         if (!windy.has(mat)) windy.set(mat, Object.assign(sway(mat.clone(), wind), { side: THREE.DoubleSide }));
         mat = windy.get(mat)!;
       }
-      const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+      const mesh = new Copies(geo, mat, spots.length);
       const q = new THREE.Quaternion();
       const e = new THREE.Euler();
       const size = new THREE.Vector3();
@@ -117,8 +118,7 @@ export function makeTools<N extends string>(ground: Ground, kit: Record<N, THREE
       });
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      group.add(mesh);
+      group.add(mesh.ready());
       parts.push({ from: src, all: mesh });
     });
     spots.forEach((s, i) => {

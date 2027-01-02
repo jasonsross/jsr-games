@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Copies } from './copies';
 
 const CELL = 0.2;
 /** How solid something still looks while you're behind it. */
@@ -163,32 +164,23 @@ export class SeeThrough {
   }
 
   /** One of many copies drawn together. `parts` are the model's meshes, each with all its copies. */
-  copies(name: string, model: THREE.Object3D, parts: { from: THREE.Mesh; all: THREE.InstancedMesh }[], i: number, place: THREE.Matrix4): void {
+  copies(name: string, model: THREE.Object3D, parts: { from: THREE.Mesh; all: Copies }[], i: number, place: THREE.Matrix4): void {
     const box = new THREE.Box3().setFromObject(model).applyMatrix4(place);
     const extra: THREE.InstancedMesh[] = [];
     const lent: [THREE.BufferGeometry, THREE.BufferGeometry][] = [];
-    const put = (all: THREE.InstancedMesh, m: THREE.Matrix4) => {
-      all.setMatrixAt(i, m);
-      all.instanceMatrix.needsUpdate = true;
-    };
-    const home = parts.map(({ all }) => {
-      const m = new THREE.Matrix4();
-      all.getMatrixAt(i, m);
-      return m;
-    });
+    const home = parts.map(({ all }) => new THREE.Matrix4().fromArray(all.places, i * 16));
     this.add(name, () => parts.map((p) => p.from), () => new THREE.Matrix4(), box.getBoundingSphere(new THREE.Sphere()), box.max.y, () => place, (on) => {
       extra.splice(0).forEach((m) => (m.removeFromParent(), m.dispose()));
       lent.splice(0).forEach(([of, geo]) => this.spare.get(of)!.push(geo));
-      if (!on) return parts.forEach(({ all }, k) => put(all, home[k])), [];
+      if (!on) return parts.forEach(({ all }, k) => all.place(i, home[k])), [];
       return parts.map(({ all }, k) => {
-        put(all, new THREE.Matrix4().makeScale(0, 0, 0));
+        all.place(i, new THREE.Matrix4().makeScale(0, 0, 0));
         const [near, faint] = pair(all.material as THREE.Material);
         let geo = all.geometry;
-        const root = geo.attributes.aRoot;
-        if (root) {
+        if (geo.attributes.aRoot) {
           geo = this.borrow(all.geometry);
           lent.push([all.geometry, geo]);
-          geo.attributes.aRoot.setX(0, root.getX(i)).needsUpdate = true;
+          geo.attributes.aRoot.setX(0, all.root(i)).needsUpdate = true;
         }
         [near, faint].forEach((mat, step) => {
           const one = new THREE.InstancedMesh(geo, mat, 1);

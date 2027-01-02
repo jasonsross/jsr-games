@@ -29,8 +29,17 @@ export class SpeedDisplay {
   }
   show(on: boolean): void {
     this.el.hidden = !on;
+    if (!on) this.test = '';
     localStorage.setItem('zb2_speed', on ? '1' : '0');
     this.slowest = { fps: 999, at: '' };
+  }
+
+  /** The speed test's results stay up until the display is turned off and on again. */
+  private test = '';
+  result(costs: Record<string, number> | null): void {
+    this.show(true);
+    this.test = costs ? `<br>${Object.entries(costs).map(([k, ms]) => `${k}: ${ms.toFixed(1)} ms`).join('<br>')}` : '<br>testing…';
+    this.el.innerHTML = this.test.slice(4);
   }
 
   /** You can play. */
@@ -75,6 +84,6 @@ export class SpeedDisplay {
     const { render, memory } = this.renderer.info;
     const { width, height } = this.renderer.domElement;
     this.el.dataset.pace = fps >= 50 ? 'good' : fps >= 30 ? 'fair' : 'poor';
-    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>while running: ${this.late.n} late of ${this.late.of}${this.late.n ? `, worst ${Math.round(this.late.worst)} ms at ${this.late.at}` : ''}<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${this.loading()}<br>screen ${screen} Hz · ${width}×${height} · ${this.chip.replace(/</g, '')}`;
+    this.el.innerHTML = `<b>${fps}</b> pictures a second<br>longest wait ${worst} ms<br>while running: ${this.late.n} late of ${this.late.of}${this.late.n ? `, worst ${Math.round(this.late.worst)} ms at ${this.late.at}` : ''}<br>${this.slowest.at ? `slowest ${this.slowest.fps} at ${this.slowest.at}<br>` : ''}now at ${place}<br>${(render.triangles / 1e6).toFixed(2)}M triangles · ${render.calls} draws · ${memory.textures} textures<br>${this.loading()}<br>screen ${screen} Hz · ${width}×${height} · ${this.chip.replace(/</g, '')}${this.test}`;
   }
 }

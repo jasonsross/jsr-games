@@ -22,7 +22,7 @@ export default async function ({ run }) {
         points += a.count;
         add(a.count);
         for (let i = 0; i < a.count; i += 37) add(a.getX(i) + a.getY(i) * 2 + a.getZ(i) * 3);
-        if (o.instanceMatrix) for (const v of o.instanceMatrix.array) add(v);
+        if (o.instanceMatrix) for (const v of o.places ?? o.instanceMatrix.array) add(v);
       }
       all.push(h);
     });

@@ -61,6 +61,8 @@ export class Sun {
   private readonly y = new THREE.Vector3();
   private readonly z = new THREE.Vector3();
   private half = NEAR;
+  /** Leaves the moving shadows as they were, for the speed test. */
+  skip = false;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, color: string, strength: number, private readonly from: THREE.Vector3, halfX: number, halfZ: number) {
     renderer.shadowMap.enabled = true;
@@ -134,6 +136,7 @@ export class Sun {
 
   /** Every picture: the shadows of these, round `look`. Everything must know its place already (`updateMatrixWorld`). */
   drawMoving(look: THREE.Vector3, moving: THREE.Object3D[]): void {
+    if (this.skip) return;
     // Moves by whole dots of the shadow picture, or the edges of the shadows would crawl.
     const dot = (this.half * 2) / SIZE;
     const middle = this.moving.target.position.set(0, 0, 0);

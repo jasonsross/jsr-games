@@ -24,6 +24,7 @@ export interface HudEvents {
   map: () => void;
   next: () => void;
   speed: () => void;
+  speedTest: () => void;
   volume: (v: number) => void;
 }
 
@@ -70,7 +71,7 @@ export class LevelHud {
           <button class="btn plain" style="--size:72px" data-id="again" aria-label="Start again">${ICON.again}</button>
           <button class="btn plain" style="--size:72px" data-id="look" aria-label="Look around">${ICON.camera}</button></div>
           <label class="sound">${ICON.sound}<input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
-          <button class="grown" data-id="grown" aria-expanded="false">For grown-ups</button><div class="more off" data-id="more"><button class="text-btn lv-small" data-id="speed">Speed display</button><span data-id="links"></span></div></div></div>
+          <button class="grown" data-id="grown" aria-expanded="false">For grown-ups</button><div class="more off" data-id="more"><button class="text-btn lv-small" data-id="speed">Speed display</button><button class="text-btn" data-id="speedTest">Speed test</button><span data-id="links"></span></div></div></div>
         <div class="lv-win off" data-id="win"><button class="btn plain" style="--size:76px" data-id="again2" aria-label="Play again">${ICON.again}</button>
           <button class="btn" style="--size:124px" data-id="next" aria-label="Next"></button></div>
         <div class="lv-leaves" data-id="leaves"></div>
@@ -92,6 +93,7 @@ export class LevelHud {
     press(e.resume, () => on.pause(false));
     for (const b of [e.again, e.again2]) press(b, on.restart);
     press(e.speed, on.speed);
+    press(e.speedTest, on.speedTest);
     e.picker.addEventListener('pointerdown', (ev) => ev.target === e.picker && on.closePicker());
     // In the net, a tap anywhere helps: small hands don't have to find a button. The trick button already does by itself.
     addEventListener('pointerdown', (ev) => {

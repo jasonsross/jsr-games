@@ -7,6 +7,7 @@ import { nextAfter, win } from '../menu/progress';
 import '../ui.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
+import { OnScreen } from './copies';
 import { Game } from './Game';
 import { Ground } from './Ground';
 import { at, LEVEL, LEVEL_ID } from './layout';
@@ -18,6 +19,7 @@ import { Pace } from './pace';
 import { Sun } from './shadows';
 import { Sounds } from './Sounds';
 import { SpeedDisplay } from './SpeedDisplay';
+import { speedTest } from './speedTest';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
 /** Low enough for long, soft-edged afternoon shadows. */
@@ -124,6 +126,8 @@ async function start(): Promise<void> {
     sun.setWide(on);
   };
   let picking = false;
+  let testing = false;
+  const test = () => speedTest(renderer, scene, () => draw(), resize, sun);
   const setPicking = (on: boolean) => {
     if (on && (orbit.enabled || game.paused || game.won || game.team.length < 2)) return;
     picking = on;
@@ -159,6 +163,15 @@ async function start(): Promise<void> {
       game.paused = false;
     },
     speed: () => speed.show(!speed.on),
+    speedTest: async () => {
+      if (testing) return;
+      testing = true;
+      hud.setPaused(false);
+      speed.result(null);
+      speed.result(await test());
+      testing = false;
+      setPaused(false);
+    },
     map: () => leave(mapPage()),
     next: () => leave(mapPage(STOPS.some((s) => s.id === LEVEL_ID) ? LEVEL_ID : undefined)),
     volume: (v) => {
@@ -308,8 +321,11 @@ async function start(): Promise<void> {
       for (const p of a.parts) p.layers.toggle(0);
     }
   };
+  const onlySeen = new OnScreen(scene);
   const draw = (all = false) => {
     renderer.info.reset();
+    if (all) onlySeen.everything();
+    else onlySeen.update(camera);
     scene.updateMatrixWorld();
     if (!all) skipUnseen();
     sun.drawMoving(look, game.moving);
@@ -382,7 +398,7 @@ async function start(): Promise<void> {
   let drawn = false;
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
-  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => (id === 'penguin' ? game.guide.swimming : game.guide.walking), marker: () => marker, scenery, scene, camera, renderer, draw, allIn, auto: false, still: false } });
+  Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => (id === 'penguin' ? game.guide.swimming : game.guide.walking), marker: () => marker, scenery, scene, camera, renderer, draw, test, allIn, auto: false, still: false } });
   const pace = new Pace();
   renderer.setAnimationLoop((now) => {
     if (!pace.due(now)) return;
@@ -390,7 +406,7 @@ async function start(): Promise<void> {
     due = now;
     loader.settle();
     const { auto: held, still: waiting } = (window as unknown as { __LEVEL__: { auto: boolean; still: boolean } }).__LEVEL__;
-    if (waiting) return;
+    if (waiting || testing) return;
     const still = game.paused || picking;
     if (still && drawn) return speed.rest();
     if (!still && !held) frame(dt);
