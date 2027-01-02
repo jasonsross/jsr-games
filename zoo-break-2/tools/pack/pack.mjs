@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readGlb, writeGlb } from '../glb.mjs';
 import { MOST, SIZES, trim } from './trim.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -25,11 +26,13 @@ const CHARACTER = 1024;
 const QUALITY = { colour: 255, relief: 200 };
 
 const limit = (file) => SMALLER[path.basename(file, '.glb')] ?? (file.startsWith('characters/') ? CHARACTER : 4096);
-/** What a packed file's textures are made from. */
-const pictureprint = (file) =>
-  crypto.createHash('sha256').update(fs.readFileSync(path.join(from, file))).update(JSON.stringify([3, QUALITY, limit(file)])).digest('hex').slice(0, 16);
-/** What a packed file is made from: if this changes, pack it again. */
-export const fingerprint = (file) => pictureprint(file) + (SIZES[file] ? ` ${MOST}/${SIZES[file]}` : '');
+const hash = (...parts) => parts.reduce((h, p) => h.update(p), crypto.createHash('sha256')).digest('hex').slice(0, 16);
+const pictures = (glb) => (glb.json.images ?? []).map((i) => glb.json.bufferViews[i.bufferView]).map((v) => glb.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength));
+/** What a packed file is made from: first its pictures, then everything. If either changes, pack it again. */
+export const fingerprint = (file, folder = from) => {
+  const whole = path.join(folder, file);
+  return [hash(JSON.stringify([QUALITY, limit(file)]), ...pictures(readGlb(whole))), hash(JSON.stringify([6, SIZES[file] ? [MOST, SIZES[file]] : 0]), fs.readFileSync(whole))].join(' ');
+};
 
 /** `same`: only the shapes changed, so the textures that are there will do. Squeezing them takes nearly all the time. */
 async function packOne(file, same) {
@@ -45,6 +48,12 @@ async function packOne(file, same) {
   const dir = path.join(to, path.dirname(file));
   const doc = await io.read(path.join(from, file));
   if (SIZES[file]) await trim(doc, SIZES[file]);
+  // Notes on close-up patterns (src/level/closeUp.ts): 16 bits place them to about a millimetre. Models without any need none
+  for (const part of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    const note = part.getAttribute('_CLOSE');
+    if (note?.getArray().some(Boolean)) note.setArray(Int16Array.from(note.getArray(), (v) => Math.round(v * 32767))).setNormalized(true);
+    else if (note) part.setAttribute('_CLOSE', null);
+  }
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }));
   const glb = Buffer.from(await io.writeBinary(doc));
 
@@ -54,12 +63,11 @@ async function packOne(file, same) {
   const bin = glb.subarray(28 + jsonLength);
   const relief = new Set((json.materials ?? []).map((m) => json.textures?.[m.normalTexture?.index]).filter(Boolean).map(sourceOf));
   const plain = new Set((json.materials ?? []).map((m) => json.textures?.[m.pbrMetallicRoughness?.metallicRoughnessTexture?.index]).filter(Boolean).map(sourceOf));
-  const { readGlb, writeGlb } = await import('../glb.mjs');
   const old = same ? readGlb(path.join(dir, `${name}.glb`)).json.images : null;
-  const pictures = new Set();
+  const drawn = new Set();
   for (const [i, image] of (json.images ?? []).entries()) {
     const view = json.bufferViews[image.bufferView];
-    pictures.add(image.bufferView);
+    drawn.add(image.bufferView);
     if (old) {
       json.images[i] = old[i];
       continue;
@@ -89,7 +97,7 @@ async function packOne(file, same) {
   const pieces = [];
   let at = 0;
   json.bufferViews.forEach((view, i) => {
-    if (pictures.has(i)) return;
+    if (drawn.has(i)) return;
     const packed = view.extensions?.EXT_meshopt_compression;
     const place = packed ?? view;
     const start = place.byteOffset ?? 0;
@@ -131,7 +139,7 @@ if (process.argv[2] === '--worker') {
   todo.sort((a, b) => fs.statSync(path.join(from, b)).size - fs.statSync(path.join(from, a)).size);
   await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => {
     for (let file = todo.shift(); file; file = todo.shift()) {
-      const code = await new Promise((done) => spawn(process.execPath, [import.meta.filename, '--worker', file, ...(notes[file]?.startsWith(pictureprint(file)) && fs.existsSync(path.join(to, file)) ? ['same'] : [])], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
+      const code = await new Promise((done) => spawn(process.execPath, [import.meta.filename, '--worker', file, ...(notes[file]?.split(' ')[0] === fingerprint(file).split(' ')[0] && fs.existsSync(path.join(to, file)) ? ['same'] : [])], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
       if (code) failed = console.error(`${file} failed`) ?? true;
       else {
         notes[file] = fingerprint(file);

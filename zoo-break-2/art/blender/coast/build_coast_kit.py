@@ -38,7 +38,7 @@ from common import (
     set_smooth,
 )
 from optimize_glbs import compress_glb
-from relief import RENDER, add_relief, note_grain
+from relief import RENDER, add_relief, note_close_up, note_grain
 
 V = Vector
 LEVEL = json.loads((paths.ROOT / "art/levels/rocky-coast.json").read_text())
@@ -79,6 +79,8 @@ def finish(parts, name, size=512, samples=5, edge=38.0, tris=None, relief=None, 
             m.ratio = tris / count
             bpy.ops.object.modifier_apply(modifier=m.name)
     rough = [add_relief(slot.material, relief or {}) for slot in obj.material_slots if slot.material]
+    # Before the painting, which leaves one material for everything
+    note_close_up(obj, relief or {})
     if any(rough):
         # The relief is measured from the smoothed surface, so smooth it first.
         set_smooth(obj)

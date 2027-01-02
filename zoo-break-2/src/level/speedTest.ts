@@ -103,7 +103,7 @@ export async function speedTest({ renderer, scene, camera, draw, think, resize, 
   const shaded = new Set(meshes.filter((o) => o.receiveShadow));
 
   /** Changes every material, and puts it back. */
-  const all = <K extends 'side' | 'normalMap'>(key: K, to: THREE.MeshStandardMaterial[K]) => () => {
+  const all = <K extends 'side' | 'normalMap' | 'vertexColors'>(key: K, to: THREE.MeshStandardMaterial[K]) => () => {
     const was = [...new Set(meshes.map((o) => o.material as THREE.MeshStandardMaterial))].filter((m) => m[key]).map((m) => [m, m[key]] as const);
     const set = (m: THREE.MeshStandardMaterial, v: THREE.MeshStandardMaterial[K]) => {
       m[key] = v;
@@ -119,6 +119,7 @@ export async function speedTest({ renderer, scene, camera, draw, think, resize, 
     ['moving shadows wiped, none drawn', () => ((sun.none = true), () => (sun.none = false))],
     ['no insides of things', all('side', THREE.FrontSide)],
     ['no surface relief', all('normalMap', null)],
+    ['no close-up patterns', all('vertexColors', false)],
     ['shadows not looked up', () => (shade(false), () => shade(true))],
     ['no light or textures at all', plain(new THREE.MeshBasicMaterial({ color: '#8a8' }))],
     ['light, but no textures', plain(new THREE.MeshStandardMaterial({ color: '#8a8' }))],

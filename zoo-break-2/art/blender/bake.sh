@@ -10,8 +10,8 @@ logs="$here/../_bakes"; mkdir -p "$logs"
 i=0; pids=()
 for group in "$@"; do
   i=$((i + 1))
-  ( "${ZB2_PYTHON:-python3}" "$script" $group > "$logs/bake$i.log" 2>&1; code=$?
-    grep -hE "triangles,|Error|, line [0-9]+, in " "$logs/bake$i.log" | tail -14; exit $code ) &
+  ( "${ZB2_PYTHON:-python3}" "$script" $group > "$logs/$(basename "$script" .py)$i.log" 2>&1; code=$?
+    grep -hE "triangles,|Error|, line [0-9]+, in " "$logs/$(basename "$script" .py)$i.log" | tail -14; exit $code ) &
   pids+=($!)
   (( i % $(nproc) == 0 )) && wait "${pids[@]}"
 done

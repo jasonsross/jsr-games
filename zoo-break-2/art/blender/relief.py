@@ -29,6 +29,27 @@ RECIPES = {
     "FigBark": _BARK, "FernTrunk": ("bark", 0.03, 0.55), "Hay": ("needles", 0.04, 0.45), "Hide": ("stone", 0.012, 0.2), "Fur": ("fur", 0.008, 0.2),
     "Snow": ("snow", 0.015, 0.05), "Ice": ("ice", 0.02, 0.14),
 }
+# Close-up patterns, from one picture that all models share (patterns.py), drawn on top of each model's own. For each kind of relief:
+# the pattern, how strong it is (0 to 1), and how many metres it takes to repeat.
+PATTERNS = ("stone", "wood", "bark", "straw", "plaster", "tile", "leaves", "snow")
+CLOSE_UP = {
+    "stone": ("stone", 0.9, 2.6), "wood": ("wood", 0.9, 2.2), "planks": ("wood", 0.8, 2.2), "bark": ("bark", 0.75, 1.8), "needles": ("leaves", 0.5, 1.9),
+    "turf": ("leaves", 0.5, 2.0), "shingle": ("wood", 0.8, 1.8), "render": ("plaster", 0.9, 2.6), "rope": ("straw", 0.6, 1.2), "snow": ("snow", 0.9, 3.4), "ice": ("snow", 1.0, 2.4),
+}
+_LEAFY, _PAINT, _SMOOTH_WOOD = ("leaves", 0.55, 1.9), ("plaster", 0.9, 2.2), ("wood", 0.45, 2.0)
+# Materials whose close-up isn't what their relief suggests, or that have no relief
+CLOSE_UP_BY_NAME = {
+    **dict.fromkeys(("Trim", "Hull", "Door", "Lacquer"), _SMOOTH_WOOD),
+    **dict.fromkeys(("Thatch", "Hay"), ("straw", 0.9, 1.7)), "Net": ("straw", 0.5, 1.2), "Mat": ("straw", 0.6, 1.4),
+    **dict.fromkeys(("Tile", "Roof", "Slate"), ("tile", 0.9, 1.5)),
+    **dict.fromkeys(("Granite", "Sandstone", "Counter"), ("stone", 0.7, 2.0)), **dict.fromkeys(("Earth", "Soil"), ("stone", 0.6, 1.6)),
+    **dict.fromkeys(("Fig0", "Fig1", "Fig2", "FigCore", "Maple0", "Maple1", "Maple2", "MapleCore", "HedgeCore", "HedgeLeaf", "HedgeLit", "AzaleaCore", "AzaleaLeaf", "HeatherLeaf", "Lawn"), _LEAFY),
+    **dict.fromkeys(("Culm", "Cane", "Bar", "Slat", "Joint", "BananaStem", "Gunwale", "Stake", "Willow0", "Willow1", "Willow2"), _SMOOTH_WOOD),
+    **dict.fromkeys(("White", "Cream", "Navy", "Red", "Sky", "Orange", "Yellow", "Stripe", "Pot", "Tin", "Cloth", "Cloth0", "Cloth1"), _PAINT),
+    "Fur": None, "Hide": None,
+}
+# One number holds the pattern and its strength; places are shared out over this many repeats either way.
+REPEATS = 16
 # For the few models where a material means something else, such as a red wall.
 WALL, RENDER = ("planks", 0.02, 0.5), ("render", 0.012, 0.13)
 
@@ -45,8 +66,47 @@ def note_grain(parts) -> None:
         mid = at.mean(axis=0)
         axes = np.linalg.eigh(np.cov((at - mid).T))[1][:, ::-1]
         grain = (at - mid) @ axes + np.array([i * 3.7 % 29, 0, i * 1.3 % 17]) * (len(parts) > 1)
+        # The same again for the close-up patterns, near the middle of the pattern but not in step with other pieces
+        nudge = np.array([i * 0.377 % 1, i * 0.713 % 1, i * 0.191 % 1]) * 2.6
+        close = me.attributes.get("close") or me.attributes.new("close", "FLOAT_VECTOR", "POINT")
+        close.data.foreach_set("vector", ((at - mid) @ axes + nudge).astype(np.float32).ravel())
         note = me.attributes.get("grain") or me.attributes.new("grain", "FLOAT_VECTOR", "POINT")
         note.data.foreach_set("vector", grain.astype(np.float32).ravel())
+
+
+def note_close_up(obj, special: dict) -> None:
+    """Writes for every corner which close-up pattern it gets and where on it, for the game's shader (src/level/closeUp.ts)."""
+    me = obj.data
+    along = np.empty(len(me.vertices) * 3, np.float32)
+    me.attributes["close"].data.foreach_get("vector", along)
+    here = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", here)
+    along, here = along.reshape(-1, 3), here.reshape(-1, 3)
+    middle = (here.min(axis=0) + here.max(axis=0)) / 2
+    corner = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", corner)
+    which, sides = np.empty(len(me.polygons), np.int32), np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("material_index", which)
+    me.polygons.foreach_get("loop_total", sides)
+    which = np.repeat(which, sides)
+    out = np.zeros((len(corner), 4), np.float32)
+    for i, slot in enumerate(obj.material_slots):
+        name = slot.material.name.split(".")[0] if slot.material else ""
+        kind = (special.get(name) or RECIPES.get(name) or ("",))[0]
+        look = CLOSE_UP.get(kind) if name in special else CLOSE_UP_BY_NAME.get(name, CLOSE_UP.get(kind))
+        if not look:
+            continue
+        pattern, strength, size = look
+        mine = which == i
+        # Grain, bark and straw follow their own piece; the rest lies still in the model
+        at = (along if pattern in ("wood", "bark", "straw", "tile") and kind != "planks" else here - middle)[corner[mine]]
+        # Rows of tiles and shingles are longest across the roof, and water runs down it
+        if pattern == "tile" or kind == "shingle" or name == "Thatch":
+            at = at[:, (1, 0, 2)]
+        out[mine, :3] = np.clip(at / size / REPEATS, -1, 1)
+        out[mine, 3] = ((PATTERNS.index(pattern) + 1) * 16 + round(strength * 15)) / 256
+    me.attributes.new("_CLOSE", "FLOAT_COLOR", "CORNER").data.foreach_set("color", out.ravel())
+    assert out.any() or not any(CLOSE_UP.get((RECIPES.get(s.name.split(".")[0]) or ("",))[0]) for s in obj.material_slots), f"{obj.name} got no close-up patterns"
 
 
 def _height(nt, kind):

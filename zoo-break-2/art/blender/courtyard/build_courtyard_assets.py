@@ -102,6 +102,9 @@ def export_static_glb(obj: bpy.types.Object, filepath: str) -> None:
         export_materials="EXPORT",
         export_image_format="AUTO",
         export_yup=True,
+        # Notes for the game's shaders; their names start with an underscore
+        export_attributes=True,
+        export_vertex_color="NONE",
     )
 
 

@@ -3,6 +3,7 @@ import { Copies } from './copies';
 import type { ModelLoader } from '../ModelLoader';
 import type { Ground } from './Ground';
 import type { Spot, Tools } from './kit';
+import { loadCloseUp } from './closeUp';
 import { at, LEVEL } from './layout';
 import { sway } from './materials';
 import { SeeThrough } from './seeThrough';
@@ -27,7 +28,7 @@ export async function loadPictures(): Promise<Pictures> {
     t.anisotropy = 4;
     return t;
   };
-  const [grass, sand, waves, light] = await Promise.all([texture('grass'), texture('sand_paddock'), texture('water_waves', false), texture('water_light', false)]);
+  const [grass, sand, waves, light] = await Promise.all([texture('grass'), texture('sand_paddock'), texture('water_waves', false), texture('water_light', false), loadCloseUp()]);
   return { grass, sand, waves, light };
 }
 

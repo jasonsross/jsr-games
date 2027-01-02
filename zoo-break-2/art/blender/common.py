@@ -7,11 +7,13 @@ helpers, and studio preview rendering.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import bpy
+import numpy as np
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
@@ -762,46 +764,64 @@ def bake_character_textures(
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
-    # Bake Diffuse Color (includes procedural AO, gradients, brush strokes, painted smile)
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-    scene.render.bake.use_pass_color = True
-    scene.render.bake.margin = 6
-    bpy.ops.object.bake(type="DIFFUSE")
+    # ZB2_KEEP_PICTURES=1: when only the shapes' notes changed, not colours, last time's pictures will do, if they were painted for
+    # this very layout (now and then Blender lays the same model out differently)
+    at = np.empty(len(obj.data.loops) * 2, np.float32)
+    obj.data.uv_layers.active.data.foreach_get("uv", at)
+    layout = hashlib.sha256(np.round(at * 500).astype(np.int32).tobytes()).hexdigest()
+    layout_file = os.path.join(output_dir, f"{prefix}_layout.txt")
+    images = [i for i in (img_albedo, img_rough, img_norm) if i]
+    paths = [os.path.join(output_dir, f"{i.name}.png") for i in images]
+    keep = os.environ.get("ZB2_KEEP_PICTURES") and all(os.path.exists(p) for p in (*paths, layout_file)) and open(layout_file).read() == layout
+    with open(layout_file, "w") as f:
+        f.write(layout)
+    if keep:
+        for i, p in zip(images, paths):
+            i.source, i.filepath_raw, i.file_format = "FILE", p, "PNG"
+            i.reload()
+            i.pack()
 
-    albedo_path = os.path.join(output_dir, f"{prefix}_albedo.png")
-    img_albedo.filepath_raw = albedo_path
-    img_albedo.file_format = "PNG"
-    img_albedo.save()
-    img_albedo.pack()
+    if not keep:
+        # Bake Diffuse Color (includes procedural AO, gradients, brush strokes, painted smile)
+        scene.render.bake.use_pass_direct = False
+        scene.render.bake.use_pass_indirect = False
+        scene.render.bake.use_pass_color = True
+        scene.render.bake.margin = 6
+        bpy.ops.object.bake(type="DIFFUSE")
 
-    # Bake Roughness (deterministic — only needs 2 samples for antialiasing!)
-    scene.cycles.samples = 2
-    scene.cycles.use_adaptive_sampling = False
-    for nt, tex in target_nodes:
-        tex.image = img_rough
-        nt.nodes.active = tex
-    bpy.ops.object.bake(type="ROUGHNESS")
+        albedo_path = os.path.join(output_dir, f"{prefix}_albedo.png")
+        img_albedo.filepath_raw = albedo_path
+        img_albedo.file_format = "PNG"
+        img_albedo.save()
+        img_albedo.pack()
 
-    rough_path = os.path.join(output_dir, f"{prefix}_roughness.png")
-    img_rough.filepath_raw = rough_path
-    img_rough.file_format = "PNG"
-    img_rough.save()
-    img_rough.pack()
-
-    # Optional Tangent-Space Normal bake for plush combed fur micro-relief (deterministic — 2 samples!)
-    if bake_normal and img_norm is not None:
+        # Bake Roughness (deterministic — only needs 2 samples for antialiasing!)
         scene.cycles.samples = 2
+        scene.cycles.use_adaptive_sampling = False
         for nt, tex in target_nodes:
-            tex.image = img_norm
+            tex.image = img_rough
             nt.nodes.active = tex
-        scene.render.bake.normal_space = "TANGENT"
-        bpy.ops.object.bake(type="NORMAL")
-        norm_path = os.path.join(output_dir, f"{prefix}_normal.png")
-        img_norm.filepath_raw = norm_path
-        img_norm.file_format = "PNG"
-        img_norm.save()
-        img_norm.pack()
+        bpy.ops.object.bake(type="ROUGHNESS")
+
+        rough_path = os.path.join(output_dir, f"{prefix}_roughness.png")
+        img_rough.filepath_raw = rough_path
+        img_rough.file_format = "PNG"
+        img_rough.save()
+        img_rough.pack()
+
+        # Optional Tangent-Space Normal bake for plush combed fur micro-relief (deterministic — 2 samples!)
+        if bake_normal and img_norm is not None:
+            scene.cycles.samples = 2
+            for nt, tex in target_nodes:
+                tex.image = img_norm
+                nt.nodes.active = tex
+            scene.render.bake.normal_space = "TANGENT"
+            bpy.ops.object.bake(type="NORMAL")
+            norm_path = os.path.join(output_dir, f"{prefix}_normal.png")
+            img_norm.filepath_raw = norm_path
+            img_norm.file_format = "PNG"
+            img_norm.save()
+            img_norm.pack()
 
     # Clean up temporary bake nodes
     for nt, tex in target_nodes:

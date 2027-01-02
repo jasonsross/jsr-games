@@ -122,6 +122,7 @@ Use steps 1–3, then set scale and ground contact in Blender and finish with st
 
 - **Shapes and movements** are rounded to what the eye can see and compressed (meshopt).
 - **Triangles too small to see** are left out (`tools/pack/trim.mjs`): a surface may move by 10 mm at most in the level, and a dot on an upright phone is about 14 mm. Chosen after comparing 0, 5 and 10 mm side by side. `art/models` keeps every triangle. `art/sizes.json` says how large each model is used; a model that isn't in it isn't trimmed, so run `npm run playtest sizes` for each new level, then pack.
+- **Only the notes changed?** If you only change which close-up pattern a material gets, bake with `ZB2_KEEP_PICTURES=1`: it takes seconds, because last time's pictures in `art/_bakes` are used again. A model that Blender lays out differently this time is painted anew by itself.
 - **Textures** become KTX2 files, which the graphics chip reads without unpacking: about a fifth of the memory, or less.
 - **Sizes:** characters' textures are 1024. Things never seen large are listed in `SMALLER` in `tools/pack/pack.mjs`.
 - **Loading order:** `src/ModelLoader.ts` lets a level start once all shapes and the textures in view are in. The rest arrive nearest first; until then a thing shows its average colour.
