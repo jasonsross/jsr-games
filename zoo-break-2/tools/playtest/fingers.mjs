@@ -4,7 +4,7 @@ export default async function ({ page, url }) {
   let ok = true;
   for (const [name, width, height] of [['upright', 400, 730], ['on its side', 844, 390]]) {
     const phone = await page.context().browser().newPage({ viewport: { width, height }, hasTouch: true, isMobile: true });
-    await phone.goto(`${url}/rocky-coast.html`);
+    await phone.goto(`${url}/level.html?level=rocky-coast`);
     await phone.waitForFunction(() => window.__LEVEL__, null, { timeout: 45000 });
     await phone.evaluate(() => { const L = window.__LEVEL__; L.still = true; L.game.team = ['monkey', 'penguin']; L.game.hud.setAnimal('monkey', L.game.team); L.frame(1 / 60); });
     const touch = await phone.context().newCDPSession(phone);

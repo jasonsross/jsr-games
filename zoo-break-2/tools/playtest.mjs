@@ -16,6 +16,8 @@
 //   npm run playtest models lamp table     these models side by side
 //   npm run playtest motion otter Swim     four moments of one motion, from three sides
 //   add --finished or --blocks to choose the view, or --level=test-park for another level
+//   npm run playtest menus                the title, the map, winning a level and going on to the next
+//   npm run playtest pictures             makes the menus' pictures again from the models
 //   npm run playtest tour -- --level=test-park   any level: every key, then the gate
 //
 // Pictures go to art/_previews/playtest. Needs Playwright with Chromium (`npm i -g playwright`).
@@ -50,7 +52,7 @@ const shot = async (file) => {
 try {
   const script = await import(`./playtest/${name}.mjs`);
   if (script.needsLevel !== false) {
-    await page.goto(`${url}/${level ? `level.html?level=${level}${(view || script.view || '').replace('?', '&')}` : `rocky-coast.html${view || script.view || ''}`}`);
+    await page.goto(`${url}/level.html?level=${level ?? 'rocky-coast'}${(view || script.view || '').replace('?', '&')}`);
     await page.waitForFunction(() => window.__LEVEL__, null, { timeout: 40000 });
     await page.evaluate(async () => {
       const L = window.__LEVEL__;

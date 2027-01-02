@@ -543,8 +543,12 @@ export class Game {
     }
   }
 
+  /** Called once, when the gate is reached with every key. */
+  onWin = () => {};
+
   private win(): void {
     this.won = true;
+    this.onWin();
     this.sfx.creak();
     setTimeout(() => this.sfx.win(), 500);
     for (const k of this.keepers) k.hide();

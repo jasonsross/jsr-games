@@ -169,12 +169,6 @@ def rock_c():
     finish([chisel((1, 0.8, 0.5), 31, m=stone_mat(), detail=3)], "rock_c", size=512, tris=400)
 
 
-def wall_stones():
-    for i, (w, seed) in enumerate(((0.3, 41), (0.24, 47), (0.34, 53))):
-        clear_scene()
-        finish([chisel((w, 0.25, 0.2), seed, m=stone_mat(), detail=3, cuts=7)], f"wall_stone_{'abc'[i]}", size=256, tris=140)
-
-
 def crag():
     """The rock under the lighthouse: boulders stacked round its outline, flat on top, clear where the net hangs."""
     rng = random.Random(6)
@@ -420,28 +414,6 @@ def boat():
 
 def props():
     rng = random.Random(3)
-    w = wood_mat()
-    frame = wood_mat("Frame", "#8A6746")
-    parts = [box((0, 0, 0.44), (0.86, 0.86, 0.8), mat("Inside", "#5A4028", "#2C1C10"))]
-    for z in range(4):
-        for a in range(4):
-            parts.append(box(V((0, -0.44, 0.14 + z * 0.205)) @ Euler((0, 0, a * math.pi / 2)).to_matrix().inverted(), (0.84, 0.05, 0.175), w, (0, rng.uniform(-0.01, 0.01), a * math.pi / 2), 0.012))
-    for x in (-0.44, 0.44):
-        for y in (-0.44, 0.44):
-            parts.append(box((x, y, 0.45), (0.13, 0.13, 0.92), frame))
-    for i in range(4):
-        parts.append(box((-0.33 + i * 0.22, 0, 0.88), (0.2, 0.95, 0.05), w, bevel=0.012))
-    finish(parts, "crate", size=512)
-
-    clear_scene()
-    w = wood_mat("Stave", "#A0774C")
-    iron = mat("Iron", "#4A4E52", "#22262A", "#7A8288", roughness=0.5)
-    parts = [turn([(0.3, 0), (0.36, 0.2), (0.385, 0.42), (0.36, 0.64), (0.3, 0.84), (0.26, 0.84), (0.25, 0.79)], w, 20)]
-    for z, r in ((0.1, 0.335), (0.27, 0.377), (0.57, 0.377), (0.74, 0.335)):
-        parts.append(turn([(r, z), (r + 0.018, z + 0.01), (r + 0.018, z + 0.06), (r, z + 0.07)], iron, 20))
-    finish(parts, "barrel", size=512)
-
-    clear_scene()
     red = paint_mat("Red", "#DD4130", "#7C1C17", "#F58468")
     white = paint_mat("White", "#F3ECDC", "#A99E8C", "#FFFDF5")
     iron = mat("Iron", "#4A4E52", "#22262A", "#7A8288")
@@ -813,7 +785,7 @@ def penguin_props():
     finish(parts, "penguin_sign", size=512)
 
 
-ALL = [rock_a, rock_b, rock_c, wall_stones, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, beach, ice_ledges, ice_rocks, snow_rock, ice_slabs, snow_lumps, penguin_den, penguin_props]
+ALL = [rock_a, rock_b, rock_c, crag, lighthouse, dock, net, lever, boat, props, plank, post, plants, beach, ice_ledges, ice_rocks, snow_rock, ice_slabs, snow_lumps, penguin_den, penguin_props]
 
 if __name__ == "__main__":
     paths.COAST.mkdir(parents=True, exist_ok=True)

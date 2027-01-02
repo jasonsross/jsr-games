@@ -82,13 +82,14 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 | `src/level/blocks.ts` | The level in plain shapes |
 | `src/level/kitTools.ts` | Shared by all finished levels: fetching models, placing one or many, hanging keys |
 | `src/level/bambooFinished.ts` | Bamboo Jungle in finished art, with `bambooKit.ts` (its models), `bambooLand.ts` (plants), `bambooEdge.ts` (walls, gate, forest outside), `bambooHomes.ts` (what keeps each animal in) and `bambooAnimals.ts` |
-| `src/level/finished.ts` | Rocky Coast in finished art. It calls the five files below |
+| `src/level/finished.ts` | Rocky Coast in finished art. It calls the files below, and `coastEdges.ts` (what keeps each animal in) |
 | `src/level/landscape.ts` | Plants: which grow in which area |
 | `src/level/parkEdge.ts` | Outer wall, gates, houses, the country outside |
 | `src/level/penguinHome.ts`, `otterHome.ts`, `cove.ts` | One file for each enclosure |
 | `src/level/seeThrough.ts` | Fades whatever hides the player |
 | `src/level/watchers.ts`, `coastAnimals.ts` | How the animals move and cheer; which live on Rocky Coast, and where |
 | `src/level/looks.ts` | Each level's animals, finished art and mood (sky, sunlight, mist) |
+| `src/menu/` | Title, map, which levels are open. `campaign.ts` is the list of levels |
 | `src/level/materials.ts`, `surface.ts` | Ground, water, wind, snow |
 | `art/blender/coast/`, `jungle/` | Scripts that make each level's models. `build_jungle_animals.py` also makes animals that walk, by rule |
 
@@ -98,7 +99,8 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 1. Write `art/levels/<name>.json`. `test-park.json` is the smallest example; `LevelFile` in `layout.ts` lists everything a level can have, and most of it can be left out (water, crossings, rocks to climb, a rescue).
 2. Add it to `LEVELS` in `layout.ts`. It can be played straight away in plain shapes: `level.html?level=<name>`.
 3. Later, give it its animals and finished art in `looks.ts`. Its ground is one piece of shader text, like `JUNGLE_FLOOR` in `materials.ts`. Each part of the map gets its own plants (`ZONES` in `bambooLand.ts`), and trees too tall for their spot are swapped for lower ones by rule.
-4. `npm run playtest tour -- --level=<name>` plays any level the monkey can finish alone. `--level` works with the other tools too, except those that follow Rocky Coast's own route.
+4. When it's ready for players, mark it `ready` in `src/menu/campaign.ts`: it comes out from under its clouds on the map, and the level before leads on to it. Improve its island in `tools/playtest/pictures.mjs` with the level's own models, and make the picture again.
+5. `npm run playtest tour -- --level=<name>` plays any level the monkey can finish alone. `--level` works with the other tools too, except those that follow Rocky Coast's own route.
 
 Only the penguin can be rescued so far. Level 3's elephant will need its own trick and its own lever scene. `npm run playtest load` shows how much there is to draw: stay near Rocky Coast's 1.8 million triangles and 310 draws. Before and after tidying shared code, run `npm run playtest fingerprint`: if the line is the same, nothing in the level moved.
 
@@ -111,7 +113,7 @@ Only the penguin can be rescued so far. Level 3's elephant will need its own tri
 - **Pack:** after baking, `npm run pack`, or the game still shows the old model (see PIPELINE.md).
 - **Random patterns in shaders:** use `NOISE` from `materials.ts`. Hashes made from fractions draw straight lines on phone chips.
 - **Smoothness:** whatever the graphics chip meets for the first time makes the picture stick, so everything is drawn once before the level starts (`main.ts`). After adding anything that appears later, run `npm run playtest hitches`. Anything that glides must move the same amount however long a picture took (see `trail` in `main.ts`).
-- **The marker** (`Guide.ts`, `pointer.ts`) is only ever over the thing, if you can see it, or beside the animal, pointing the way to walk round whatever is between. Nothing else, and never the straight line through a wall. Where this animal can't go on (ropes, water), a picture of the one who can stays up for as long as you stand there. `npm run playtest follow` plays a whole level by the marker and pictures alone: every level must pass it.
+- **The marker** (`Guide.ts` says what's next, `pointer.ts` where it goes) sits at the edge of the screen. Where this animal can't go on (ropes, water), a picture of the one who can stays up for as long as you stand there. `npm run playtest follow` plays a whole level that way, and checks that the marker never covers a button: every level must pass it.
 - **Buttons:** children hold the stick and press with the other hand, so every button uses `press` in `LevelHud.ts`, never `onclick`. Check with `npm run playtest fingers`.
 - **A rescue hands over control:** the camera follows the freed animal out of its gate, and from there you are that animal. It never vanishes. Keepers go to the far end of their rounds first.
 - **Sounds:** few and simple: key, lever, gate, win, splash, swimming, net, caught, wriggling free, slipping, and one "uh-oh" when a keeper sees you. All are made in `Sounds.ts`; hear them in `sounds.html`. No voices, footsteps, music or background. Claude can't hear, so it never hunts for or invents voices: the user picks a recording and Claude puts it in.
@@ -133,9 +135,10 @@ npm run playtest stroll       every stopping place can be reached
 npm run playtest hidden       what hides the player
 npm run playtest look 30,8    pictures, to look at properly
 npm run playtest phone        a phone-sized screen
+npm run playtest menus        title, map, winning, on to the next level
 ```
 
-Also open `?blocks`, and read the speed display on a real phone (📊 in the pause menu). Keep full detail until a phone shows it's too slow.
+Also open `?blocks`, and read the speed display on a real phone (pause menu, For grown-ups). Keep full detail until a phone shows it's too slow.
 
 ## Mistakes we've made
 
@@ -149,4 +152,6 @@ Also open `?blocks`, and read the speed display on a real phone (📊 in the pau
 | The player started hidden behind the entrance | Look at the first picture a player sees |
 | An otter on its back was a standing otter tipped over | Give each pose its own motion |
 | A tree was suggested in the middle of the ice bridge | Look at suggested places on the map before keeping them |
+| Put the game down for a second and a keeper had you | It pauses itself when the page is hidden |
+| A button covered what it was celebrating | Look at every menu on a phone-sized screen, both ways up |
 | Scripts lived outside the project | Anything used twice goes in `tools/` |

@@ -1,3 +1,4 @@
+import { ICON } from '../icons';
 import type { Area, Marker } from './pointer';
 import { ANIMAL_ROSTER, type AnimalId } from '../types';
 
@@ -5,7 +6,7 @@ import { ANIMAL_ROSTER, type AnimalId } from '../types';
 export const PICTURE = {
   lighthouse: '<svg viewBox="0 0 40 40"><path d="M14 36 17 14h6l3 22z" fill="#fff"/><path d="m16.400 18-.8 6h8.800l-.8-6zM15 29l-.9 7h11.800L25 29z" fill="#d9412f"/><path d="M17 8h6v6h-6z" fill="#ffd54a"/><path d="M15 8 20 3l5 5z" fill="#d9412f"/><path d="M27 10l9-4v9zM13 10 4 6v9z" fill="#ffd54a" opacity=".75"/></svg>',
   lever: '<svg viewBox="0 0 40 40"><path d="M6 28h28v7H6z" fill="#4a4640"/><path d="m19 28 8-17" stroke="#4a4640" stroke-width="4"/><circle cx="28" cy="9" r="6" fill="#e5482f"/></svg>',
-  key: '🔑',
+  key: ICON.key,
   gate: '<svg viewBox="0 0 40 40"><path d="M5 35V9h5v26zm25 0V9h5v26z" fill="#8a6a4b"/><path d="M12 35V16q8-9 16 0v19M16 35V13m4 22V11m4 24V13" fill="none" stroke="#f0b429" stroke-width="2.600"/></svg>',
 } as const;
 export type Picture = keyof typeof PICTURE | AnimalId;
@@ -19,6 +20,9 @@ export interface HudEvents {
   pause: (on: boolean) => void;
   restart: () => void;
   freeCamera: () => void;
+  /** Back to the map, and on from a level that's been won. */
+  map: () => void;
+  next: () => void;
   speed: () => void;
   volume: (v: number) => void;
 }
@@ -48,8 +52,8 @@ export class LevelHud {
       'beforeend',
       `<div class="lv off" data-id="all">
         <div class="lv-top"><div class="lv-pill" data-id="nets" aria-label="Times caught"><i></i><i></i><i></i></div><div class="lv-pill" data-id="key" aria-label="Keys"></div></div>
-        <button class="lv-round lv-pause" data-id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 40 40"><path d="M11 9h6v22h-6zM23 9h6v22h-6z" fill="#3a2a16"/></svg></button>
-        <button class="lv-round lv-free" data-id="free" aria-label="Free camera">🎥</button>
+        <button class="lv-round lv-pause" data-id="pauseBtn" aria-label="Pause">${ICON.pause}</button>
+        <button class="lv-round lv-free" data-id="free" aria-label="Back to the game">${ICON.close}</button>
         <div class="lv-help">Drag to turn · right-drag or two fingers to move · scroll or pinch to zoom</div>
         <div class="lv-goal" data-id="goal"><b data-id="goalArrow"></b><span data-id="goalPic"></span></div>
         <button class="lv-bubble off" data-id="bubble" aria-label="Switch animal"></button>
@@ -60,13 +64,15 @@ export class LevelHud {
         </div>
         <button class="lv-net off" data-id="net" aria-label="Wriggle free"><span>👆</span><div><i></i></div></button>
         <div class="lv-cover off" data-id="picker"><div class="lv-cards"></div></div>
-        <div class="lv-cover off" data-id="paused"><div class="lv-panel">
-          <button class="lv-big" data-id="resume" aria-label="Keep playing">▶</button>
-          <button class="lv-big" data-id="again" aria-label="Start again">↺</button>
-          <label>🔊 <input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
-          <button class="lv-small" data-id="speed">📊 Speed display</button>
-          <p data-id="links"></p></div></div>
-        <button class="lv-big lv-win off" data-id="again2" aria-label="Play again">↺</button>
+        <div class="lv-cover off" data-id="paused"><div class="panel" role="dialog" aria-label="Paused">
+          <button class="btn" style="--size:118px" data-id="resume" aria-label="Keep playing">${ICON.play}</button>
+          <div class="row"><button class="btn plain" style="--size:72px" data-id="toMap" aria-label="Back to the map">${ICON.map}</button>
+          <button class="btn plain" style="--size:72px" data-id="again" aria-label="Start again">${ICON.again}</button>
+          <button class="btn plain" style="--size:72px" data-id="look" aria-label="Look around">${ICON.camera}</button></div>
+          <label class="sound">${ICON.sound}<input type="range" min="0" max="100" data-id="volume" aria-label="Volume"></label>
+          <button class="grown" data-id="grown" aria-expanded="false">For grown-ups</button><div class="more off" data-id="more"><button class="text-btn lv-small" data-id="speed">Speed display</button><span data-id="links"></span></div></div></div>
+        <div class="lv-win off" data-id="win"><button class="btn plain" style="--size:76px" data-id="again2" aria-label="Play again">${ICON.again}</button>
+          <button class="btn" style="--size:124px" data-id="next" aria-label="Next"></button></div>
         <div class="lv-leaves" data-id="leaves"></div>
       </div>`,
     );
@@ -74,10 +80,14 @@ export class LevelHud {
     const e = this.el;
     press(e.ability, on.ability);
     press(e.swap, on.openPicker);
-    press(e.free, () => {
+    press(e.free, on.freeCamera);
+    press(e.look, () => {
+      on.pause(false);
       on.freeCamera();
-      e.free.blur();
     });
+    press(e.grown, () => e.grown.setAttribute('aria-expanded', String(!e.more.classList.toggle('off'))));
+    press(e.toMap, on.map);
+    press(e.next, on.next);
     press(e.pauseBtn, () => on.pause(true));
     press(e.resume, () => on.pause(false));
     for (const b of [e.again, e.again2]) press(b, on.restart);
@@ -127,13 +137,14 @@ export class LevelHud {
 
   private shown: [AnimalId, AnimalId[]] = ['monkey', ['monkey']];
 
-  ready(portraits: Record<'monkey' | 'penguin', string>, volume: number, links: string): void {
+  ready(portraits: Record<'monkey' | 'penguin', string>, volume: number, links: string, next: boolean): void {
     this.portraits = portraits;
     this.setAnimal(...this.shown);
     (this.el.volume as HTMLInputElement).value = String(volume * 100);
     this.el.links.innerHTML = links;
+    this.el.next.innerHTML = next ? ICON.play : ICON.map;
     show(this.el.all, true);
-    document.getElementById('loading-overlay')?.classList.remove('visible');
+    document.getElementById('curtain')?.classList.remove('visible');
   }
 
   private picture(p: Picture): string {
@@ -171,7 +182,7 @@ export class LevelHud {
   }
 
   setKeys(got: number, of: number): void {
-    this.el.key.innerHTML = Array.from({ length: of }, (_, i) => `<span${i < got ? ' class="got"' : ''}>🔑</span>`).join('');
+    this.el.key.innerHTML = Array.from({ length: of }, (_, i) => `<span${i < got ? ' class="got"' : ''}>${ICON.key}</span>`).join('');
     if (got) this.el.key.animate([{ scale: 1.25 }, { scale: 1 }], 500);
   }
 
@@ -241,8 +252,6 @@ export class LevelHud {
   /** Clears the screen for looking around. */
   setFree(on: boolean): void {
     this.el.all.classList.toggle('free', on);
-    this.el.free.setAttribute('aria-label', on ? 'Back to the game' : 'Free camera');
-    this.el.free.textContent = on ? '✕' : '🎥';
   }
 
   setPaused(on: boolean): void {
@@ -263,9 +272,9 @@ export class LevelHud {
     setTimeout(midway, 450);
   }
 
-  /** Nothing covers the celebration: every button goes, and after a while one comes up to play again. */
+  /** Nothing covers the celebration: every button goes, and after a while two come up: go on, or play again. */
   setWon(on: boolean): void {
     this.el.all.classList.toggle('won', on);
-    show(this.el.again2, on);
+    show(this.el.win, on);
   }
 }

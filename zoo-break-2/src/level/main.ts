@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ModelLoader } from '../ModelLoader';
 import { KEEPER_HEIGHT_M, loadRig, type AnimatedRig } from '../entities/CharacterController';
-import '../style.css';
+import { levelPage, mapPage, picture, STOPS } from '../menu/campaign';
+import { nextAfter, win } from '../menu/progress';
+import '../ui.css';
 import { ANIMAL_ROSTER } from '../types';
 import { buildBlocks } from './blocks';
 import { Game } from './Game';
@@ -72,7 +74,8 @@ async function start(): Promise<void> {
   const query = new URLSearchParams(location.search);
   const stroll = query.has('finished') || query.has('corner');
 
-  document.querySelector('#loading-overlay h1')!.textContent = LEVEL.name;
+  document.querySelector('#curtain h1')!.textContent = LEVEL.name;
+  (document.getElementById('place') as HTMLImageElement).src = picture(LEVEL_ID) ?? picture('monkey')!;
   document.title = `Zoo Break 2: ${LEVEL.name}`;
   const level = LOOKS[LEVEL_ID];
   const art = query.has('blocks') ? undefined : level?.art;
@@ -80,6 +83,7 @@ async function start(): Promise<void> {
   const loader = new ModelLoader(renderer, true);
   const load = (name: string, height: number) => loadRig(loader, `./models/characters/${name}.glb`, height);
   const fill = document.getElementById('loader-fill')!;
+  fill.innerHTML = `<img src="${picture('monkey')}" alt="">`;
   /** How far along each stage is, from 0 to 1, and how much of the bar it gets. */
   const stages = { rigs: 0, parts: 0, textures: 0 };
   const progress = (stage: keyof typeof stages, share: number) => {
@@ -132,6 +136,15 @@ async function start(): Promise<void> {
     game.paused = on;
     hud.setPaused(on);
   };
+  /** Off to another page, behind the curtain. */
+  const leave = (page: string) => {
+    document.getElementById('place')!.remove();
+    document.querySelectorAll('#curtain > *').forEach((e) => e.remove());
+    document.getElementById('curtain')!.classList.add('visible');
+    setTimeout(() => (location.href = page), 460);
+  };
+  // Back to this page by the back button: start it afresh rather than show the closed curtain
+  addEventListener('pageshow', (e) => e.persisted && location.reload());
   const hud = new LevelHud(root, {
     ability: () => (sfx.unlock(), !game.paused && !picking && game.act()),
     openPicker: () => (sfx.unlock(), setPicking(true)),
@@ -146,6 +159,8 @@ async function start(): Promise<void> {
       game.paused = false;
     },
     speed: () => speed.show(!speed.on),
+    map: () => leave(mapPage()),
+    next: () => leave(mapPage(STOPS.some((s) => s.id === LEVEL_ID) ? LEVEL_ID : undefined)),
     volume: (v) => {
       sfx.setSettings(v);
       localStorage.setItem('zb2_volume', String(v));
@@ -155,6 +170,7 @@ async function start(): Promise<void> {
   if (stroll) {
     hud.hideScore();
   }
+  game.onWin = () => win(LEVEL_ID);
   scene.add(game.group);
   const spot = new THREE.Vector3();
   game.inView = (p) => {
@@ -201,6 +217,8 @@ async function start(): Promise<void> {
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
+  // The phone is put down, or shows something else: wait for them to come back
+  document.addEventListener('visibilitychange', () => document.hidden && !orbit.enabled && !game.won && setPaused(true));
 
   const held = (...codes: string[]) => Number(codes.some((c) => keys.has(c)));
   const v = new THREE.Vector3();
@@ -269,7 +287,7 @@ async function start(): Promise<void> {
   const total = new Set(inView.flatMap((o) => loader.on(o))).size;
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
-  hud.ready(pictures, volume, `<a href="${location.pathname}${stroll ? '' : '?finished'}">${stroll ? 'Play the level' : 'Look round with no keepers'}</a> · <a href="./index.html">The old courtyard</a> · <a href="./viewer.html">All the models</a> · <a href="./sounds.html">All the sounds</a>`);
+  hud.ready(pictures, volume, `<a class="text-btn" href="${levelPage(LEVEL_ID)}${stroll ? '' : '&finished'}">${stroll ? 'Play the level' : 'No keepers'}</a>`, !!nextAfter(LEVEL_ID));
   // Places are worked out once for both the shadows and the picture.
   scene.matrixWorldAutoUpdate = false;
   renderer.info.autoReset = false;
@@ -384,5 +402,5 @@ async function start(): Promise<void> {
 
 start().catch((err) => {
   console.error(err);
-  document.querySelector('#loading-overlay .subtitle')!.textContent = `Something went wrong: ${err}`;
+  document.querySelector('#curtain .subtitle')!.textContent = `Something went wrong: ${err}`;
 });

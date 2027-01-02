@@ -3,9 +3,9 @@
 This is the master copy. The older `zoo-break-2-spec.md` in Drive is out of date.
 See also [PIPELINE.md](PIPELINE.md) (how assets are made) [ASSETS.md](ASSETS.md) (every model and its state) and [MOTIONS.md](MOTIONS.md) (every motion and the game event that uses it).
 
-**Now:** Rocky Coast is played in the realistic finish (`rocky-coast.html`). `?finished` is a stroll round it with no keepers; `?blocks` is the same game in plain shapes, kept for trying out layouts. Done, for review: every enclosure, the plants, houses, gates and outer wall. All have a free camera: the 🎥 button or C. The polish pass has started: what hides the player turns faint, otters float and swim properly, and 📊 in the pause menu shows the speed. Every building, rock, tree and wooden thing has surface relief, and phones get the same detail as computers. Models are packed for quick loading, and the level starts once everything in view is in. **Next:** check the speed on a real phone, then light, sound and small movements.
+**Now:** two levels, joined by a title, a map and saved progress (`index.html`). Both are in finished art. **Next:** play both on a real phone, then agree the brief for the Savanna (level 3).
 
-The courtyard prototype (`index.html`) still plays the older design (a squad that follows you, in the courtyard). Where it differs, this document is right.
+`courtyard.html` is the first prototype: an older design, with a squad that follows you. Where it differs, this document is right. It stays until level 6 has taken what it needs.
 
 ## The game
 
@@ -31,9 +31,9 @@ Each has one trick for keepers and one for the level. Keeper tricks are for defe
 
 | Animal | Keeper trick | Level trick | State |
 |---|---|---|---|
-| Monkey | Banana Peel: a keeper slips, falls and has to get back up | Climbs vines and rope nets | Climbing is new |
+| Monkey | Banana Peel: a keeper slips, falls and has to get back up | Climbs vines and rope nets | Playable |
 | Penguin | Belly Slide: quick dash | Swims | Playable |
-| Elephant | Charge: dizzies keepers | Smashes or pushes heavy things | Level trick is new |
+| Elephant | Charge: dizzies keepers | Smashes or pushes heavy things | Model ready; level trick to make |
 | Cheetah | Sprint: escapes chases | Decide with its level | Model ready |
 | Chameleon | Camo: brief stealth | Decide with its level | Model ready |
 
@@ -49,7 +49,16 @@ Each has one trick for keepers and one for the level. Keeper tricks are for defe
 
 **Controls:** WASD or arrows, Space for ability, Tab to switch, Esc to pause. On touch: left joystick, right buttons of at least 48 px.
 
-**On screen:** keys, active animal and ability cooldown, times caught, pause and settings (volume, reduced motion, quality). Settings and progress save in the browser.
+**On screen:** times caught, keys, pause, the trick button, and the animal button once there are two. A see-through marker at the edge of the screen points straight at the next thing, and goes away once it's in view.
+
+**Menus** (`src/menu/`)
+- **Title:** one big play button. **Map:** the whole zoo as small islands along one path, with the monkey standing at the next level. Levels not built yet wait under clouds, each with the dark shape of whoever is to be freed there; once freed, they show in colour.
+- **Winning** a level leads back to the map, where the monkey walks on and the next level opens by itself.
+- **Pause:** carry on, map, start again, look around with a free camera, volume. The game pauses itself when the phone is put down or shows something else.
+- **For grown-ups:** open every level, start over (held for a moment), the test pages.
+- Which levels are won is kept in the browser. Where you were inside a level isn't.
+- The look: cream panels, honey-yellow main buttons, leaf green between places, the Grandstander typeface for names. Icons are drawn in `src/icons.ts`, never emoji, which differ from phone to phone. The islands, faces and title are made from the game's own models: `npm run playtest pictures`.
+- It can be added to a phone's home screen, and then fills it.
 
 ## Campaign
 
@@ -57,8 +66,8 @@ One zoo, crossed area by area towards the front gate. Each level is an area with
 
 | Level | Area | Rescue | Animals watching (*new model needed*) |
 |---|---|---|---|
-| 1 | Bamboo Jungle | None: learn to move, sneak, climb and use a key as the monkey | Panda, *red panda, peacock, rhino* |
-| 2 | Rocky Coast | Penguin | Otter, *sea lion, puffin* |
+| 1 | Bamboo Jungle | None: learn to move, sneak, climb and use a key as the monkey | Panda, red panda, peacock, rhino |
+| 2 | Rocky Coast | Penguin | Otter, sea lion, puffin |
 | 3 | Savanna | Elephant | Giraffe, flamingo, *zebra* |
 | 4 | Big Cat Canyon | Cheetah | Lion, *tiger, leopard* |
 | 5 | Tropical House, a big greenhouse | Chameleon | *Lemur, toucan, giant tortoise* |
@@ -69,53 +78,20 @@ New animals start as simple models made in Blender. Later we choose which deserv
 **Every level**
 - Feels like a real zoo: natural enclosure shapes first, with paths that loop around and sometimes through them, places to stop and look, and buildings such as a café.
 - Several ways round and no dead ends, but the same few steps whichever way you go.
-- One landmark in the middle as the first goal. The camera looks down, so it isn't always in view: a picture at the edge of the screen points to it.
+- One landmark in the middle as the first goal. The camera looks down, so it isn't always in view: the marker points to it.
 - One new idea per level. No optional collectibles for now; keys are needed to open the gate.
 
-### Level 2: Rocky Coast
-
-![Rocky Coast layout](levels/rocky-coast.jpg)
-
-A seaside harbour, 52 by 80 m, about twice the first version: grey rocks, sandy paths, rope, old boats and a red and white lighthouse.
-
-The gate needs four keys, one at each animal's home, so you see most of the map. They can be picked up in any order on each side of the water; a see-through marker at the edge of the screen points straight at the nearest one, and goes away once it's in view.
-
-1. Key by the penguins, on the west path.
-2. Key on the boardwalk over the otters.
-3. Climb the lighthouse net and pull the lever, which frees the penguin (monkey).
-4. Swim the wide harbour (penguin).
-5. Key on top of the puffin cliff (monkey).
-6. Key behind the sea lions, then the gate.
-
-Three ways up the far side: round the cliff, over the ice bridge, or round past the sea lions. The bridge is quickest but misses both keys. It is always open: one lever in the level. Length comes from space, paths, keepers and the walk round the keys. Six keepers, each on his own loop, three on each side of the water. Getting caught never loses a key.
-
-**What each enclosure needs.** They should look like a good zoo built them for that animal. The blocks set aside the space; the realism pass makes them real.
-
-| Animal | In the layout now | To add in the realism pass |
-|---|---|---|
-| Penguins | **Done:** stepped ice ledges with icicles, dark rock, snow drifts, a deep cold pool with broken ice, a den with pebbles, a glass viewing wall, a picture sign and a fish bucket; a colony of ten with a swimmer, a walker and a chick | |
-| Otters | **Done, for review:** a small waterfall into a pebbly stream with reeds, mossy logs and boulders, ferns, and a holt dug in under a tree stump. A family of eight: two lie back in the water, two swim | |
-| Puffins and sea lions | **Done, for review:** one cold cove. A small, steep cliff of split grey rock with grass, sea pinks and burrows on a shelf, a peak behind, and ledges over the water; grey shingle; a natural bridge of cracked sea ice floating on the water (never an arch or built bridge); most of the water for the sea lions, with flat rocks to lie on. Puffins dive off the cliff, sea lions swim laps | Netting under the ice, because sea lions can eat seabirds; kelp; seats for visitors |
-
-**Plants match the place, on every level.** Each level's trees, flowers and ground cover are ones that grow in its biome, and each part of the park has its own mix, so a child can tell where they are. Rocky Coast is a cold northern coast, just below the Arctic:
-
-| Part of the park | Trees | Below them |
-|---|---|---|
-| Entrance and café | Spruce, Scots pine | Heather, juniper, Arctic poppies |
-| Round the penguins | Spruce with snow on it | Snow blown over the wall, cotton grass |
-| Round the otters | Birch, young spruce | Ferns, poppies |
-| Harbour | Pines bent by the sea wind | Juniper, sea pinks, beach grass, driftwood |
-| Puffin cliff | Bent pines, young spruce | Heather, cotton grass |
-| Exit | Tall spruce, some birch | Ferns, poppies |
-
-The mix is in `src/level/landscape.ts`. **Gates** always open away from the animals or the park, with a clear path through to somewhere.
+Each level's brief: [Bamboo Jungle](levels/bamboo-jungle.md), [Rocky Coast](levels/rocky-coast.md).
 
 ## To decide later
 
 Noted, not agreed.
 
 - **Hiding in bushes.** A rough version is parked on the branch `claude/brave-pasteur-dpy7pf`. Bring it back if a later level needs it (monkey, penguin and chameleon fit; elephant doesn't).
-- **Opening clip.** How the monkey gets out, perhaps a door left unlatched at feeding time, shown in the game's own graphics and leading straight into Level 1.
+- **Opening.** Level 1 starts with the monkey's own gate left unlatched. A better breakout could come later.
+- **Voices.** The user will bring recordings. No music or background for now.
+- **Saving inside a level:** keys found so far are lost if you leave for the map. Add it if children are upset by that.
+- **Bigger team in later levels.** From level 3 on, levels should start with everyone freed so far. The code only knows the monkey and penguin yet.
 - **Running.** Should the player have a separate run that alerts keepers more easily? Current answer: no run button; bursts of speed come only from abilities. Revisit if chases feel too hard.
 
 ## The look
@@ -176,7 +152,9 @@ Every level goes through the five rounds in [LEVELS.md](LEVELS.md): brief, plain
 | | State |
 |---|---|
 | Prototype, asset checks, character motions | Done |
-| Rocky Coast (level 2) | In polish |
 | Code that can load more than one level | Done |
-| [Bamboo Jungle](levels/bamboo-jungle.md) (level 1) | Finished art, for review |
-| Levels 3 to 6 | Later |
+| [Bamboo Jungle](levels/bamboo-jungle.md) (level 1) | Finished art; to test on a phone |
+| [Rocky Coast](levels/rocky-coast.md) (level 2) | Finished art; to test on a phone |
+| Title, map, saved progress, pause menu | Done, for review |
+| Savanna (level 3) | Next: the brief |
+| Levels 4 to 6 | Later |

@@ -564,20 +564,6 @@
     "source": "coast/build_coast_kit.py"
   },
   {
-    "file": "coast/crate.glb",
-    "name": "Crate",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py"
-  },
-  {
-    "file": "coast/barrel.glb",
-    "name": "Barrel",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py"
-  },
-  {
     "file": "coast/rock_a.glb",
     "name": "Rock, wide",
     "group": "coast",
@@ -598,28 +584,6 @@
     "status": "keep",
     "source": "coast/build_coast_kit.py",
     "note": "Also pebbles"
-  },
-  {
-    "file": "coast/wall_stone_a.glb",
-    "name": "Wall stone 1",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py",
-    "note": "Enclosure walls are stacked from these three"
-  },
-  {
-    "file": "coast/wall_stone_b.glb",
-    "name": "Wall stone 2",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py"
-  },
-  {
-    "file": "coast/wall_stone_c.glb",
-    "name": "Wall stone 3",
-    "group": "coast",
-    "status": "keep",
-    "source": "coast/build_coast_kit.py"
   },
   {
     "file": "coast/grass.glb",

@@ -75,14 +75,9 @@ KB is what players download, packed. Raw files are in Drive `gamedev/zoobreak/as
 | Rowing boat | `boat.glb` | Keep | 1,805 | 131 | made in Blender | – |  |
 | Buoy | `buoy.glb` | Keep | 484 | 25 | made in Blender | – |  |
 | Lifebuoy | `lifebuoy.glb` | Keep | 856 | 43 | made in Blender | – |  |
-| Crate | `crate.glb` | Keep | 2,700 | 144 | made in Blender | – |  |
-| Barrel | `barrel.glb` | Keep | 900 | 102 | made in Blender | – |  |
 | Rock, wide | `rock_a.glb` | Keep | 1,400 | 157 | made in Blender | – |  |
 | Rock, tall | `rock_b.glb` | Keep | 1,600 | 167 | made in Blender | – |  |
 | Rock, small | `rock_c.glb` | Keep | 320 | 44 | made in Blender | – | Also pebbles |
-| Wall stone 1 | `wall_stone_a.glb` | Keep | 140 | 43 | made in Blender | – | Enclosure walls are stacked from these three |
-| Wall stone 2 | `wall_stone_b.glb` | Keep | 140 | 43 | made in Blender | – |  |
-| Wall stone 3 | `wall_stone_c.glb` | Keep | 140 | 45 | made in Blender | – |  |
 | Grass | `grass.glb` | Keep | 96 | 18 | made in Blender | – |  |
 | Beach grass | `marram.glb` | Keep | 156 | 22 | made in Blender | – |  |
 | Sea pinks | `thrift.glb` | Keep | 838 | 33 | made in Blender | – |  |

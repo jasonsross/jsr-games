@@ -1,10 +1,10 @@
 {
   "title": "Zoo Break 2",
-  "tagline": "Storybook 3D escape-squad courtyard prototype · Phase 0",
-  "description": "Option C storybook-stylized 3D stealth puzzle prototype built with headless Blender assets, custom Three.js water and foliage shaders, playable Monkey & Penguin squad switching, and a kid-friendly patrolling Zookeeper.",
+  "tagline": "Sneak the animals out of the zoo",
+  "description": "A gentle 3D storybook adventure for young children. Help a clever monkey tiptoe past the zookeepers, find the keys and free new friends, from a misty bamboo jungle to a snowy harbour. No reading needed.",
   "genre": "3D Stealth Adventure",
-  "controls": "WASD / Arrows · Space Ability · Tab Switch · Touch Controls",
-  "accent": "#d48a2c",
+  "controls": "Touch · WASD / Arrows, Space, Tab",
+  "accent": "#5d9148",
   "featured": true,
   "order": 0
 }
