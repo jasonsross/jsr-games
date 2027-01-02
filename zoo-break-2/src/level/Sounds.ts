@@ -17,6 +17,8 @@ export class Sounds {
   private hiss!: AudioBuffer;
   private volume = 0.7;
   private woken = 0;
+  /** The sound's own clock, when last looked at. */
+  private clock = { says: -1, at: 0 };
   setSettings(volume: number): void {
     this.volume = Math.max(0, Math.min(1, volume));
     if (this.ctx) this.out.gain.value = this.volume * LOUD;
@@ -30,10 +32,30 @@ export class Sounds {
       if (session) session.type = 'playback';
       this.use(new AudioContext());
     }
-    const live = this.ctx as AudioContext;
-    this.woken = performance.now();
+    let live = this.ctx as AudioContext;
+    const now = performance.now();
+    this.woken = now;
+    // iPhones sometimes come back from another app with sound that claims to run while its clock stands still: start afresh
+    if (live.state === 'running' && live.currentTime === this.clock.says && now - this.clock.at > 400) {
+      live.close().catch(() => {});
+      this.use((live = new AudioContext()));
+    }
+    if (live.currentTime !== this.clock.says) this.clock = { says: live.currentTime, at: now };
     // Besides "suspended", iPhones have "interrupted": after a call, or a visit to another app
     if (live.state !== 'running') live.resume?.().catch(() => {});
+  }
+
+  /** Back from another app: no touch needed, once there's been one. */
+  wake(): void {
+    if (this.ctx) this.unlock();
+  }
+
+  /** iPhones let a page make sound only after a proper tap, and a drag on the stick isn't one. Whether we still need it. */
+  async needsTap(): Promise<boolean> {
+    if (!('audioSession' in navigator)) return false;
+    this.unlock();
+    await new Promise((next) => setTimeout(next, 250));
+    return this.ctx?.state !== 'running';
   }
 
   /** For the speed display. */

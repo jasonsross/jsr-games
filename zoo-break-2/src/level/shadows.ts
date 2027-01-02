@@ -28,11 +28,16 @@ chunk.lights_fragment_begin = chunk.lights_fragment_begin.replace(
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 2
   if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
     float sun = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, 1., directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
-    directLight.color *= min(sun, getShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1., directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, vDirectionalShadowCoord[1]));
+    // Already in the shade: no need to look for more of it
+    if (sun > 0.) sun = min(sun, getShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize, 1., directionalLightShadows[1].shadowBias, directionalLightShadows[1].shadowRadius, vDirectionalShadowCoord[1]));
+    directLight.color *= sun;
   }
   #endif
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);`,
 );
+
+// There's nothing to mirror, but three.js works out how everything mirrors it all the same: nought, at some length.
+chunk.lights_fragment_end = chunk.lights_fragment_end.replace('#if defined( RE_IndirectSpecular )', '#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )');
 
 /** What stands still and throws a shadow is also on this layer. */
 const STILL = 3;

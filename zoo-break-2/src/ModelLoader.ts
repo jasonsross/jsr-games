@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import insides from './insides.json';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /** A texture's file, and the moment it's in. */
@@ -26,13 +27,16 @@ export class ModelLoader extends GLTFLoader {
     this.ktx = new KTX2Loader().setTranscoderPath('./libs/basis/').detectSupport(renderer);
     this.ktx.init();
     this.setMeshoptDecoder(MeshoptDecoder);
-    // Nothing here is metal, yet every dot of everything looked up how much of a metal it is.
     this.register(() => ({
-      name: 'zb2_no_metal',
+      name: 'zb2_nothing_unseen',
       afterRoot: async ({ scene }) =>
         scene.traverse((o) => {
           const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-          if (mat?.metalness === 0) mat.metalnessMap = null;
+          if (!mat) return;
+          // Nothing here is metal, yet every dot of everything looked up how much of a metal it is.
+          if (mat.metalness === 0) mat.metalnessMap = null;
+          // Insides that nobody ever sees: see tools/playtest/sides.mjs
+          if (((insides as Record<string, number>)[mat.name] ?? 100) <= 2) mat.side = THREE.FrontSide;
         }),
     }));
     // Takes the place of three's own plugin of this name, which would hold each model back until its textures are in.

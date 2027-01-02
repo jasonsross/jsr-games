@@ -17,6 +17,7 @@ import { LOOKS, moodOf } from './looks';
 import { markerAt, type Marker } from './pointer';
 import { Pace } from './pace';
 import { Sun } from './shadows';
+import { ICON } from '../icons';
 import { Sounds } from './Sounds';
 import { Poses } from './poses';
 import { SpeedDisplay } from './SpeedDisplay';
@@ -219,6 +220,7 @@ async function start(): Promise<void> {
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
+  document.addEventListener('visibilitychange', () => document.hidden || sfx.wake());
   // The phone is put down, or shows something else: wait for them to come back
   document.addEventListener('visibilitychange', () => document.hidden && !orbit.enabled && !game.won && setPaused(true));
 
@@ -289,7 +291,6 @@ async function start(): Promise<void> {
   const total = new Set(inView.flatMap((o) => loader.on(o))).size;
   let got = 0;
   await loader.textures(inView, () => progress('textures', ++got / total));
-  hud.ready(pictures, volume, `<a class="text-btn" href="${levelPage(LEVEL_ID)}${stroll ? '' : '&finished'}">${stroll ? 'Play the level' : 'No keepers'}</a>`, !!nextAfter(LEVEL_ID));
   // Places are worked out once for both the shadows and the picture.
   scene.matrixWorldAutoUpdate = false;
   renderer.info.autoReset = false;
@@ -344,8 +345,16 @@ async function start(): Promise<void> {
   for (const o of hidden) o.visible = false;
   undo();
   resize();
-  loader.paced = true;
   speed.ready();
+  if (!query.has('test') && (await sfx.needsTap())) {
+    const go = Object.assign(document.createElement('button'), { className: 'btn go', innerHTML: ICON.play });
+    go.setAttribute('aria-label', 'Play');
+    document.querySelector('#curtain .bar')!.replaceWith(go);
+    await new Promise((tapped) => go.addEventListener('click', tapped, { once: true }));
+    sfx.unlock();
+  }
+  hud.ready(pictures, volume, `<a class="text-btn" href="${levelPage(LEVEL_ID)}${stroll ? '' : '&finished'}">${stroll ? 'Play the level' : 'No keepers'}</a>`, !!nextAfter(LEVEL_ID));
+  loader.paced = true;
   const allIn = loader.textures(later.sort((a, b) => a.away - b.away).map((l) => l.o), undefined, 4).then(() => speed.allIn());
 
   /** Keys slide the free camera along the ground, faster from further away. */
