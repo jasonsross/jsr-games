@@ -63,6 +63,8 @@ export class Sun {
   private half = NEAR;
   /** Leaves the moving shadows as they were, for the speed test. */
   skip = false;
+  /** Wipes the moving shadows but draws none, for the speed test. */
+  none = false;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, color: string, strength: number, private readonly from: THREE.Vector3, halfX: number, halfZ: number) {
     renderer.shadowMap.enabled = true;
@@ -94,7 +96,6 @@ export class Sun {
     Object.assign(this.still.shadow.camera, { left: -edge.x, right: edge.x, top: edge.y, bottom: -edge.y, near: 1, far: edge.z * 2 + 10 });
     this.still.shadow.bias = -0.02 / (edge.z * 2 + 9);
     this.moving = light(SIZE, SIZE);
-    this.setWide(false);
 
     this.targets = [this.still, this.moving].map((l) => {
       const t = target(l.shadow.mapSize.x, l.shadow.mapSize.y);
@@ -107,11 +108,41 @@ export class Sun {
     this.stage.matrixWorldAutoUpdate = false;
   }
 
-  /** Free camera: moving shadows over the whole level, instead of sharper ones near the player. */
-  setWide(on: boolean): void {
-    this.half = on ? ALL : NEAR;
-    Object.assign(this.moving.shadow.camera, { left: -this.half, right: this.half, top: this.half, bottom: -this.half, near: 2, far: on ? 140 : 60 });
-    this.moving.shadow.bias = -0.02 / (on ? 138 : 58);
+  /** What `fit` was last worked out for. */
+  private fitted = { aspect: 0, back: 0, wide: false };
+
+  /**
+   * Moving shadows only where the camera sees, always equally sharp: on a phone held upright that's less than half of the
+   * square round the player. Free camera (`wide`): over the whole level, and so less sharp.
+   */
+  private fit(camera: THREE.PerspectiveCamera, look: THREE.Vector3, wide: boolean): void {
+    const back = camera.position.distanceTo(look);
+    const was = this.fitted;
+    if (was.wide === wide && (wide || (was.aspect === camera.aspect && back < was.back + 0.3))) return;
+    this.fitted = { aspect: camera.aspect, back, wide };
+    this.half = wide ? ALL : NEAR;
+    const all = this.half;
+    const dot = (all * 2) / SIZE;
+    const edge = { left: all, right: -all, bottom: all, top: -all };
+    const ray = new THREE.Vector3();
+    for (const x of [-1, 1])
+      for (const y of [-1, 1])
+        for (const high of [-1.5, 4]) {
+          ray.set(x, y, 0.5).unproject(camera).sub(camera.position).normalize();
+          const far = ray.y < -0.05 ? (high - camera.position.y) / ray.y : 80;
+          ray.multiplyScalar(Math.min(80, Math.max(0, far))).add(camera.position).sub(look);
+          const [a, b] = [ray.dot(this.x), ray.dot(this.y)];
+          Object.assign(edge, { left: Math.min(edge.left, a), right: Math.max(edge.right, a), bottom: Math.min(edge.bottom, b), top: Math.max(edge.top, b) });
+        }
+    // A little more, as the camera glides and things stick out; in whole blocks of dots
+    const block = dot * 32;
+    const out = (v: number) => (wide ? Math.sign(v) * all : THREE.MathUtils.clamp(Math.sign(v) * Math.ceil((Math.abs(v) + 0.6) / block) * block, -all, all));
+    if (wide) Object.assign(edge, { left: -1, right: 1, bottom: -1, top: 1 });
+    const { camera: eye, mapSize } = this.moving.shadow;
+    Object.assign(eye, { left: out(edge.left), right: out(edge.right), top: out(edge.top), bottom: out(edge.bottom), near: 2, far: wide ? 140 : 60 });
+    mapSize.set(Math.round((eye.right - eye.left) / dot), Math.round((eye.top - eye.bottom) / dot));
+    this.targets[1].setSize(mapSize.x, mapSize.y);
+    this.moving.shadow.bias = -0.02 / (wide ? 138 : 58);
   }
 
   private draw(l: THREE.DirectionalLight, into: THREE.WebGLRenderTarget, things: THREE.Object3D[]): void {
@@ -138,8 +169,9 @@ export class Sun {
   }
 
   /** Every picture: the shadows of these, round `look`. Everything must know its place already (`updateMatrixWorld`). */
-  drawMoving(look: THREE.Vector3, moving: THREE.Object3D[]): void {
+  drawMoving(look: THREE.Vector3, moving: THREE.Object3D[], camera: THREE.PerspectiveCamera, wide: boolean): void {
     if (this.skip) return;
+    this.fit(camera, look, wide);
     // Moves by whole dots of the shadow picture, or the edges of the shadows would crawl.
     const dot = (this.half * 2) / SIZE;
     const middle = this.moving.target.position.set(0, 0, 0);
@@ -148,6 +180,6 @@ export class Sun {
       middle.addScaledVector(this.z, look.dot(this.z));
     }
     this.moving.position.copy(middle).addScaledVector(this.from, this.half === NEAR ? 1 : 2.4);
-    this.draw(this.moving, this.targets[1], moving);
+    this.draw(this.moving, this.targets[1], this.none ? [] : moving);
   }
 }

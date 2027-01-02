@@ -26,6 +26,15 @@ export class ModelLoader extends GLTFLoader {
     this.ktx = new KTX2Loader().setTranscoderPath('./libs/basis/').detectSupport(renderer);
     this.ktx.init();
     this.setMeshoptDecoder(MeshoptDecoder);
+    // Nothing here is metal, yet every dot of everything looked up how much of a metal it is.
+    this.register(() => ({
+      name: 'zb2_no_metal',
+      afterRoot: async ({ scene }) =>
+        scene.traverse((o) => {
+          const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (mat?.metalness === 0) mat.metalnessMap = null;
+        }),
+    }));
     // Takes the place of three's own plugin of this name, which would hold each model back until its textures are in.
     this.register((parser: GLTFParser) => ({
       name: 'KHR_texture_basisu',

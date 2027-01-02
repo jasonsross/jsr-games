@@ -28,7 +28,7 @@ interface Stage {
   draw: () => void;
   think: () => void;
   resize: () => void;
-  sun: { skip: boolean };
+  sun: { skip: boolean; none: boolean };
   hud: HTMLElement;
 }
 
@@ -102,13 +102,26 @@ export async function speedTest({ renderer, scene, camera, draw, think, resize, 
   };
   const shaded = new Set(meshes.filter((o) => o.receiveShadow));
 
+  /** Changes every material, and puts it back. */
+  const all = <K extends 'side' | 'normalMap'>(key: K, to: THREE.MeshStandardMaterial[K]) => () => {
+    const was = [...new Set(meshes.map((o) => o.material as THREE.MeshStandardMaterial))].filter((m) => m[key]).map((m) => [m, m[key]] as const);
+    const set = (m: THREE.MeshStandardMaterial, v: THREE.MeshStandardMaterial[K]) => {
+      m[key] = v;
+      m.needsUpdate = true;
+    };
+    for (const [m] of was) set(m, to);
+    return () => was.forEach(([m, v]) => set(m, v));
+  };
+
   const tries: [string, () => () => void][] = [
     ...['ground', 'plants', 'walls, fences, stones', 'houses, signs, single things', 'animals and keepers', 'water and see-through things'].map((k): [string, () => () => void] => [`no ${k}`, hide((o) => kind(o) === k)]),
     ['moving shadows not redrawn', () => ((sun.skip = true), () => (sun.skip = false))],
+    ['moving shadows wiped, none drawn', () => ((sun.none = true), () => (sun.none = false))],
+    ['no insides of things', all('side', THREE.FrontSide)],
+    ['no surface relief', all('normalMap', null)],
     ['shadows not looked up', () => (shade(false), () => shade(true))],
     ['no light or textures at all', plain(new THREE.MeshBasicMaterial({ color: '#8a8' }))],
     ['light, but no textures', plain(new THREE.MeshStandardMaterial({ color: '#8a8' }))],
-    ['a quarter of the dots', size(0.5)],
     ['hardly any dots', size(0.05)],
     [
       'hardly any triangles',
@@ -131,7 +144,7 @@ export async function speedTest({ renderer, scene, camera, draw, think, resize, 
   await onScreen('as you play it', () => (think(), draw()));
   await onScreen('standing still', draw);
   hud.style.visibility = 'hidden';
-  await onScreen('without the buttons on top', draw);
+  await onScreen('without the buttons', draw);
   hud.style.visibility = '';
   await onScreen('nothing drawn', () => {});
 

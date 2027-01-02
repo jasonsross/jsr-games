@@ -26,35 +26,12 @@ const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
 /** Low enough for long, soft-edged afternoon shadows. */
 const SUN = new THREE.Vector3(-15, 18.5, 9.5);
 
-/** A picture of an animal, for the picker and bubbles. */
-function portrait(renderer: THREE.WebGLRenderer, rig: AnimatedRig): string {
-  const size = 256;
-  const s = new THREE.Scene();
-  s.add(new THREE.HemisphereLight('#ffffff', '#b9a98a', 2.4));
-  const sun = new THREE.DirectionalLight('#fff3da', 2.4);
-  sun.position.set(-2, 3, 4);
-  s.add(sun, rig.root);
-  rig.mixer.update(0.01);
-  rig.root.rotation.y = 0.35;
-  const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
-  cam.position.set(0, rig.height * 0.75, rig.height * 2.9);
-  cam.lookAt(0, rig.height * 0.52, 0);
-  const pixels = renderer.getPixelRatio();
-  renderer.setPixelRatio(1);
-  renderer.setSize(size, size, false);
-  renderer.setClearColor(0, 0);
-  renderer.render(s, cam);
-  const url = renderer.domElement.toDataURL();
-  renderer.setPixelRatio(pixels);
-  return url;
-}
-
 async function start(): Promise<void> {
   // For the speed display's download count: browsers only note the first 250 files otherwise.
   performance.setResourceTimingBufferSize(1000);
   const root = document.getElementById('app')!;
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -107,7 +84,7 @@ async function start(): Promise<void> {
   ] as const);
   // The peel isn't in the level until one is dropped, so nothing later would ask for its picture.
   await loader.textures([monkey.root, penguin.root, peel]);
-  const pictures = { monkey: portrait(renderer, monkey), penguin: portrait(renderer, penguin) };
+  const pictures = { monkey: picture('monkey')!, penguin: picture('penguin')! };
 
   const ground = new Ground();
   const scenery = parts ? (await parts)(ground) : buildBlocks(ground);
@@ -124,7 +101,6 @@ async function start(): Promise<void> {
       orbit.target.copy(look);
       orbit.update();
     }
-    sun.setWide(on);
   };
   let picking = false;
   let testing = false;
@@ -132,7 +108,7 @@ async function start(): Promise<void> {
     testing = true;
     const { hidden } = game;
     game.hidden = true;
-    const found = await speedTest({ renderer, scene, camera, draw: () => draw(), think: () => frame(1 / 60), resize, sun, hud: root }, tell);
+    const found = await speedTest({ renderer, scene, camera, draw: () => draw(), think: () => frame(1 / 60), resize, sun, hud: root.querySelector<HTMLElement>('.lv')! }, tell);
     game.hidden = hidden;
     testing = false;
     return found;
@@ -348,7 +324,7 @@ async function start(): Promise<void> {
       const back = Math.max(0, camera.position.distanceTo(orbit.enabled ? orbit.target : look) - CAMERA.length());
       Object.assign(scene.fog, { near: mood.mist[1] + back, far: mood.mist[2] + back });
     }
-    sun.drawMoving(look, game.moving);
+    sun.drawMoving(look, game.moving, camera, orbit.enabled);
     renderer.render(scene, camera);
   };
   // Draw everything there is once, now, very small: what the graphics chip meets for the first time makes it stop and think.

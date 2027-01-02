@@ -18,37 +18,45 @@ export const NOISE = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y);
   }`;
 /**
- * The same chances as `hash` above, worked out once and looked up. The ground asks for over a hundred of them for every dot
- * on the screen, which was too much for a phone to work out afresh. The pattern repeats after 256 squares.
+ * The same chances as `hash` above, worked out once and looked up: the ground asks for over a hundred of them for every dot on
+ * the screen. Red is for the square itself, green and blue for two others that `stones` needs. Repeats after 256 squares.
  */
-function chances(pick: (x: number, y: number) => number[]): THREE.DataTexture {
+function chances(): THREE.DataTexture {
+  const chance = (x: number, y: number) => (Math.imul(Math.imul(x, 1597334673) ^ Math.imul(y, 3812015801), 1597334673) >>> 8) / 16777216;
   const data = new Uint8Array(256 * 256 * 4);
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) data.set(pick(x < 128 ? x : x - 256, y < 128 ? y : y - 256).map((v) => Math.min(255, Math.round(v * 255))), (y * 256 + x) * 4);
+  for (let j = 0; j < 256; j++)
+    for (let i = 0; i < 256; i++) {
+      const x = i < 128 ? i : i - 256;
+      const y = j < 128 ? j : j - 256;
+      data.set([chance(x, y), chance(x + 17, y + 17), chance(x + 5, y + 5), 1].map((v) => Math.min(255, Math.round(v * 255))), (j * 256 + i) * 4);
+    }
   const t = new THREE.DataTexture(data, 256, 256);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
-const chance = (x: number, y: number) => (Math.imul(Math.imul(x, 1597334673) ^ Math.imul(y, 3812015801), 1597334673) >>> 8) / 16777216;
-let looked: { uCorners: { value: THREE.Texture }; uStones: { value: THREE.Texture } } | undefined;
+let looked: { uChance: { value: THREE.Texture } } | undefined;
+/** Written out nine times rather than as a loop: iPhones don't do that by themselves, and crawl through loops. */
+const NINE = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => `
+    c = texture2D(uChance, (i + vec2(${x + 0.5}, ${y + 0.5})) / 256.).xyz;
+    o = vec2(${(x + 0.12).toFixed(2)}, ${(y + 0.12).toFixed(2)}) + .76 * c.xy - f;
+    d = dot(o, o);
+    b = min(b, max(a, d));
+    id = d < a ? c.z : id;
+    a = min(a, d);`)).join('');
 const LOOKED_UP = /* glsl */ `
-  uniform sampler2D uCorners, uStones;
+  uniform sampler2D uChance;
+  // The graphics chip blends the four corners by itself
   float noise(vec2 p) {
     vec2 i = floor(p), f = p - i;
-    f = f * f * (3. - 2. * f);
-    vec4 c = texelFetch(uCorners, ivec2(i) & 255, 0);
-    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+    return texture2D(uChance, (i + .5 + f * f * (3. - 2. * f)) / 256.).x;
   }
   // Rounded stones: x = how far inside a stone, y = a number for that stone.
   vec2 stones(vec2 p) {
-    vec2 i = floor(p), f = p - i;
-    float a = 9., b = 9., id = 0.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 g = vec2(x, y);
-      vec3 c = texelFetch(uStones, ivec2(i + g) & 255, 0).xyz;
-      vec2 o = g + .5 + .38 * (c.xy * 2. - 1.) - f;
-      float d = dot(o, o);
-      if (d < a) { b = a; a = d; id = c.z; } else if (d < b) b = d;
-    }
+    vec2 i = floor(p), f = p - i, o;
+    float a = 9., b = 9., id = 0., d;
+    vec3 c;${NINE}
     return vec2(sqrt(b) - sqrt(a), id);
   }`;
 /** Beaches beyond this line (towards the gate) are grey shingle, not sand. */
@@ -171,7 +179,7 @@ export const JUNGLE_FLOOR = /* glsl */ `
 export function landMaterial(cover: THREE.Texture, grass: THREE.Texture, sand: THREE.Texture, paint = COASTLAND): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   mat.onBeforeCompile = (s) => {
-    looked ??= { uCorners: { value: chances((x, y) => [chance(x, y), chance(x + 1, y), chance(x, y + 1), chance(x + 1, y + 1)]) }, uStones: { value: chances((x, y) => [chance(x, y), chance(x + 17, y + 17), chance(x + 5, y + 5), 1]) } };
+    looked ??= { uChance: { value: chances() } };
     Object.assign(s.uniforms, looked, { uCover: { value: cover }, uGrass: { value: grass }, uSand: { value: sand }, uTime: clock });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')

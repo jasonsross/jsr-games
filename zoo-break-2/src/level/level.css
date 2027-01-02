@@ -45,9 +45,9 @@
 .lv-win { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 22px; pointer-events: auto; animation: lv-up .5s 4s cubic-bezier(.3, 1.6, .5, 1) backwards; }
 @media (orientation: landscape) { .lv-win { left: auto; right: max(24px, env(safe-area-inset-right)); translate: 0 0 !important; } }
 @keyframes lv-up { from { transform: translateY(200px); visibility: hidden; } }
-.lv-leaves { position: absolute; inset: 0; background: #5d9148; clip-path: circle(0 at 50% 50%); }
+.lv-leaves { visibility: hidden; position: absolute; inset: 0; background: #5d9148; clip-path: circle(0 at 50% 50%); }
 .lv-leaves.go { animation: lv-sweep 1s ease-in-out; }
-@keyframes lv-sweep { 0%, 100% { clip-path: circle(0 at 50% 50%); } 40%, 60% { clip-path: circle(110% at 50% 50%); } }
+@keyframes lv-sweep { 0%, 100% { clip-path: circle(0 at 50% 50%); visibility: visible; } 40%, 60% { clip-path: circle(110% at 50% 50%); visibility: visible; } }
 @media (prefers-reduced-motion: reduce) { .lv * { animation-duration: 2s !important; } .lv-leaves.go { animation-duration: 1s !important; } }
 .lv-free { display: none; position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 52px; height: 52px; font-size: 24px !important; }
 .lv.free > :not(.lv-free, .lv-help, .lv-leaves, .lv-speed) { display: none !important; }

@@ -76,16 +76,35 @@ export function groundKind(cover: THREE.DataTexture, x: number, z: number): 'san
   return sand > 128 ? 'sand' : 'grass';
 }
 
-/** The land as one smooth sheet. */
-export function buildLand(ground: Ground, material: THREE.Material): THREE.Mesh {
+/** The land as one smooth sheet, cut into squares so that only those on the screen are drawn. */
+export function buildLand(ground: Ground, material: THREE.Material): THREE.Group {
   const perM = 4;
   const geo = new THREE.PlaneGeometry(LEVEL.size[0], LEVEL.size[1], LEVEL.size[0] * perM, LEVEL.size[1] * perM).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, ground.landHeight(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.receiveShadow = true;
-  return mesh;
+  const land = new THREE.Group();
+  const [w, h] = [LEVEL.size[0] * perM, LEVEL.size[1] * perM];
+  const all = geo.index!.array;
+  const side = 8 * perM;
+  for (let z = 0; z < h; z += side)
+    for (let x = 0; x < w; x += side) {
+      const part = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'uv']) part.setAttribute(name, geo.attributes[name]);
+      const corners: number[] = [];
+      for (let j = z; j < Math.min(h, z + side); j++) corners.push(...all.subarray((j * w + x) * 6, (j * w + Math.min(w, x + side)) * 6));
+      part.setIndex(corners);
+      // Worked out from this square's own corners, not the whole sheet's
+      const box = new THREE.Box3();
+      const v = new THREE.Vector3();
+      for (const c of corners) box.expandByPoint(v.fromBufferAttribute(pos, c));
+      part.boundingBox = box;
+      part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      const mesh = new THREE.Mesh(part, material);
+      mesh.receiveShadow = true;
+      land.add(mesh);
+    }
+  return land;
 }
 
 /** Ground cover as flat colours, for the plain-block level. */

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 /** How far beyond the edge of the screen copies are kept, in metres, and how far the camera may move before looking again. */
-const SPARE = 1.6;
-const STEP = 0.8;
+const SPARE = 0.9;
+const STEP = 0.4;
 
 const m4 = new THREE.Matrix4();
 
