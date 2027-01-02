@@ -104,7 +104,7 @@ export function makeTools<N extends string>(ground: Ground, kit: Record<N, THREE
         geo.setIndex(src.geometry.index);
         for (const [k, a] of Object.entries(src.geometry.attributes)) geo.setAttribute(k, a);
         geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(spots.map((s) => s.y)), 1));
-        if (!windy.has(mat)) windy.set(mat, Object.assign(sway(mat.clone(), wind), { side: THREE.DoubleSide }));
+        if (!windy.has(mat)) windy.set(mat, sway(mat.clone(), wind));
         mat = windy.get(mat)!;
       }
       const mesh = new Copies(geo, mat, spots.length);
