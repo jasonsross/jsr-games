@@ -18,6 +18,7 @@ import { markerAt, type Marker } from './pointer';
 import { Pace } from './pace';
 import { Sun } from './shadows';
 import { Sounds } from './Sounds';
+import { Poses } from './poses';
 import { SpeedDisplay } from './SpeedDisplay';
 import { speedTest } from './speedTest';
 
@@ -322,12 +323,19 @@ async function start(): Promise<void> {
     }
   };
   const onlySeen = new OnScreen(scene);
+  const poses = new Poses(renderer, scene);
   const draw = (all = false) => {
     renderer.info.reset();
     if (all) onlySeen.everything();
     else onlySeen.update(camera);
     scene.updateMatrixWorld();
     if (!all) skipUnseen();
+    poses.send(camera.layers);
+    if (scene.fog && mood.mist) {
+      // The mist starts beyond the player, however far back the camera stands: further on a phone held upright
+      const back = Math.max(0, camera.position.distanceTo(orbit.enabled ? orbit.target : look) - CAMERA.length());
+      Object.assign(scene.fog, { near: mood.mist[1] + back, far: mood.mist[2] + back });
+    }
     sun.drawMoving(look, game.moving);
     renderer.render(scene, camera);
   };

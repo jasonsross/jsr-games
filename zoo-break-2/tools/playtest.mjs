@@ -17,6 +17,7 @@
 //   npm run playtest motion otter Swim     four moments of one motion, from three sides
 //   add --finished or --blocks to choose the view, or --level=test-park for another level
 //   npm run playtest cost 13,39           what each part of the picture takes to draw there (the pause menu's speed test)
+//   npm run playtest uploads 15,9         nothing is handed to the graphics chip halfway through drawing (slow on iPhones)
 //   npm run playtest same                 leaving out what's off the screen changes nothing you see
 //   npm run playtest menus                the title, the map, winning a level and going on to the next
 //   npm run playtest pictures             makes the menus' pictures again from the models

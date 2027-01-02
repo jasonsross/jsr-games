@@ -122,6 +122,9 @@ export class Sun {
     this.stage.children = things;
     this.renderer.setRenderTarget(into);
     this.renderer.render(this.stage, l.shadow.camera);
+    // Only how far away things are is needed: the colours needn't be kept
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     this.renderer.setRenderTarget(null);
   }
 
