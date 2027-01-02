@@ -3,7 +3,7 @@
 //   npm run pack            everything that changed
 //   npm run pack -- lion    just these
 //
-// Shapes and movements are rounded to what the eye can see, then compressed (meshopt). Each texture becomes a file
+// Triangles too small to see are left out (trim.mjs), shapes and movements are rounded to what the eye can see, then compressed (meshopt). Each texture becomes a file
 // of its own beside the model, in a format graphics chips read without unpacking it (KTX2), so that the game can
 // start with the textures near the player and fetch the rest while it runs.
 // First time: npm install --prefix tools/pack
@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MOST, SIZES, trim } from './trim.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const from = path.join(root, 'art/models');
@@ -24,11 +25,14 @@ const CHARACTER = 1024;
 const QUALITY = { colour: 255, relief: 200 };
 
 const limit = (file) => SMALLER[path.basename(file, '.glb')] ?? (file.startsWith('characters/') ? CHARACTER : 4096);
-/** What a packed file is made from: if this changes, pack it again. */
-export const fingerprint = (file) =>
+/** What a packed file's textures are made from. */
+const pictureprint = (file) =>
   crypto.createHash('sha256').update(fs.readFileSync(path.join(from, file))).update(JSON.stringify([3, QUALITY, limit(file)])).digest('hex').slice(0, 16);
+/** What a packed file is made from: if this changes, pack it again. */
+export const fingerprint = (file) => pictureprint(file) + (SIZES[file] ? ` ${MOST}/${SIZES[file]}` : '');
 
-async function packOne(file) {
+/** `same`: only the shapes changed, so the textures that are there will do. Squeezing them takes nearly all the time. */
+async function packOne(file, same) {
   const { NodeIO } = await import('@gltf-transform/core');
   const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
   const { meshopt } = await import('@gltf-transform/functions');
@@ -40,6 +44,7 @@ async function packOne(file) {
   const name = path.basename(file, '.glb');
   const dir = path.join(to, path.dirname(file));
   const doc = await io.read(path.join(from, file));
+  if (SIZES[file]) await trim(doc, SIZES[file]);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14 }));
   const glb = Buffer.from(await io.writeBinary(doc));
 
@@ -49,10 +54,16 @@ async function packOne(file) {
   const bin = glb.subarray(28 + jsonLength);
   const relief = new Set((json.materials ?? []).map((m) => json.textures?.[m.normalTexture?.index]).filter(Boolean).map(sourceOf));
   const plain = new Set((json.materials ?? []).map((m) => json.textures?.[m.pbrMetallicRoughness?.metallicRoughnessTexture?.index]).filter(Boolean).map(sourceOf));
+  const { readGlb, writeGlb } = await import('../glb.mjs');
+  const old = same ? readGlb(path.join(dir, `${name}.glb`)).json.images : null;
   const pictures = new Set();
   for (const [i, image] of (json.images ?? []).entries()) {
     const view = json.bufferViews[image.bufferView];
     pictures.add(image.bufferView);
+    if (old) {
+      json.images[i] = old[i];
+      continue;
+    }
     const kind = relief.has(i) ? 'relief' : plain.has(i) ? 'shine' : 'colour';
     let picture = sharp(bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength)).removeAlpha();
     const { width, height } = await picture.metadata();
@@ -98,7 +109,6 @@ async function packOne(file) {
     json.extensionsUsed = [...without(json.extensionsUsed), 'KHR_texture_basisu'];
     json.extensionsRequired = [...without(json.extensionsRequired), 'KHR_texture_basisu'];
   }
-  const { writeGlb } = await import('../glb.mjs');
   writeGlb(path.join(dir, `${name}.glb`), { json, bin: Buffer.concat(pieces) });
 }
 function sourceOf(t) {
@@ -107,7 +117,8 @@ function sourceOf(t) {
 
 if (process.argv[2] === '--worker') {
   // The texture packer is chatty; only problems matter.
-  for (const file of process.argv.slice(3)) await packOne(file);
+  const [file, same] = process.argv.slice(3);
+  await packOne(file, same === 'same');
 } else if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
   const only = process.argv.slice(2);
   const all = fs.readdirSync(from, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.glb')).sort();
@@ -120,7 +131,7 @@ if (process.argv[2] === '--worker') {
   todo.sort((a, b) => fs.statSync(path.join(from, b)).size - fs.statSync(path.join(from, a)).size);
   await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => {
     for (let file = todo.shift(); file; file = todo.shift()) {
-      const code = await new Promise((done) => spawn(process.execPath, [import.meta.filename, '--worker', file], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
+      const code = await new Promise((done) => spawn(process.execPath, [import.meta.filename, '--worker', file, ...(notes[file]?.startsWith(pictureprint(file)) && fs.existsSync(path.join(to, file)) ? ['same'] : [])], { stdio: ['ignore', 'ignore', 'inherit'] }).on('close', done));
       if (code) failed = console.error(`${file} failed`) ?? true;
       else {
         notes[file] = fingerprint(file);

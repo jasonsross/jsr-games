@@ -120,7 +120,7 @@ async function start(): Promise<void> {
     const page = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'lv-test', textContent: 'Testing… about 20 seconds. Keep the phone still.' }));
     const found = await test((share) => (page.textContent = `Testing… ${Math.round(share * 100)}%. Keep the phone still.`));
     const { width, height } = renderer.domElement;
-    page.innerHTML = `${report(found, `${LEVEL.name}${query.get('trim') ? ` · trim ${Number(query.get('trim'))} mm` : ''} · ${width}×${height} · ${speed.chip.replace(/</g, '')}`)}<button class="text-btn">Close</button>`;
+    page.innerHTML = `${report(found, `${LEVEL.name} · ${width}×${height} · ${speed.chip.replace(/</g, '')}`)}<button class="text-btn">Close</button>`;
     page.querySelector('button')!.onclick = () => page.remove();
   };
   const setPicking = (on: boolean) => {
@@ -311,8 +311,6 @@ async function start(): Promise<void> {
       for (const p of a.parts) p.layers.toggle(0);
     }
   };
-  // A trial, not for players yet: see trim.ts
-  if (Number(query.get('trim'))) console.info('trimmed', JSON.stringify(await (await import('./trim')).trim(scene, Number(query.get('trim')) / 1000)));
   const onlySeen = new OnScreen(scene);
   const poses = new Poses(renderer, scene);
   const draw = (all = false) => {

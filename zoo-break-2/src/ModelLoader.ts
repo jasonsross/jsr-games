@@ -55,6 +55,16 @@ export class ModelLoader extends GLTFLoader {
     }));
   }
 
+  /** Notes on each shape which file it came from, for the tools that measure models. */
+  override async loadAsync(...[url, each]: Parameters<GLTFLoader['loadAsync']>): ReturnType<GLTFLoader['loadAsync']> {
+    const gltf = await super.loadAsync(url, each);
+    gltf.scene.traverse((o) => {
+      const index = (o as THREE.Mesh).geometry?.index;
+      if (index) index.name = url.replace(/^.*models\/|\?.*$/g, '');
+    });
+    return gltf;
+  }
+
   /** One flat colour for now, in the very texture that the real picture will go into, so that copies of its material get it too. */
   private promise(url: string, [r, g, b]: number[]): THREE.Texture {
     const t = new THREE.CompressedTexture([{ data: new Uint8Array([r, g, b, 255]), width: 1, height: 1 }], 1, 1, THREE.RGBAFormat as unknown as THREE.CompressedPixelFormat);
