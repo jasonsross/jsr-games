@@ -62,6 +62,7 @@ export class Ground {
     id: e.id,
     home: !!e.home,
     land: e.land,
+    sunk: e.sunk ?? 0,
     wall: new Shape(curve(e.wall, true), true),
     pool: e.pool ? new Shape(curve(e.pool, true), true) : null,
     stream: e.stream ? { line: new Shape(curve(e.stream.pts), false), w: e.stream.w } : null,
@@ -147,6 +148,7 @@ export class Ground {
   readonly boxes: Box[] = [
     ...(LEVEL.buildings ?? []).map((b) => box(b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, true)),
     ...(LEVEL.crates ?? []).map(([x, y]) => box(x - 0.55, y - 0.5, x + 0.55, y + 0.5, true)),
+    ...(LEVEL.props ?? []).map(({ at: [x, y], size: [w, d], low }) => box(x - w / 2, y - d / 2, x + w / 2, y + d / 2, !low)),
   ];
   readonly walls: Wall[] = [];
 
@@ -202,7 +204,7 @@ export class Ground {
     for (const enc of this.enclosures) {
       const inside = enc.wall.depth(x, z, 2);
       if (inside <= 0 || enc.home) continue;
-      let floor = ENCLOSURE_Y * smooth(0, 0.3, inside);
+      let floor = (enc.sunk ? -enc.sunk : ENCLOSURE_Y) * smooth(0, 0.3, inside);
       if (enc.land === 'snow') {
         // Snow lies unevenly and drifts up towards the walls; the pool is deep, with a steep edge.
         floor += 0.05 * Math.sin(x * 1.9 + Math.sin(z * 1.3) * 1.2) * Math.sin(z * 1.6) + 0.16 * smooth(0.1, 0.5, inside) * (1 - smooth(0.5, 1.5, inside));
@@ -270,7 +272,12 @@ export class Ground {
   }
 
   isWater(x: number, z: number): boolean {
-    return this.height(x, z) < WADE_Y;
+    return this.height(x, z) < WADE_Y && !this.isDry(x, z);
+  }
+
+  /** In a yard sunk below the paths, where there's no water however low it is. */
+  isDry(x: number, z: number, margin = 0): boolean {
+    return this.enclosures.some((e) => e.sunk > 0 && (e.wall.contains(x, z) || (margin > 0 && e.wall.distance(x, z, margin) < margin)));
   }
 
   /** Inside an enclosure, off its crossing. Nobody playing should ever be here. */

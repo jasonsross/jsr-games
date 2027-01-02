@@ -33,6 +33,9 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 **Keeping it quick**
 - **Only people can judge sound, feel and fun.** Claude can't hear. If the user doesn't like something of that kind twice, stop and make it simpler or leave it out; don't keep searching.
 - Say before starting if something is likely to take long or might not work, and offer a simpler version next to it.
+- Give each animal its own kind of boundary, as real zoos do: glass, a moat, a sunken yard, hoops and flowers, posts and cable. Keep the tallest off the near side, and put glass where the camera sees it face on. Bamboo Jungle's are in `bambooHomes.ts`.
+- By the paths, only what real zoos have, in the style of the place: benches facing the animals, a map, a snack cart, bins, drinking water, viewers. They go in the layout's `props`. No loose crates.
+- Ropes to climb go on a face turned towards the camera.
 - Reuse first. New models are for what makes this place different.
 - One try at each new model, all shown together in round 3, then improve only the ones picked.
 - All the checks below run once at the end of a round. Between rounds, run only the check for what changed.
@@ -75,7 +78,7 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 | `src/level/Ground.ts` | Works out land, water, what's solid and who can stand where |
 | `src/level/blocks.ts` | The level in plain shapes |
 | `src/level/kitTools.ts` | Shared by all finished levels: fetching models, placing one or many, hanging keys |
-| `src/level/bambooFinished.ts` | Bamboo Jungle in finished art, with `bambooKit.ts` (its models), `bambooLand.ts` (plants), `bambooEdge.ts` (walls, gate, forest outside) and `bambooAnimals.ts` |
+| `src/level/bambooFinished.ts` | Bamboo Jungle in finished art, with `bambooKit.ts` (its models), `bambooLand.ts` (plants), `bambooEdge.ts` (walls, gate, forest outside), `bambooHomes.ts` (what keeps each animal in) and `bambooAnimals.ts` |
 | `src/level/finished.ts` | Rocky Coast in finished art. It calls the five files below |
 | `src/level/landscape.ts` | Plants: which grow in which area |
 | `src/level/parkEdge.ts` | Outer wall, gates, houses, the country outside |

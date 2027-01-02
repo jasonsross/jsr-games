@@ -38,9 +38,9 @@ export function bambooAnimals(rigs: BambooRigs): Cast {
     walk('panda', [[10.5, 23.2], [12.6, 22.4], [13, 24], [15.7, 26.9], [14.6, 27.3], [11.4, 26.7], [10.3, 25]], 0.55);
     // Red pandas: one up in the tree, one on the log, two about
     const tree = [3.4, 34.9];
-    stand('red_panda', [tree[0] + 0.04, tree[1] - 0.14], 0.6, 0.92, 0.48);
-    stand('red_panda', [2.5, 32.5], 0.9);
-    stand('red_panda', [5.9, 38.6], 0.5, 0.6);
+    stand('red_panda', [tree[0] + 0.04, tree[1] - 0.14], 0.6, 0.92, ground.landHeight(0, 0) - 0.4);
+    stand('red_panda', [2.1, 33.3], 0.9);
+    stand('red_panda', [5.3, 39.2], 0.5, 0.6);
     walk('red_panda', [[5, 37.7], [6, 39.2], [7.3, 40], [7.4, 39.4], [6.3, 37.9], [5.4, 37]], 0.5);
     // Peacocks: one showing off, one strolling, and a mother with two chicks
     stand('peacock_fan', [25.3, 15.5], 0.12);
@@ -49,7 +49,7 @@ export function bambooAnimals(rigs: BambooRigs): Cast {
     for (const late of [0, 0.5]) walk('peahen', [[24.9, 14.1], [25.7, 14], [25.8, 14.4], [25.1, 14.5]], 0.25, 0.4, late);
     // Rhinos: one in the mud, and a mother out walking with her calf behind her
     stand('rhino', [27, 4.2], 0.75, 1, ground.landHeight(0, 0) - 0.62);
-    const round = [[29.9, 5.5], [31.4, 5.9], [32.3, 5], [32.1, 3.6], [31, 2.9], [29.9, 3.7]];
+    const round = [[29.9, 4.9], [31.3, 5.1], [32.1, 4.5], [32, 3.5], [31, 2.9], [29.9, 3.7]];
     walk('rhino', round, 0.5);
     walk('rhino', round, 0.5, 0.5, 2.5);
     return null;

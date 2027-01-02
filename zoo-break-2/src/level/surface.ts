@@ -120,10 +120,10 @@ export function paintDepth(ground: Ground, touching: (x: number, z: number) => n
       const x = (i + 0.5) / PX - ground.halfX;
       const z = (j + 0.5) / PX - ground.halfZ;
       const o = (j * w + i) * 4;
-      data[o] = 255 * Math.max(0, Math.min(1, (WATER_Y - ground.landHeight(x, z)) / 1.2));
+      data[o] = ground.isDry(x, z) ? 0 : 255 * Math.max(0, Math.min(1, (WATER_Y - ground.landHeight(x, z)) / 1.2));
       data[o + 1] = 255 * Math.max(0, Math.min(1, touching(x, z)));
       data[o + 2] = ground.enclosures.some((e) => e.land === 'snow' && e.wall.contains(x, z)) ? 255 : cove?.wall.contains(x, z) ? 70 : 0;
-      data[o + 3] = ground.enclosures.some((e) => e.land === 'mud' && e.wall.contains(x, z)) ? 255 : 0;
+      data[o + 3] = ground.enclosures.some((e) => e.land === 'mud' && e.wall.contains(x, z) && !(e.stream && e.stream.line.distance(x, z) < e.stream.w)) ? 255 : 0;
     }
   }
   const tex = new THREE.DataTexture(data, w, h);

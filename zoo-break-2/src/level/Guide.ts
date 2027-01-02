@@ -1,5 +1,5 @@
 import type { Ground } from './Ground';
-import type { P } from './layout';
+import { distToSegment, type P } from './layout';
 import type { Picture } from './LevelHud';
 import { Nav } from './Nav';
 
@@ -84,7 +84,7 @@ export class Guide {
       const rock = climbs.find((c) => c.rock.contains(pos.x, pos.z));
       const t = rock?.posts[0];
       const start = bridge.line[a];
-      if (!t || far(t, start) < 0.1) return start;
+      if (!t || far(t, start) < 0.1 || distToSegment(t.x, t.z, pos, start).d > t.r + 0.5) return start;
       const [from, goal] = [Math.atan2(pos.z - t.z, pos.x - t.x), Math.atan2(start.z - t.z, start.x - t.x)];
       const turn = Math.atan2(Math.sin(goal - from), Math.cos(goal - from));
       if (Math.abs(turn) < 0.5) return start;

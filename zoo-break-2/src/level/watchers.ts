@@ -46,7 +46,7 @@ export class Watchers {
     const top = topOf(solid);
     const place = (body: THREE.Object3D, m: number[], yaw: number, y?: number, rig?: AnimatedRig, cheers = false) => {
       const p = at(m);
-      body.position.set(p.x, y ?? Math.max(ground.landHeight(p.x, p.z), WATER_Y - 0.12), p.z);
+      body.position.set(p.x, y ?? Math.max(ground.landHeight(p.x, p.z), ground.isDry(p.x, p.z) ? -9 : WATER_Y - 0.12), p.z);
       body.rotation.y = yaw;
       this.group.add(body);
       const mixer = rig ? new THREE.AnimationMixer(body) : null;

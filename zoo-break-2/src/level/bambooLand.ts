@@ -35,14 +35,14 @@ const WIND: Partial<Record<Plant, number>> = {
 /** Inside the enclosures, where nobody walks but the animals: [map x, map y, size, which]. */
 const PENS: [number, number, number, Plant][] = [
   // Pandas: bamboo to eat in every corner, lotus on their pool
-  [10.3, 29.5, 0.9, 'bamboo_gold'], [9.4, 24, 0.9, 'bamboo_slim'], [10.9, 21.3, 0.95, 'bamboo_shoots'], [11.6, 21, 1, 'bamboo_young'], [15.9, 31, 0.9, 'bamboo_slim'], [14.9, 30.9, 1.1, 'bamboo_young'], [21.2, 30.9, 1, 'bamboo_slim'], [22.4, 30.6, 1.15, 'bamboo_young'],
-  [25.9, 29.4, 1, 'bamboo_gold'], [26.9, 27.2, 0.9, 'bamboo_slim'], [27, 23.2, 1, 'bamboo_slim'], [25.7, 21.1, 1.1, 'bamboo_young'], [21.6, 20.8, 1, 'azalea_pink'], [16.1, 20.9, 1, 'azalea_white'], [12.6, 30.7, 1, 'azalea_white'], [23.7, 21.6, 0.9, 'azalea_white'], [9.9, 25.9, 1, 'bamboo_shoots'], [20.4, 28.9, 1, 'bamboo_shoots'], [20.1, 25, 0.9, 'taro'], [25.9, 25.6, 0.85, 'taro'], [20.7, 23.2, 1, 'fern'], [21.2, 27.7, 1.2, 'fern'],
+  [10.3, 29.5, 0.9, 'bamboo_gold'], [9.4, 24, 0.9, 'bamboo_slim'], [10.9, 21.3, 0.95, 'bamboo_shoots'], [11.6, 21, 1, 'bamboo_young'], [15.7, 30.6, 0.9, 'bamboo_slim'], [14.7, 30.5, 1.1, 'bamboo_young'], [21.2, 30.1, 1, 'azalea_pink'], [22.6, 29.9, 1, 'taro'],
+  [25.6, 29, 1, 'bamboo_young'], [26.9, 27.2, 0.9, 'bamboo_slim'], [27, 23.2, 1, 'bamboo_slim'], [25.7, 21.1, 1.1, 'bamboo_young'], [21.6, 20.8, 1, 'azalea_pink'], [16.1, 20.9, 1, 'azalea_white'], [12.4, 30.1, 1, 'azalea_white'], [23.7, 21.6, 0.9, 'azalea_white'], [9.9, 25.9, 1, 'bamboo_shoots'], [20.4, 28.9, 1, 'bamboo_shoots'], [20.1, 25, 0.9, 'taro'], [25.9, 25.6, 0.85, 'taro'], [20.7, 23.2, 1, 'fern'], [21.2, 27.7, 1.2, 'fern'],
   // Red pandas: mossy and full of ferns
-  [1.9, 33.6, 0.85, 'bamboo_slim'], [1.9, 36, 1, 'fern'], [4.9, 40, 0.8, 'bamboo_slim'], [5.9, 40.5, 1, 'bamboo_young'], [4.7, 36.1, 1.1, 'fern'], [3.1, 31.4, 1, 'fern'], [2.4, 30.4, 0.8, 'azalea_pink'], [7.9, 39.8, 0.8, 'azalea_pink'], [3.3, 39, 1.1, 'fern'],
+  [1.9, 35.3, 0.85, 'bamboo_slim'], [1.9, 36, 1, 'fern'], [4.9, 40, 0.8, 'bamboo_slim'], [5.9, 40.5, 1, 'bamboo_young'], [4.7, 36.1, 1.1, 'fern'], [3.1, 31.4, 1, 'fern'], [2.4, 30.4, 0.8, 'azalea_pink'], [7.9, 39.8, 0.8, 'azalea_pink'], [3.3, 39, 1.1, 'fern'],
   // Peacocks: a flower garden
   [28.6, 17.5, 1, 'azalea_white'], [23.7, 13.9, 0.8, 'azalea_pink'], [25.8, 17.5, 1, 'azalea_pink'], [23.3, 15.7, 1, 'orchid'], [27, 17.7, 1, 'orchid'], [28.9, 16.2, 1, 'orchid'], [24.9, 17.4, 0.9, 'ginger'],
   // Rhinos: big wet leaves round the wallow
-  [23.1, 2.5, 1.2, 'taro'], [29.7, 2.1, 1.1, 'taro'], [30.5, 2.2, 1, 'fern'], [26.2, 6.5, 1, 'taro'], [33.7, 2.9, 0.9, 'banana_plant'], [23.2, 5.7, 0.9, 'banana_plant'], [28.4, 6.8, 1.1, 'fern'], [29.2, 6.6, 0.9, 'taro'],
+  [23.1, 2.5, 1.2, 'taro'], [29.7, 2.1, 1.1, 'taro'], [30.5, 2.2, 1, 'fern'], [24.4, 5.1, 0.9, 'taro'], [33.5, 2.9, 0.9, 'banana_plant'], [23.3, 5.2, 0.85, 'banana_plant'], [30.3, 5.9, 0.8, 'fern'], [27.2, 5.95, 0.8, 'fern'],
   // The monkey's home
   [2.9, 5.5, 0.85, 'banana_plant'], [2.7, 3.1, 0.9, 'taro'], [9.7, 3.5, 1, 'azalea_pink'], [9.8, 5.1, 0.8, 'taro'], [4.3, 5.9, 1, 'ginger'],
 ];
@@ -99,7 +99,7 @@ export function plantBamboo(ground: Ground, { many, random }: BambooTools): void
     const p = at([mx, my]);
     plant(n, { ...p, y: ground.landHeight(p.x, p.z) - 0.03, turn: random() * 6.28, size });
   }
-  for (const [mx, my, size] of [[22.9, 25.6, 1], [23.8, 26.5, 0.8], [22.6, 24.4, 0.75], [24.2, 25, 0.7]]) plant('lotus', { ...at([mx, my]), y: WATER_Y + 0.012, turn: random() * 6.28, size });
+  for (const [mx, my, size] of [[22.9, 25.6, 1], [23.8, 26.5, 0.8], [22.6, 24.4, 0.75], [24.2, 25, 0.7], [26.1, 6.75, 0.6], [28.7, 6.85, 0.75], [29.5, 6.7, 0.55], [32, 6.35, 0.6]]) plant('lotus', { ...at([mx, my]), y: WATER_Y + 0.012, turn: random() * 6.28, size });
   for (const e of ground.enclosures) {
     if (e.home) continue;
     e.rocks.forEach((r, i) => {
@@ -117,11 +117,11 @@ export function plantBamboo(ground: Ground, { many, random }: BambooTools): void
     const y = ground.landHeight(x, z);
     const pen = ground.enclosures.find((e) => e.wall.contains(x, z));
     const spot: Spot = { x, y: y - 0.01, z, turn, size: 0.8 + big * 0.6 };
-    if (y < WATER_Y + 0.08) continue;
+    if (y < WATER_Y + 0.08 && !ground.isDry(x, z)) continue;
     const wall = Math.min(...ground.enclosures.map((e) => e.wall.distance(x, z, 1)));
     const thick = noise(x, z);
     if (pen) {
-      if (wall < 0.35) continue;
+      if (wall < 0.5) continue;
       if (pen.land === 'mud') {
         if (pick < 0.05) plant('rock_c', { ...spot, size: 0.05 + big ** 3 * 0.18 });
         else if (wall < 0.9 && pick < 0.35) plant('grass', spot);

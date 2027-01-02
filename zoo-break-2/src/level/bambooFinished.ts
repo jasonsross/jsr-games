@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bambooEdge } from './bambooEdge';
-import type { BambooParts } from './bambooKit';
+import { bambooHomes } from './bambooHomes';
+import type { BambooParts, Fitting } from './bambooKit';
 import { plantBamboo } from './bambooLand';
 import { WATER_Y, type Ground } from './Ground';
 import type { Spot } from './kit';
@@ -10,29 +11,11 @@ import { clock, JUNGLE_FLOOR, landMaterial, waterMaterial } from './materials';
 import type { Scenery } from './Scenery';
 import { buildLand, paintCover, paintDepth } from './surface';
 
-/** Places every so far along an outline, leaving out where `skip` says: for stones and lengths of fence. */
-function along(pts: P[], step: number, skip: (x: number, z: number) => boolean, from = 0): { x: number; z: number; turn: number }[] {
-  const out = [];
-  let next = step / 2 + from;
-  let run = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    for (; next < run + len; next += step) {
-      const k = (next - run) / len;
-      const [x, z] = [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k];
-      if (!skip(x, z)) out.push({ x, z, turn: -Math.atan2(b.z - a.z, b.x - a.x) });
-    }
-    run += len;
-  }
-  return out;
-}
-
 /** Bamboo Jungle's finished look. The plants are in bambooLand.ts, and the walls and forest outside in bambooEdge.ts. */
 export function buildBamboo(ground: Ground, { kit, grass, sand, waves, light }: BambooParts): Scenery {
   const group = new THREE.Group();
   const random = dice(23);
-  const { tools, seeThrough, settle } = makeTools(ground, kit, group, random, ['jungle_leaf', 'home_gate', 'stone_lantern', 'net', 'bamboo_fence', 'bridge_post', 'bridge_tread']);
+  const { tools, seeThrough, settle } = makeTools(ground, kit, group, random, ['jungle_leaf', 'home_gate', 'stone_lantern', 'net', 'handrail', 'cable_post', 'pole_fence', 'bridge_post', 'bridge_tread']);
   const { put, many } = tools;
 
   // --- Land and water ---
@@ -40,29 +23,13 @@ export function buildBamboo(ground: Ground, { kit, grass, sand, waves, light }: 
   const land = landMaterial(cover, grass, sand, JUNGLE_FLOOR);
   group.add(buildLand(ground, land));
   const exitGate = bambooEdge(ground, land, tools);
-  const pools = new THREE.Mesh(new THREE.PlaneGeometry(...(LEVEL.size as [number, number])).rotateX(-Math.PI / 2), waterMaterial(paintDepth(ground, () => 0), waves, light));
+  const pools = new THREE.Mesh(poolsOf(ground), waterMaterial(paintDepth(ground, () => 0), waves, light));
   pools.position.y = WATER_Y;
   group.add(pools);
 
-  // --- Enclosures: a row of stones with a bamboo fence on top. The rhinos get two rows of stone ---
+  // --- What keeps the animals in ---
+  bambooHomes(ground, tools);
   const gate = ground.startGate!;
-  const atGate = (by: number) => (x: number, z: number) => Math.hypot(x - gate.x, z - gate.z) < gate.w / 2 + by;
-  const fence: Spot[] = [];
-  for (const e of ground.enclosures) {
-    const rows = e.land === 'mud' ? 2 : 1;
-    const stones: Record<'a' | 'b' | 'c', Spot[]> = { a: [], b: [], c: [] };
-    for (let row = 0; row < rows; row++) {
-      for (const s of along(e.wall.pts, 0.5, atGate(0.35), row * 0.25)) {
-        stones[(['a', 'b', 'c'] as const)[Math.floor(random() * 3)]].push({
-          x: s.x, y: -0.03 + row * 0.33 + random() * 0.04, z: s.z, turn: s.turn + (random() - 0.5) * 0.3 + (random() < 0.5 ? Math.PI : 0),
-          size: [1 + random() * 0.15, rows === 2 ? 1.1 + random() * 0.25 : 0.95 + random() * 0.15, 1.1 - row * 0.12],
-        });
-      }
-    }
-    for (const k of ['a', 'b', 'c'] as const) many(`wall_stone_${k}`, stones[k]);
-    if (rows === 1) fence.push(...along(e.wall.pts, 0.96, atGate(0.5)).map((s) => ({ ...s, y: 0.24, size: [1, 1, 1] as [number, number, number] })));
-  }
-  many('bamboo_fence', fence);
 
   // --- The monkey's gate: its leaf swings out towards the path ---
   const startDoor = new THREE.Group();
@@ -147,11 +114,8 @@ export function buildBamboo(ground: Ground, { kit, grass, sand, waves, light }: 
   for (const k of [-1, 1]) hang(exitGate[0].position.x + 1.76 + k * 1.25, 2.72, -ground.halfZ + 0.3, 1);
   for (const [x, y, turn] of LEVEL.lamps ?? []) put('stone_lantern', at([x, y]).x, -0.02, at([x, y]).z, turn, 1.1);
   for (const [n, x, y, turn] of [['rhino_sign', 24.5, 8.15, 0.1], ['peacock_sign', 24.4, 12.45, -0.1], ['panda_sign', 7.5, 21, 0.35], ['panda_sign', 29.1, 23, -0.3], ['redpanda_sign', 2.9, 28.6, 0.15]] as const) put(n, at([x, y]).x, 0, at([x, y]).z, turn, 1.05);
-  (LEVEL.tables ?? []).forEach((t, i) => put('bamboo_bench', at(t).x, 0, at(t).z, [0.1, Math.PI - 0.15, 0.1][i % 3], 1.05));
-  (LEVEL.crates ?? []).map(at).forEach((c, i) => {
-    put('crate', c.x, 0, c.z, (random() - 0.5) * 0.25, 1.12);
-    if (i % 2 === 0) put('barrel', c.x + 0.05, 0.99, c.z, random() * 6, 0.62);
-  });
+  (LEVEL.tables ?? []).forEach((t) => put('bamboo_bench', at(t).x, 0, at(t).z, t[2] ?? 0, 1.05));
+  for (const p of LEVEL.props ?? []) put(p.name as Fitting, at(p.at).x, 0, at(p.at).z, p.turn ?? 0);
 
   // --- Things for the animals ---
   const into = (n: 'panda_frame' | 'climbing_tree' | 'hay' | 'rubbing_post', x: number, y: number, turn = 0, size = 1) => {
@@ -183,6 +147,21 @@ export function buildBamboo(ground: Ground, { kit, grass, sand, waves, light }: 
       air(time);
     },
   };
+}
+
+/** The surface of every pool, leaving out yards that are lower than the water but dry. */
+function poolsOf(ground: Ground): THREE.BufferGeometry {
+  const [w, h] = LEVEL.size;
+  const geo = new THREE.PlaneGeometry(w, h, w, h).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const old = geo.index!.array;
+  const keep: number[] = [];
+  for (let i = 0; i < old.length; i += 3) {
+    const tri = [old[i], old[i + 1], old[i + 2]];
+    if (!tri.some((v) => ground.isDry(pos.getX(v), pos.getZ(v), 1))) keep.push(...tri);
+  }
+  geo.setIndex(keep);
+  return geo;
 }
 
 /** Always something in the air: bamboo leaves spinning down, and butterflies over the flowers. */

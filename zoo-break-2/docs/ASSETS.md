@@ -170,13 +170,27 @@ KB is what players download, packed. Raw files are in Drive `gamedev/zoobreak/as
 | Mossy rock, tall | `jungle_rock_b.glb` | Keep | 1,600 | 169 | made in Blender | – |  |
 | Pagoda | `pagoda.glb` | Keep | 15,500 | 754 | made in Blender | – |  |
 | Pagoda terrace | `pagoda_rock.glb` | Keep | 12,000 | 680 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
-| Tree-stump lookout | `tree_stump.glb` | Keep | 9,754 | 829 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
-| Lookout's living branch | `stump_branch.glb` | Keep | 2,096 | 130 | made in Blender | – |  |
+| Tree-stump lookout | `tree_stump.glb` | Keep | 11,290 | 855 | made in Blender | – | Follows the outline in the layout file; rebuild if that changes |
+| Lookout's living branch | `stump_branch.glb` | Keep | 2,096 | 129 | made in Blender | – |  |
 | Bridge tread | `bridge_tread.glb` | Keep | 432 | 30 | made in Blender | – | Stretched to the width of the bridge |
 | Red post | `bridge_post.glb` | Keep | 812 | 49 | made in Blender | – |  |
 | Paper lantern | `paper_lantern.glb` | Keep | 624 | 32 | made in Blender | – |  |
 | Stone lantern | `stone_lantern.glb` | Keep | 1,080 | 158 | made in Blender | – |  |
-| Bamboo fence | `bamboo_fence.glb` | Keep | 900 | 47 | made in Blender | – | On top of wall stones |
+| Red pandas: sunken wall | `sunken_wall.glb` | Keep | 864 | 152 | made in Blender | – |  |
+| Rhinos: moat kerb | `moat_kerb.glb` | Keep | 648 | 48 | made in Blender | – |  |
+| Visitors' handrail | `handrail.glb` | Keep | 164 | 29 | made in Blender | – |  |
+| Rhinos: post and steel cable | `cable_post.glb` | Keep | 812 | 41 | made in Blender | – |  |
+| Monkey's pole fence | `pole_fence.glb` | Keep | 1,844 | 125 | made in Blender | – |  |
+| Peacocks: bamboo hoops | `hoop_fence.glb` | Keep | 1,160 | 42 | made in Blender | – |  |
+| Pandas: clipped hedge | `hedge.glb` | Keep | 768 | 40 | made in Blender | – |  |
+| Peacocks: flower border | `flower_hedge.glb` | Keep | 1,044 | 46 | made in Blender | – |  |
+| Snack cart | `snack_cart.glb` | Keep | 5,828 | 291 | made in Blender | – |  |
+| Park map | `map_board.glb` | Keep | 6,500 | 310 | made in Blender | – |  |
+| Glazed planter | `planter.glb` | Keep | 3,840 | 145 | made in Blender | – |  |
+| Litter bin | `bin.glb` | Keep | 1,708 | 53 | made in Blender | – |  |
+| Drinking fountain | `drinking_fountain.glb` | Keep | 820 | 59 | made in Blender | – |  |
+| Viewer | `viewer.glb` | Keep | 1,112 | 42 | made in Blender | – |  |
+| Pushchair | `pushchair.glb` | Keep | 2,052 | 49 | made in Blender | – |  |
 | Monkey's gate | `home_gate.glb` | Keep | 1,404 | 100 | made in Blender | – |  |
 | Garden wall | `garden_wall.glb` | Keep | 1,084 | 358 | made in Blender | – |  |
 | Garden wall pillar | `garden_pillar.glb` | Keep | 454 | 122 | made in Blender | – |  |

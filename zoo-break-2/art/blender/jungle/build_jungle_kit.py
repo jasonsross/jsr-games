@@ -206,24 +206,32 @@ def tree_stump():
             ring.append(p + d * ((out * (0.35 + 1.3 * root) + ridge * (1 if z < h else 0.4)) * (0.25 + 0.75 * calm)) + V((0, 0, z)))
         rings.append(ring)
     parts = [prism(rings, bark, "trunk")]
-    inside = lambda p, d: min(((p - a) - (b - a) * max(0, min(1, (p - a).dot(b - a) / max(1e-6, (b - a).length_squared)))).length for a, b in zip(line, line[1:] + line[:1])) > d
-    y = -1.72
-    while y < 1.66:
-        row = y + 0.11
-        x = 2.0
-        while x > 0.2 and not (abs(row) < 1.68 and inside(V((x - 0.0, row, 0)), 0.04) and abs(x) < 1.97):
-            x -= 0.05
-        if x > 0.3:
-            parts.append(box((rng.uniform(-0.03, 0.03), row, h + 0.005 + rng.uniform(-0.006, 0.006)), (x * 2, 0.205, 0.07), deck, (0, 0, rng.uniform(-0.01, 0.01)), 0.015))
+    # The face with the ropes is cut slantwise, to face whoever looks down from the south
+    top = V((c["net"]["top"][0] - ox, c["net"]["top"][1] - oy, 0))
+    out = (foot - top).normalized()
+    wide = V((-out.y, out.x, 0))
+    def span(row):
+        """Where the deck starts and ends along this row of planks."""
+        xs = []
+        for a, b in zip(line, line[1:] + line[:1]):
+            if (a.y > row) != (b.y > row):
+                xs.append(a.x + (b.x - a.x) * (row - a.y) / (b.y - a.y))
+        return (min(xs), max(xs)) if len(xs) > 1 else None
+    y = min(p.y for p in line) + 0.02
+    while y < max(p.y for p in line):
+        ends = [span(y + k) for k in (0.03, 0.18)]
+        if all(ends):
+            x0, x1 = max(e[0] for e in ends) + 0.03, min(e[1] for e in ends) - 0.03
+            if x1 - x0 > 0.5:
+                parts.append(box(((x0 + x1) / 2 + rng.uniform(-0.02, 0.02), y + 0.11, h + 0.005 + rng.uniform(-0.006, 0.006)), (x1 - x0, 0.205, 0.07), deck, bevel=0.015))
         y += 0.22
     # A rail all round, open where the bridge and the ropes arrive
+    bridge = LAYOUT["bridges"][0]["pts"][-1][0] - ox
     last, run_, gap = None, 9.0, 0.72
     for i in range(n + 1):
         p = line[i % n]
         q = p - (p - mid).normalized() * 0.14
-        if (q.y < -1.1 and abs(q.x) < 1.2) or (p - foot).length < 1.75 and abs(p.y - foot.y) < 1.0:
-            if last is not None and (q - last).length > 0.2:
-                pass
+        if (q.y < -1.1 and abs(q.x - bridge) < 1.2) or (abs((p - foot).dot(wide)) < 0.72 and (p - top).dot(out) > 0):
             last, run_ = None, 9.0
             continue
         if last is not None:
@@ -237,23 +245,28 @@ def tree_stump():
                 pole(last + V((0, 0, h + z)), q + V((0, 0, h + z)), 0.028, parts, post, sides=6)
             lash(q + V((0, 0, h + 0.54)), 0.05, parts)
         last, run_ = q, 0.0
-    # A round door and two lit windows in the bark, towards the camera
+    # A round door in the bark, and a lit window on each side of the ropes
     door, trim, glow = lacquer("#3D8A7C", "#1B453F", "#7CC0AE"), wood_mat("Beam", "#B98A58"), mat("Glow", "#FFD98A", "#F0A840", "#FFF6D0", ao_strength=0.1)
     face = lambda x: min((p for p in line if p.y < 0), key=lambda p: abs(p.x - x)).y - 0.07
-    parts.append(create_cylinder("frame", (-1.25, face(-1.25), 0.42), 0.34, 0.34, 0.16, (math.pi / 2, 0, 0), 18, mat=trim))
-    parts.append(create_cylinder("door", (-1.25, face(-1.25) - 0.04, 0.42), 0.27, 0.27, 0.16, (math.pi / 2, 0, 0), 18, mat=door))
-    parts.append(create_sculpted_ellipsoid("knob", (-1.1, face(-1.25) - 0.14, 0.42), (0.03, 0.03, 0.03), u_segments=8, v_rings=6, mat=gold()))
+    dx = 16.75 - ox
+    parts.append(create_cylinder("frame", (dx, face(dx), 0.42), 0.34, 0.34, 0.16, (math.pi / 2, 0, 0), 18, mat=trim))
+    parts.append(create_cylinder("door", (dx, face(dx) - 0.04, 0.42), 0.27, 0.27, 0.16, (math.pi / 2, 0, 0), 18, mat=door))
+    parts.append(create_sculpted_ellipsoid("knob", (dx + 0.15, face(dx) - 0.14, 0.42), (0.03, 0.03, 0.03), u_segments=8, v_rings=6, mat=gold()))
     red = lacquer()
-    for x, z, s in ((-0.5, 1.2, 0.17), (1.2, 1.0, 0.21)):
+    middle = top + out * next(d / 50 for d in range(200) if min((top + out * d / 50 - p).length for p in line) < 0.08)
+    for side, z, s in ((-1.05, 1.05, 0.15), (1.05, 1.25, 0.15)):
         # Little shuttered windows with a light on
-        y = face(x)
-        parts.append(box((x, y, z), (s * 2 + 0.1, 0.16, s * 2 + 0.1), trim, bevel=0.015))
-        parts.append(box((x, y - 0.03, z), (s * 2, 0.13, s * 2), glow, bevel=0.005))
-        parts += [box((x, y - 0.1, z), (0.028, 0.02, s * 2), trim, bevel=0), box((x, y - 0.1, z), (s * 2, 0.02, 0.028), trim, bevel=0)]
+        pieces = [box((0, 0, 0), (s * 2 + 0.1, 0.16, s * 2 + 0.1), trim, bevel=0.015), box((0, -0.03, 0), (s * 2, 0.13, s * 2), glow, bevel=0.005)]
+        pieces += [box((0, -0.1, 0), (0.028, 0.02, s * 2), trim, bevel=0), box((0, -0.1, 0), (s * 2, 0.02, 0.028), trim, bevel=0), box((0, -0.1, -s - 0.09), (s * 2 + 0.2, 0.16, 0.05), trim, bevel=0.01)]
         for k in (-1, 1):
-            parts.append(box((x + k * (s * 1.5 + 0.06), y - 0.1, z), (s * 0.95, 0.04, s * 2 + 0.06), red, (0, 0, k * 0.35), 0.01))
-        parts.append(box((x, y - 0.1, z - s - 0.09), (s * 2 + 0.2, 0.16, 0.05), trim, bevel=0.01))
-    for x, y, z, s in ((1.62, -1.55, 0.5, 0.17), (1.72, -1.42, 0.72, 0.12), (-1.85, -1.3, 1.1, 0.14), (-1.88, -1.1, 0.85, 0.1)):
+            pieces.append(box((k * (s * 1.5 + 0.06), -0.1, 0), (s * 0.95, 0.04, s * 2 + 0.06), red, (0, 0, k * 0.35), 0.01))
+        bpy.context.view_layer.update()
+        where = Matrix.Translation(middle + wide * side + out * 0.07 + V((0, 0, z))) @ Matrix.Rotation(math.atan2(out.x, -out.y), 4, "Z")
+        for o in pieces:
+            o.data.transform(where @ o.matrix_world)
+            o.matrix_world.identity()
+        parts += pieces
+    for x, y, z, s in ((-2.3, -1.3, 1.1, 0.14), (-2.33, -1.1, 0.85, 0.1)):
         parts.append(create_sculpted_ellipsoid("fungus", (x, y, z), (s, s, s * 0.3), u_segments=12, v_rings=6, mat=paint_mat("Fungus", "#E8B26A", "#A86E2C", "#FFE0AE")))
     finish(parts, "tree_stump", size=2048, tris=12000, edge=45)
 
@@ -315,18 +328,7 @@ def lanterns():
 
 
 def fences():
-    """A metre of the low bamboo fence that stands on the enclosures' stones, and the monkey's own gate."""
-    rng, m, ring = random.Random(7), cane(), mat("Joint", "#F3E4A8", "#A98A42", "#FFF7D2", ao_strength=0.3)
-    parts = []
-    for x in (-0.38, -0.13, 0.12, 0.37):
-        pole((x, 0, 0), (x + rng.uniform(-0.01, 0.01), 0, 0.44 + rng.uniform(-0.03, 0.03)), 0.034, parts, m, ring, 6)
-    for z in (0.14, 0.34):
-        pole((-0.53, -0.045, z), (0.53, -0.045, z + rng.uniform(-0.01, 0.01)), 0.029, parts, m, ring, 6)
-        for x in (-0.38, 0.12):
-            lash((x, -0.02, z), 0.056, parts, (math.pi / 2, 0.5, 0))
-    finish(parts, "bamboo_fence", size=256, edge=50, tris=900)
-
-    clear_scene()
+    """The monkey's own gate."""
     m, ring, red = cane(), mat("Joint", "#F3E4A8", "#A98A42", "#FFF7D2", ao_strength=0.3), lacquer()
     parts = []
     for i in range(9):

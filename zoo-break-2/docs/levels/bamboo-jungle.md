@@ -17,5 +17,7 @@ Level 1. Play it: `level.html?level=bamboo-jungle`. Layout: `art/levels/bamboo-j
 | Keepers | Three. The first, on the peacocks' side, is slow: he's the sneaking lesson |
 | The breakout | The monkey's own gate was left unlatched and swings open when you walk up to it. May get a better opening later |
 | Made for it | Red panda, peacock, peahen, rhino; bamboo of five kinds, fig, maples, bananas, tree ferns, azaleas, lotus; pagoda on a stone terrace, tree-stump lookout, rope bridge, tea house, garden wall, great red gate, lanterns, picture signs |
+| What keeps them in | Pandas: glass, and a clipped hedge where nobody stands. Red pandas: a sunken yard under a handrail. Peacocks: bamboo hoops and flowers. Rhinos: a moat on the visitors' side, posts and steel cable round the rest. The monkey: a tall bamboo fence |
+| For visitors | Snack cart, two park maps, benches, viewers, drinking fountains, bins, planters, a pushchair |
 | Parts of the map | West: tall bamboo. East: bananas, figs and red ginger. Middle: golden bamboo and red maples. North: deep forest |
 | Always moving | A panda, a red panda, a peacock, two chicks, a rhino with her calf, falling leaves, butterflies |

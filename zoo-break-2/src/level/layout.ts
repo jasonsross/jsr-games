@@ -18,6 +18,8 @@ export interface Enclosure {
   /** The player starts in here, and gets out by the `startGate`. */
   home?: boolean;
   land: string;
+  /** How far its floor is below the paths, in metres. A yard sunk below the water's level stays dry. */
+  sunk?: number;
   wall: M[];
   rocks: M[];
   pool?: M[];
@@ -59,6 +61,8 @@ export interface LevelFile {
   crates?: M[];
   boulders?: M[];
   tables?: M[];
+  /** What visitors use, such as bins and a snack cart: the middle, its size, and which way it's turned. `low`: keepers see over it. */
+  props?: { name: string; at: M; size: M; turn?: number; low?: boolean }[];
   lamps?: M[];
   buildings?: { name: string; at: M; size: M }[];
   /** The gate the rescued animal comes out of. Without one, nobody is rescued in this level. */
