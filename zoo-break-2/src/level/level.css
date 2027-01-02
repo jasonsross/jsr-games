@@ -57,4 +57,9 @@
 .lv-free svg { width: 60%; height: 60%; }
 .lv-speed { position: absolute; max-width: 250px; left: max(10px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 58px); padding: 7px 11px; border-radius: 10px; background: #10201acc; color: #fff; font: 500 12px/1.5 system-ui, sans-serif; pointer-events: none; }
 .lv-speed[hidden] { display: none; }
+.lv-test { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: max(12px, env(safe-area-inset-top)) 16px 20px; background: #10201aee; color: #fff; font: 500 13px/1.45 system-ui, sans-serif; }
+.lv-test h2 { margin: 0; font-size: 18px; } .lv-test p { margin: 2px 0 8px; opacity: .8; }
+.lv-test table { width: 100%; max-width: 460px; margin-bottom: 10px; border-collapse: collapse; } .lv-test th { text-align: left; color: #ffd54a; }
+.lv-test td, .lv-test th { padding: 1px 4px 1px 0; border-bottom: 1px solid #fff2; } .lv-test td + td, .lv-test th + th { text-align: right; width: 64px; }
 .lv-speed b { font-size: 20px; color: #7be08a; } .lv-speed[data-pace='fair'] b { color: #ffd54a; } .lv-speed[data-pace='poor'] b { color: #ff8a70; }
+.lv-test .text-btn { color: #4a3016; }

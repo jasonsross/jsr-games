@@ -24,10 +24,21 @@ export class Sounds {
 
   /** Browsers allow sound only after a touch or a key. */
   unlock(): void {
-    if (!this.ctx) this.use(new AudioContext());
+    if (!this.ctx) {
+      // An iPhone's silent switch mutes sounds made by a page, unless the page says that they're what it's for, as films do.
+      const session = (navigator as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'playback';
+      this.use(new AudioContext());
+    }
     const live = this.ctx as AudioContext;
     this.woken = performance.now();
-    if (live.state === 'suspended') live.resume?.().catch(() => {});
+    // Besides "suspended", iPhones have "interrupted": after a call, or a visit to another app
+    if (live.state !== 'running') live.resume?.().catch(() => {});
+  }
+
+  /** For the speed display. */
+  get state(): string {
+    return this.volume === 0 ? 'turned down' : this.ctx ? (this.ctx.state === 'running' ? 'on' : this.ctx.state) : 'waiting for a touch';
   }
 
   use(ctx: BaseAudioContext): void {

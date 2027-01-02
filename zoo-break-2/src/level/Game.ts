@@ -264,6 +264,14 @@ export class Game {
     return this.got.every(Boolean);
   }
 
+  /** For the speed test: puts the player here, on top of whatever there is to climb. */
+  standAt(x: number, z: number): void {
+    this.pos.x = x;
+    this.pos.z = z;
+    this.focus.copy(this.pos);
+    this.rockOn = this.ground.climbs.findIndex((c) => c.rock.contains(x, z));
+  }
+
   get onRock(): boolean {
     return this.rockOn >= 0;
   }

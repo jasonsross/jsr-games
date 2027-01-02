@@ -20,7 +20,7 @@ import { Sun } from './shadows';
 import { Sounds } from './Sounds';
 import { Poses } from './poses';
 import { SpeedDisplay } from './SpeedDisplay';
-import { speedTest } from './speedTest';
+import { report, speedTest } from './speedTest';
 
 const CAMERA = new THREE.Vector3(0, 13.8, 17.7);
 /** Low enough for long, soft-edged afternoon shadows. */
@@ -128,7 +128,24 @@ async function start(): Promise<void> {
   };
   let picking = false;
   let testing = false;
-  const test = () => speedTest(renderer, scene, () => draw(), resize, sun);
+  const test = async (tell: (share: number) => void = () => {}) => {
+    testing = true;
+    const { hidden } = game;
+    game.hidden = true;
+    const found = await speedTest({ renderer, scene, camera, draw: () => draw(), think: () => frame(1 / 60), resize, sun, hud: root }, tell);
+    game.hidden = hidden;
+    testing = false;
+    return found;
+  };
+  /** Runs the speed test where you stand, and shows what it found until it's tapped away. */
+  const showTest = async () => {
+    if (testing) return;
+    const page = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'lv-test', textContent: 'Testing… about 20 seconds. Keep the phone still.' }));
+    const found = await test((share) => (page.textContent = `Testing… ${Math.round(share * 100)}%. Keep the phone still.`));
+    const { width, height } = renderer.domElement;
+    page.innerHTML = `${report(found, `${LEVEL.name} · ${width}×${height} · ${speed.chip.replace(/</g, '')}`)}<button class="text-btn">Close</button>`;
+    page.querySelector('button')!.onclick = () => page.remove();
+  };
   const setPicking = (on: boolean) => {
     if (on && (orbit.enabled || game.paused || game.won || game.team.length < 2)) return;
     picking = on;
@@ -164,14 +181,9 @@ async function start(): Promise<void> {
       game.paused = false;
     },
     speed: () => speed.show(!speed.on),
-    speedTest: async () => {
-      if (testing) return;
-      testing = true;
-      hud.setPaused(false);
-      speed.result(null);
-      speed.result(await test());
-      testing = false;
+    speedTest: () => {
       setPaused(false);
+      void showTest();
     },
     map: () => leave(mapPage()),
     next: () => leave(mapPage(STOPS.some((s) => s.id === LEVEL_ID) ? LEVEL_ID : undefined)),
@@ -191,7 +203,7 @@ async function start(): Promise<void> {
     spot.copy(p).project(camera);
     return Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 && Math.abs(spot.z) < 1;
   };
-  const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)], () => loader.memory);
+  const speed = new SpeedDisplay(root.querySelector('.lv')!, renderer, () => [Math.round(game.pos.x + ground.halfX), Math.round(ground.halfZ - game.pos.z)], () => loader.memory, () => sfx.state);
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -201,8 +213,8 @@ async function start(): Promise<void> {
   addEventListener('resize', resize);
   resize();
 
-  // Phones only allow sound once a finger has been lifted.
-  addEventListener('pointerup', () => sfx.unlock());
+  // Phones only allow sound once a finger has been lifted, and don't agree on which of these says so.
+  for (const lifted of ['pointerup', 'touchend', 'click']) addEventListener(lifted, () => sfx.unlock(), { capture: true });
 
   const keys = new Set<string>();
   addEventListener('keydown', (e) => {
@@ -407,6 +419,16 @@ async function start(): Promise<void> {
   addEventListener('resize', () => (drawn = false));
   // For the automatic play-through (tools and tests only).
   Object.assign(window, { __LEVEL__: { game, at, LEVEL, frame, orbit, setFree, stick: hud.stick, nav: (id: string) => (id === 'penguin' ? game.guide.swimming : game.guide.walking), marker: () => marker, scenery, scene, camera, renderer, draw, test, allIn, auto: false, still: false } });
+  // ?test=18,14: straight to the speed test at that spot, once everything's in.
+  const spotToTest = query.get('test')?.split(',').map(Number);
+  if (spotToTest?.length === 2 && !spotToTest.some(Number.isNaN)) {
+    void allIn.then(async () => {
+      const p = at([spotToTest[0], spotToTest[1]]);
+      game.standAt(p.x, p.z);
+      await new Promise((next) => setTimeout(next, 2500));
+      await showTest();
+    });
+  }
   const pace = new Pace();
   renderer.setAnimationLoop((now) => {
     if (!pace.due(now)) return;
