@@ -76,7 +76,15 @@ L["tables"]=[S(q) for q in L["tables"]]+[[35.2,70.8],[43,71.8]]
 L["seats"]=[[32.6,50.9],[39.2,50.9]]
 L["ropes"]=[[[26.9,33],[28.8,33.3],[30.7,33.4]],[[23.3,33.1],[21.4,33.6],[19.5,33.8]]]
 L["shoreRocks"]=[[17.6,34.3,.9],[16.4,35.2,.55],[32.2,34,.9],[33.5,34.6,.5],[7.4,34.2,.8],[40.4,33.9,.7],[49.6,33.6,.8],[27.6,46.6,.9],[28.8,46.1,.5],[16,45.9,.9],[39.6,46.3,.8],[6,46.4,.8],[18.4,39.6,1.1],[19.7,40.4,.6],[41.4,40,1],[27.6,42.6,.7],[10.6,41.6,.8]]
-L["crates"]=[[21.9,32.2],[33.6,29.9],[20,10.3],[23.2,4.6],[48.6,17],[14.4,32.9],[19,47.3],[31.4,47.35],[1.6,53],[29.8,75],[47.4,76],[13.6,51.4],[35.4,72.7]]
+# What visitors use: the middle, its size, the way it's turned, and whether keepers see over it
+prop=lambda name,x,y,w,d,turn=0,low=False:{"name":name,"at":[x,y],"size":[w,d],**({"turn":turn} if turn else {}),**({"low":True} if low else {})}
+L.pop("crates",None)
+L["props"]=[prop("lobster_pots",17.6,33.05,1.2,.9,.15),prop("cocoa_cart",33.6,29.9,1.5,.8),prop("coast_map",20,10.3,1.5,.4),prop("boat_planter",23.2,4.6,2,.8,.1),
+ prop("boat_planter",49,17,.8,2,1.5),prop("lobster_pots",13,33.3,1.2,.9,-.2),prop("lobster_pots",19,47.05,1.2,.9,2.9),prop("anchor",28.9,51.4,1.1,.6),prop("boat_planter",1.5,53,.8,2,1.65),
+ prop("coast_map",29.1,75.1,1.5,.4),prop("boat_planter",48.7,73.6,.8,2,1.5),prop("harbour_fountain",14.75,50.9,.7,.7,0,True),prop("barrel_bin",35.4,72.7,.55,.55,0,True),
+ prop("barrel_bin",21.3,9,.55,.55,0,True),prop("barrel_bin",33.3,5,.55,.55,0,True),prop("barrel_bin",40.5,51,.55,.55,0,True),prop("barrel_bin",48.7,24.4,.55,.55,0,True),
+ prop("harbour_bench",28.6,9.2,1.4,.6,3.14,True),prop("harbour_bench",31.2,9.4,1.4,.6,3.14,True),prop("harbour_bench",24.4,51.6,1.4,.6,3,True),prop("harbour_bench",16.4,72,1.4,.6,-.1,True),
+ prop("viewer",32.9,9.9,.3,.3,3.14,True),prop("viewer",26.3,52.2,.3,.3,3.14,True),prop("viewer",43.4,51.4,.3,.3,3.14,True),prop("harbour_fountain",46,8.3,.7,.7,0,True),prop("pushchair",34.2,5.2,.6,.8,2.6,True)]
 old=[t for t in L["trees"] if t[1]<27 and not (t[0]>30 and t[1]>24 and t[0]<36)]
 L["trees"]=[S(t) for t in old]+[[1.4,48.6,.9],[8.4,51.6,1],[10.8,51.3,.8],[18.4,50.5,.8],[1,61,.9],[1.2,67.4,1.1],[2.4,74,1.1],[4.6,77.6,1.2],[13.6,75.6,.7],[20,75.3,.9],[24,74.9,.8],[9,78.9,.7],[31,75,.8],[22.6,79,.7],[33.4,70.4,1],[32,69.6,.7],[45.2,71.6,.9],[41.6,73.4,.7],[50.6,70,1.1],[50,75.4,1.2],[46.6,78.4,1],[35.6,79,.7],[1.4,33,1],[38.2,30,.9],[41.6,29.9,.7],[12.8,48.2,0.1]][:-1]
 # More trees, boulders and lamps, in gaps found by a script that keeps them off every path

@@ -997,6 +997,17 @@
     "status": "keep",
     "source": "coast/build_park_kit.py"
   },
+  {"file": "coast/ice_wall.glb", "name": "Penguins: wall of ice blocks", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/willow_fence.glb", "name": "Otters: woven willow fence", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/rope_rail.glb", "name": "Cove: sea wall with rope rail", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/lobster_pots.glb", "name": "Lobster pots", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/boat_planter.glb", "name": "Old boat full of flowers", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/anchor.glb", "name": "Anchor", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/coast_map.glb", "name": "Park map", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/cocoa_cart.glb", "name": "Cocoa cart", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/harbour_bench.glb", "name": "Harbour bench", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/barrel_bin.glb", "name": "Barrel bin", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/harbour_fountain.glb", "name": "Drinking fountain", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
   {
     "file": "coast/lamp.glb",
     "name": "Lamp post",

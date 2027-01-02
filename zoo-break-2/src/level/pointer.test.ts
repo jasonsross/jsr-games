@@ -2,23 +2,40 @@ import { describe, expect, it } from 'vitest';
 import { Ground } from './Ground';
 import { Guide } from './Guide';
 import { at, LEVEL, type P } from './layout';
-import { markerAt } from './pointer';
+import { markerAt, ROOM } from './pointer';
 
 describe('the marker', () => {
-  it('sits over what it is for, and under it only at the top of the screen', () => {
-    expect(markerAt(800, 400, [400, 200], [600, 300], 0, false)).toEqual({ x: 600, y: 230, turn: 90, inView: true });
-    expect(markerAt(800, 400, [400, 200], [600, 60], 0, false)).toEqual({ x: 600, y: 130, turn: -90, inView: true });
+  const sizes = [[400, 730], [844, 390], [1400, 800]] as const;
+  const buttons = (w: number, h: number) => [
+    { left: 14, top: 14, right: 250, bottom: 62 }, { left: w - 66, top: 14, right: w - 14, bottom: 130 },
+    { left: w - 210, top: h - 116, right: w - 22, bottom: h - 24 }, { left: 22, top: h - 160, right: 158, bottom: h - 24 },
+  ];
+
+  it('is gone when the thing can be seen, and back when a button hides it', () => {
+    expect(markerAt(800, 400, [400, 200], [600, 300], 0.5, [], null)).toBeNull();
+    expect(markerAt(800, 400, [400, 200], [820, 200], 0, [], null)).not.toBeNull();
+    expect(markerAt(800, 400, [400, 200], [760, 40], -0.4, buttons(800, 400), null)).not.toBeNull();
   });
 
-  it('stays beside the animal and on the screen when the thing is out of sight', () => {
-    for (const [w, h] of [[400, 730], [844, 390], [1400, 800]]) {
-      for (let a = -3; a < 3.2; a += 0.3) {
-        for (const thing of [null, [w + 200, 50]] as const) {
-          const m = markerAt(w, h, [w / 2, h / 2], thing, a, false);
-          expect(m.inView).toBe(false);
-          expect(m.x > 50 && m.x < w - 50 && m.y > 50 && m.y < h - 50).toBe(true);
-          expect(Math.atan2(m.y - h / 2, m.x - w / 2)).toBeCloseTo(a, 5);
-        }
+  it('sits at the edge, straight towards the thing', () => {
+    expect(markerAt(800, 400, [400, 200], null, 0, [], null)).toEqual({ x: 800 - ROOM, y: 200, turn: 0 });
+    for (const [w, h] of sizes) {
+      for (let a = -3; a < 3.2; a += 0.1) {
+        const m = markerAt(w, h, [w / 2, h / 2], null, a, [], null)!;
+        expect(Math.atan2(m.y - h / 2, m.x - w / 2)).toBeCloseTo(a, 5);
+        expect(Math.min(m.x, m.y, w - m.x, h - m.y)).toBeCloseTo(ROOM, 5);
+      }
+    }
+  });
+
+  it('never covers a button, and stays at the edge', () => {
+    for (const [w, h] of sizes) {
+      const areas = buttons(w, h);
+      let before = null;
+      for (let a = -3.1; a < 3.2; a += 0.02) {
+        const m = (before = markerAt(w, h, [w / 2, h / 2], null, a, areas, before))!;
+        expect(Math.min(m.x, m.y, w - m.x, h - m.y)).toBeCloseTo(ROOM, 5);
+        for (const b of areas) expect(m.x > b.left - 32 && m.x < b.right + 32 && m.y > b.top - 32 && m.y < b.bottom + 32, `${w}x${h} at ${a.toFixed(2)}`).toBe(false);
       }
     }
   });

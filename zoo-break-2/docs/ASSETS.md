@@ -135,6 +135,17 @@ KB is what players download, packed. Raw files are in Drive `gamedev/zoobreak/as
 | Gate leaf | `gate_leaf.glb` | Keep | 2,256 | 350 | made in Blender | – | Also the penguins' gate, scaled down |
 | Outer wall | `outer_wall.glb` | Keep | 892 | 154 | made in Blender | – |  |
 | Outer wall pillar | `outer_pillar.glb` | Keep | 700 | 156 | made in Blender | – |  |
+| Penguins: wall of ice blocks | `ice_wall.glb` | Keep | 684 | 43 | made in Blender | – |  |
+| Otters: woven willow fence | `willow_fence.glb` | Keep | 1,530 | 50 | made in Blender | – |  |
+| Cove: sea wall with rope rail | `rope_rail.glb` | Keep | 696 | 34 | made in Blender | – |  |
+| Lobster pots | `lobster_pots.glb` | Keep | 4,077 | 144 | made in Blender | – |  |
+| Old boat full of flowers | `boat_planter.glb` | Keep | 5,175 | 173 | made in Blender | – |  |
+| Anchor | `anchor.glb` | Keep | 2,278 | 92 | made in Blender | – |  |
+| Park map | `coast_map.glb` | Keep | 4,268 | 309 | made in Blender | – |  |
+| Cocoa cart | `cocoa_cart.glb` | Keep | 5,828 | 294 | made in Blender | – |  |
+| Harbour bench | `harbour_bench.glb` | Keep | 1,032 | 35 | made in Blender | – |  |
+| Barrel bin | `barrel_bin.glb` | Keep | 1,780 | 53 | made in Blender | – |  |
+| Drinking fountain | `harbour_fountain.glb` | Keep | 844 | 34 | made in Blender | – |  |
 | Lamp post | `lamp.glb` | Keep | 492 | 96 | made in Blender | – |  |
 | Table with stump seats | `table.glb` | Keep | 736 | 147 | made in Blender | – |  |
 | Otter sign | `otter_sign.glb` | Keep | 3,000 | 116 | made in Blender | – |  |

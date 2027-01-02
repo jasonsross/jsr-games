@@ -78,7 +78,7 @@ New animals start as simple models made in Blender. Later we choose which deserv
 
 A seaside harbour, 52 by 80 m, about twice the first version: grey rocks, sandy paths, rope, old boats and a red and white lighthouse.
 
-The gate needs four keys, one at each animal's home, so you see most of the map. They can be picked up in any order on each side of the water; the picture pointer shows one at a time, nearest first.
+The gate needs four keys, one at each animal's home, so you see most of the map. They can be picked up in any order on each side of the water; a see-through marker at the edge of the screen points straight at the nearest one, and goes away once it's in view.
 
 1. Key by the penguins, on the west path.
 2. Key on the boardwalk over the otters.

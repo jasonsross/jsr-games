@@ -1,4 +1,4 @@
-import type { Marker } from './pointer';
+import type { Area, Marker } from './pointer';
 import { ANIMAL_ROSTER, type AnimalId } from '../types';
 
 /** Small pictures, so nothing in the level has to be read. */
@@ -175,18 +175,28 @@ export class LevelHud {
     if (got) this.el.key.animate([{ scale: 1.25 }, { scale: 1 }], 500);
   }
 
-  /** Points at the next thing to do: on it when it's in view, at the edge of the screen when it isn't. `me` and `goal`: where you and the goal are on the screen, in pixels. */
+  /** Points at the next thing to do, from the edge of the screen. Hidden when there's no marker. */
   setGoal(p: Picture | null, marker: Marker | null): void {
-    show(this.el.goal, p !== null);
+    show(this.el.goal, !!p && !!marker);
     if (!p || !marker) return;
     if (this.el.goal.dataset.p !== p) {
       this.el.goal.dataset.p = p;
       this.el.goalPic.innerHTML = this.picture(p);
     }
-    const { x, y, turn, inView } = marker;
-    this.el.goal.style.translate = `${x}px ${y}px`;
-    this.el.goalArrow.style.rotate = `${turn}deg`;
-    this.el.goal.classList.toggle('near', inView);
+    this.el.goal.style.translate = `${marker.x}px ${marker.y}px`;
+    this.el.goalArrow.style.rotate = `${marker.turn}deg`;
+  }
+
+  private areas: Area[] = [];
+  private asked = 0;
+  /** Where the buttons and counters are, for the marker to keep clear of. Looked up a few times a second. */
+  taken(): Area[] {
+    if (this.asked++ % 15 === 0)
+      this.areas = [...this.el.all.querySelectorAll<HTMLElement>('.lv-pill, .lv-pause, .lv-round, .lv-stick, .lv-speed, button:not(.lv-bubble)')]
+        .filter((e) => !e.closest('.off, [hidden]'))
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0);
+    return this.areas;
   }
 
   /** A picture over the animal's head. Tapping an animal in it switches to that animal. */

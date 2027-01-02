@@ -7,10 +7,13 @@ import { Nav } from './Nav';
 export interface Goal {
   p: Picture;
   at: P;
-  /** How high up it is, for the marker over it. */
+  /** How high up it is. */
   y: number;
   /** Somewhere a few steps along the way there, going round whatever is in between. */
   way: P;
+  /** The thing itself, for the marker to point at: the key, the lever or the gate. */
+  thing: P;
+  high: number;
   /** The rock to climb for it, or -1. */
   climb: number;
   /** Someone has to swim to get there. */
@@ -28,6 +31,8 @@ interface Who {
   /** One of the animals you have can swim. */
   swimmer: boolean;
 }
+
+type Step = Omit<Goal, 'thing' | 'high'> & { key: number };
 
 /** Works out what to do next, and the way to walk there. */
 export class Guide {
@@ -96,13 +101,19 @@ export class Guide {
   }
 
   next(who: Who): Goal {
+    const { key, ...step } = this.step(who);
+    const thing = key >= 0 ? this.keys[key] : who.lever ?? this.exit;
+    return { ...step, thing, high: (this.ground.overBridge(thing.x, thing.z)?.y ?? this.ground.height(thing.x, thing.z)) + 1 };
+  }
+
+  private step(who: Who): Step {
     const { climbs } = this.ground;
     const here = who.rock >= 0 ? climbs[who.rock] : null;
     const straight = { climb: -1, swim: false };
     if (here) {
-      if (who.lever && here.rock.contains(who.lever.x, who.lever.z)) return { p: 'lever', at: who.lever, y: here.height + 1.2, way: who.lever, ...straight };
+      if (who.lever && here.rock.contains(who.lever.x, who.lever.z)) return { p: 'lever', at: who.lever, y: here.height + 1.2, way: who.lever, key: -1, ...straight };
       const key = this.keys.findIndex((_, i) => !who.got[i] && this.ups[i].includes(who.rock));
-      if (key >= 0) return { p: 'key', at: this.keys[key], y: here.height + 1.6, way: this.aloft(who.pos, this.keys[key]), ...straight };
+      if (key >= 0) return { p: 'key', at: this.keys[key], y: here.height + 1.6, way: this.aloft(who.pos, this.keys[key]), key, ...straight };
     }
     // From up here, by whichever ropes are the shorter way; from the ground, the ropes nearest to where you are.
     const starts = here ? this.ground.together(who.rock) : [-1];
@@ -129,13 +140,13 @@ export class Guide {
       const down = best ? best.down : starts.reduce((a, b) => (this.route(who, climbs[b].foot, to).far < this.route(who, climbs[a].foot, to).far ? b : a));
       const { foot, top, height } = climbs[down];
       const there = Math.hypot(who.pos.x - top.x, who.pos.z - top.z) < 0.5;
-      return { p, at: { x: top.x + (foot.x - top.x) * 0.35, z: top.z + (foot.z - top.z) * 0.35 }, y: height + 0.3, way: there ? foot : this.aloft(who.pos, top), ...straight };
+      return { p, at: { x: top.x + (foot.x - top.x) * 0.35, z: top.z + (foot.z - top.z) * 0.35 }, y: height + 0.3, way: there ? foot : this.aloft(who.pos, top), key, ...straight };
     }
     const from = who.pos;
     const { swim } = this.route(who, from, to);
     const way = (swim ? this.swimming : this.walking).next(from, to, this.field(to, swim));
-    if (climb < 0) return { p, at: to, y: key >= 0 ? this.ground.height(to.x, to.z) + 1.6 : 2.2, way, climb, swim };
+    if (climb < 0) return { p, at: to, y: key >= 0 ? this.ground.height(to.x, to.z) + 1.6 : 2.2, way, climb, swim, key };
     const { foot, top, height } = climbs[climb];
-    return { p, at: { x: foot.x + (top.x - foot.x) * 0.4, z: foot.z + (top.z - foot.z) * 0.4 }, y: height * 0.8, way, climb, swim };
+    return { p, at: { x: foot.x + (top.x - foot.x) * 0.4, z: foot.z + (top.z - foot.z) * 0.4 }, y: height * 0.8, way, climb, swim, key };
   }
 }

@@ -1,6 +1,6 @@
 /**
- * Plays the level knowing nothing: walks wherever the marker points, as it is drawn on the screen, and switches animal when a
- * picture over its head says so. If this can't finish, neither can a child who follows the marker.
+ * Plays the level by walking to whatever the marker is for, by the way the game knows, and switches animal when a picture over its head
+ * says so. Also counts the moments when the marker covers a button, which should never happen.
  */
 export default async function ({ run, shot }) {
   const at = async (name, x, y, who) => {
@@ -11,21 +11,18 @@ export default async function ({ run, shot }) {
     const L = window.__LEVEL__;
     const g = L.game;
     const log = [];
-    let [s, last] = [0, ''];
+    let [s, last, covers] = [0, '', 0];
     while (s < 400 && !g.won) {
       const goal = g.goal();
       const m = L.marker();
+      if (m && [...document.querySelectorAll('.lv-pill, .lv button:not(.lv-bubble)')].some((e) => { const r = e.getBoundingClientRect(); return !e.closest('.off, [hidden]') && r.width && m.x > r.left - 30 && m.x < r.right + 30 && m.y > r.top - 30 && m.y < r.bottom + 30; })) covers++;
       const help = g.speech?.p;
       if ((help === 'monkey' || help === 'penguin') && help !== g.animal && g.switchTo(help)) log.push(`${s.toFixed()}s: switched to ${help}`);
       if (goal) {
         const now = `${goal.p}${goal.climb >= 0 ? ' (climb)' : ''}`;
         if (now !== last) log.push(`${s.toFixed()}s: ${(last = now)}`);
         let [x, z] = [0, 0];
-        if (m && !m.inView) {
-          const a = (m.turn * Math.PI) / 180;
-          // On the screen, far and near are squashed by the camera's tilt.
-          [x, z] = [Math.cos(a), Math.sin(a) / 0.62];
-        } else {
+        {
           const foot = goal.climb >= 0 && g.ground.climbs[goal.climb].foot;
           const t = foot && Math.hypot(foot.x - g.pos.x, foot.z - g.pos.z) < 0.5 ? goal.at : goal.way;
           [x, z] = [t.x - g.pos.x, t.z - g.pos.z];
@@ -38,7 +35,7 @@ export default async function ({ run, shot }) {
       if (g.trap) g.wriggle();
     }
     L.push(0, 0);
-    return { won: g.won, seconds: Math.round(s), keys: g.got.filter(Boolean).length, log, stuck: g.won ? '' : L.map(g.pos) };
+    return { won: g.won, seconds: Math.round(s), keys: g.got.filter(Boolean).length, log, markerOverButton: covers, stuck: g.won ? '' : L.map(g.pos) };
   });
   console.log(JSON.stringify(done, null, 1));
   if ((await run(() => window.__LEVEL__.LEVEL.name)) !== 'Rocky Coast') return done.won;

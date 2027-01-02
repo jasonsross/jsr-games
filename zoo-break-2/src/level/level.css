@@ -22,12 +22,10 @@
 /* A thumb can rest on the stick while the other hand picks an animal. */
 .lv.picking .lv-stick { z-index: 1; }
 @media (pointer: coarse) { .lv-stick { display: block; } }
-.lv-goal { will-change: translate; position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; }
-.lv-goal span { position: absolute; inset: 0; padding: 9px; box-sizing: border-box; border-radius: 50%; background: #fffaeb; border: 4px solid #f2b72f; font-size: 30px; display: grid; place-items: center; box-shadow: 0 3px 0 #0003; }
+.lv-goal { opacity: .72; will-change: translate; position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; }
+.lv-goal span { position: absolute; inset: 0; padding: 10px; box-sizing: border-box; border-radius: 50%; background: #fffaeb70; font-size: 30px; display: grid; place-items: center; }
 .lv-goal b { position: absolute; left: 32px; top: 32px; width: 0; height: 0; }
-.lv-goal b::before { content: ''; position: absolute; left: 30px; top: -13px; border: 13px solid transparent; border-left: 18px solid #f2b72f; border-right: 0; }
-.lv-goal.near { animation: lv-bob 1s ease-in-out infinite alternate; }
-@keyframes lv-bob { to { margin-top: -10px; } }
+.lv-goal b::before { content: ''; position: absolute; left: 27px; top: -11px; border: 11px solid transparent; border-left: 14px solid #ffc53d; border-right: 0; }
 .lv-bubble { will-change: translate; position: absolute; left: -44px; top: -96px; width: 88px; height: 88px; padding: 10px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 #0003; font-size: 44px !important; }
 .lv-bubble::after { content: ''; position: absolute; left: 32px; bottom: -14px; border: 12px solid transparent; border-top: 16px solid #fff; border-bottom: 0; }
 .lv-bubble.tap { animation: lv-pulse .7s ease-in-out infinite alternate; border: 5px solid #4fbf6d !important; }

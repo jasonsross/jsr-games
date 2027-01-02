@@ -143,10 +143,10 @@ def hedges():
         finish(parts, name, size=256, edge=60)
 
 
-def cart():
-    """The snack cart: red, on two big wheels, under a striped awning, with steamed buns and cups of juice."""
-    red, trim, m, ring = lacquer(), gold(), cane(), joint()
-    wood, cream, stripe = wood_mat("Counter", "#C99A62"), paint_mat("Cream", "#FFF3D6", "#C7B48C", "#FFFFFF"), paint_mat("Stripe", "#D9503C", "#8E2A20", "#F08468")
+def cart(name="snack_cart", body=("#C23A2C", "#6E1A18", "#E8705A"), stripes=("#D9503C", "#8E2A20", "#F08468"), cups=("#FF9A3C", "#F2617A", "#8CCB4A"), save=finish):
+    """The snack cart: on two big wheels, under a striped awning, with steamed buns and cups of juice."""
+    red, trim, m, ring = lacquer(*body), gold(), cane(), joint()
+    wood, cream, stripe = wood_mat("Counter", "#C99A62"), paint_mat("Cream", "#FFF3D6", "#C7B48C", "#FFFFFF"), paint_mat("Stripe", *stripes)
     parts = [box((0, 0, 0.62), (1.3, 0.74, 0.5), red, bevel=0.03), box((0, 0, 0.9), (1.42, 0.86, 0.07), wood, bevel=0.02), box((0, 0, 0.37), (1.34, 0.78, 0.06), trim, bevel=0.015)]
     for x in (-0.34, 0.34):
         parts += [box((x, -0.375, 0.63), (0.52, 0.03, 0.34), trim, bevel=0.01), box((x, -0.385, 0.63), (0.46, 0.03, 0.28), cream, bevel=0.01)]
@@ -173,10 +173,10 @@ def cart():
     for k in range(4):
         a = k * 1.57 + 0.4
         parts.append(create_sculpted_ellipsoid("bun", (-0.36 + 0.09 * math.cos(a), 0.02 + 0.09 * math.sin(a), 1.27), (0.075, 0.075, 0.055), u_segments=12, v_rings=8, mat=cream))
-    for k, c in enumerate(("#FF9A3C", "#F2617A", "#8CCB4A")):
+    for k, c in enumerate(cups):
         juice = paint_mat(f"Juice{k}", c, c, "#FFFFFF")
         parts += [create_cylinder("cup", (0.1 + k * 0.19, -0.16, 1.02), 0.05, 0.066, 0.18, (0, 0, 0), 12, mat=juice), create_cylinder("straw", (0.11 + k * 0.19, -0.15, 1.16), 0.01, 0.01, 0.16, (0, 0.2, 0), 6, mat=cream)]
-    finish(parts, "snack_cart", size=1024, edge=42, tris=7000)
+    save(parts, name, size=1024, edge=42, tris=7000)
 
 
 def map_board():

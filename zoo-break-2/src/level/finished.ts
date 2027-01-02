@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import type { ModelLoader } from '../ModelLoader';
 import { buildBlocks } from './blocks';
 import { WATER_Y, type Ground } from './Ground';
+import { coastEdges } from './coastEdges';
 import { buildCove, COVE_KIT } from './cove';
 import { at, ROCKY as LEVEL } from './layout';
 import { clock, landMaterial, waterMaterial } from './materials';
-import { COAST, COURTYARD, FLORA, PARK, type Name, type Spot } from './kit';
+import { COAST, COURTYARD, FITTINGS, FLORA, JUNGLE, PARK, type Fitting, type Name, type Spot } from './kit';
 import { dice, hangKeys, loadKit, loadPictures, makeTools, type Pictures } from './kitTools';
 import { buildLandscape } from './landscape';
 import { buildOtterHome, SPLASH } from './otterHome';
 import { buildEdge, buildHouses, buildPenGate } from './parkEdge';
-import { buildPenguinHome, glassWall, ICE_KIT } from './penguinHome';
+import { buildPenguinHome, ICE_KIT } from './penguinHome';
 import type { Scenery } from './Scenery';
 import { buildLand, paintDepth } from './surface';
 
@@ -20,8 +21,8 @@ export interface Parts extends Pictures {
 
 /** Fetches the shapes that the level is made from. `each` is called with the share that's in, up to 1. */
 export async function loadParts(loader: ModelLoader, each: (share: number) => void): Promise<Parts> {
-  const names = [...COAST, ...FLORA, ...PARK, ...ICE_KIT, ...COVE_KIT];
-  const [pictures, kit] = await Promise.all([loadPictures(), loadKit(loader, [...names.map((n) => ['coast', n] as const), ...COURTYARD.map((n) => ['courtyard', n] as const)], each)]);
+  const names = [...COAST, ...FLORA, ...PARK, ...FITTINGS, ...ICE_KIT, ...COVE_KIT];
+  const [pictures, kit] = await Promise.all([loadPictures(), loadKit(loader, [...names.map((n) => ['coast', n] as const), ...COURTYARD.map((n) => ['courtyard', n] as const), ...JUNGLE.map((n) => ['jungle', n] as const)], each)]);
   return { kit, ...pictures };
 }
 
@@ -32,7 +33,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   group.add(plain.group);
   plain.group.remove(...plain.keys, plain.lighthouse!, plain.lever!, plain.penDoor!.parent!);
   const random = dice(11);
-  const { tools, seeThrough, settle } = makeTools(ground, kit, group, random, ['gate_leaf', 'lamp', 'net', 'lever_arm']);
+  const { tools, seeThrough, settle } = makeTools(ground, kit, group, random, ['gate_leaf', 'lamp', 'net', 'lever_arm', 'rope_rail', 'willow_fence']);
   const { put, many } = tools;
 
   // --- Land and water ---
@@ -56,28 +57,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
   group.add(sea);
 
   // --- Stone ---
-  for (const e of ground.enclosures) {
-    const stones: Record<'a' | 'b' | 'c', Spot[]> = { a: [], b: [], c: [] };
-    const walls = ground.walls.filter((w) => w.r === 0.28 && e.wall.pts.includes(w.a));
-    const glass = e.id === 'penguins' ? glassWall(e.wall.pts) : [];
-    for (let row = 0; row < 2; row++) {
-      let run = row * 0.26;
-      for (const w of walls) {
-        run += Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
-        if (run < 0.5) continue;
-        run -= 0.5;
-        if (row && glass[e.wall.pts.indexOf(w.a)]) continue;
-        // A gap for the gate
-        if (e.id === 'penguins' && Math.hypot(w.a.x - ground.penGate!.x, w.a.z - ground.penGate!.z) < ground.penGate!.w / 2 + 0.45) continue;
-        stones[(['a', 'b', 'c'] as const)[Math.floor(random() * 3)]].push({
-          x: w.a.x, y: -0.02 + row * 0.33 + random() * 0.05, z: w.a.z,
-          turn: -Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x) + (random() - 0.5) * 0.35 + (random() < 0.5 ? Math.PI : 0),
-          size: [1.0 + random() * 0.15, 1.05 + random() * 0.25, 1.12 - row * 0.14],
-        });
-      }
-    }
-    for (const k of ['a', 'b', 'c'] as const) many(`wall_stone_${k}`, stones[k]);
-  }
+  coastEdges(ground, tools);
   const rocks: Record<'rock_a' | 'rock_b' | 'rock_c', Spot[]> = { rock_a: [], rock_b: [], rock_c: [] };
   for (const r of LEVEL.shoreRocks) {
     const p = at(r);
@@ -202,10 +182,7 @@ export function buildFinished(ground: Ground, { kit, grass: grassTex, sand: sand
     boards([-0.12, 0.13].map((dz) => [(s0.x + s1.x) / 2, y, z + dz, s1.x - s0.x, 0.85, 0]), group);
     for (let k = 0; k <= 4; k++) put('post', s0.x + 0.2 + ((s1.x - s0.x - 0.4) * k) / 4, y - 0.87, z, k, 1);
   }
-  LEVEL.crates.map(at).forEach((c, i) => {
-    put('crate', c.x, 0, c.z, (random() - 0.5) * 0.25, 1.12);
-    if (i % 2 === 0) put('barrel', c.x + 0.05, 0.99, c.z, random() * 6, 0.62);
-  });
+  for (const p of LEVEL.props ?? []) put(p.name as Fitting, at(p.at).x, 0, at(p.at).z, p.turn ?? 0);
   const ring = at([28.8, 33.8]);
   put('lifebuoy', ring.x, -0.05, ring.z + 0.5, 0.15, 1.05);
 

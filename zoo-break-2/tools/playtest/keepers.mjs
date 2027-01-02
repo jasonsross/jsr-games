@@ -34,7 +34,9 @@ export default async function ({ run }) {
     const L = window.__LEVEL__;
     const g = L.game;
     g.freed = true;
-    return [[0, [35, 7]], [1, [9, 4]], [2, [5, 20]], [3, [4, 60]], [4, [45, 49]], [5, [8, 74]]].map(([j, away]) => {
+    // Away from each keeper, to somewhere on another path
+    const places = L.LEVEL.name === 'Rocky Coast' ? [[0, [35, 7]], [1, [9, 4]], [2, [5, 20]], [3, [4, 60]], [4, [45, 49]], [5, [8, 74]]] : g.keepers.map((_, j) => [j, [[31, 29], [13, 38], [32, 20]][j]]);
+    return places.filter(([j]) => g.keepers[j]).map(([j, away]) => {
       const k = g.keepers[j];
       g.keepers.forEach((x) => x.reset());
       g.caught = 0;

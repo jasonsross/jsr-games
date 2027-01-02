@@ -147,7 +147,6 @@ export class Ground {
   ];
   readonly boxes: Box[] = [
     ...(LEVEL.buildings ?? []).map((b) => box(b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, true)),
-    ...(LEVEL.crates ?? []).map(([x, y]) => box(x - 0.55, y - 0.5, x + 0.55, y + 0.5, true)),
     ...(LEVEL.props ?? []).map(({ at: [x, y], size: [w, d], low }) => box(x - w / 2, y - d / 2, x + w / 2, y + d / 2, !low)),
   ];
   readonly walls: Wall[] = [];

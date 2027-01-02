@@ -27,14 +27,16 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 | Keys and the lever: where, and who can reach them | |
 | Two or more ways round | |
 | Keepers: how many, which loops | |
+| What keeps each animal in: a different boundary for each | |
+| What visitors use here: seats, food, map, bins, water, something to have your picture taken by | |
 | Plants and ground for each area | |
 | Reused from earlier levels / new to make | |
 
 **Keeping it quick**
 - **Only people can judge sound, feel and fun.** Claude can't hear. If the user doesn't like something of that kind twice, stop and make it simpler or leave it out; don't keep searching.
 - Say before starting if something is likely to take long or might not work, and offer a simpler version next to it.
-- Give each animal its own kind of boundary, as real zoos do: glass, a moat, a sunken yard, hoops and flowers, posts and cable. Keep the tallest off the near side, and put glass where the camera sees it face on. Bamboo Jungle's are in `bambooHomes.ts`.
-- By the paths, only what real zoos have, in the style of the place: benches facing the animals, a map, a snack cart, bins, drinking water, viewers. They go in the layout's `props`. No loose crates.
+- Give each animal its own kind of boundary, as real zoos do: glass, a moat, a sunken yard, hoops and flowers, posts and cable. Keep the tallest off the near side, and put glass where the camera sees it face on. Never use one kind for a whole level, and don't reuse another level's: Rocky Coast has ice blocks, woven willow, and a sea wall with rope rails (`coastEdges.ts`); Bamboo Jungle's are in `bambooHomes.ts`. `edges.ts` lays any model along an outline.
+- By the paths, only what real zoos have, in the style of the place: benches facing the animals, a map, a snack cart, bins, drinking water, viewers. They go in the layout's `props`, each a model in that place's style: lobster pots by a dock, an old boat full of flowers, a cocoa cart. No loose crates or barrels. `props.test.ts` checks that they stand clear of paths, walls and trees.
 - Ropes to climb go on a face turned towards the camera.
 - Reuse first. New models are for what makes this place different.
 - One try at each new model, all shown together in round 3, then improve only the ones picked.
@@ -51,7 +53,8 @@ Five rounds. Each ends with one preview link and one list of notes from the user
 
 **Layout**
 - It should feel like a real zoo: curving paths, loops and more than one way round, never a corridor.
-- Put a key at each animal's home, so players see most of the map, in any order.
+- Put a key at each animal's home, on every side of the map, so nobody can finish without passing each animal.
+- The marker for the next thing sits at the edge of the screen, straight towards it, never over a button, and goes away once the thing is in view (`pointer.ts`). So every key should be easy to spot once it's on the screen.
 - Keepers walk their own loops almost everywhere, with room to slip past. Keeper routes stay 0.5 m from anything solid.
 - One lever is enough.
 - Leave at least 1.1 m between a path's edge and an enclosure wall, for plants and signs.

@@ -5,7 +5,7 @@ import { at, curve, ROCKY as LEVEL, type P } from './layout';
 import type { Spot, Tools } from './kit';
 import { clock } from './materials';
 
-export const ICE_KIT = ['ice_ledges', 'ice_rock_a', 'ice_rock_b', 'snow_rock', 'ice_slab_a', 'ice_slab_b', 'ice_slab_c', 'snow_drift', 'snow_cap', 'penguin_den', 'fish_bucket', 'penguin_sign'] as const;
+export const ICE_KIT = ['ice_wall', 'ice_ledges', 'ice_rock_a', 'ice_rock_b', 'snow_rock', 'ice_slab_a', 'ice_slab_b', 'ice_slab_c', 'snow_drift', 'snow_cap', 'penguin_den', 'fish_bucket', 'penguin_sign'] as const;
 type IceName = (typeof ICE_KIT)[number];
 
 const HOME = LEVEL.enclosures.find((e) => e.id === 'penguins')! as (typeof LEVEL.enclosures)[number] & { glass: number[][]; den: number[]; pool: number[][] };

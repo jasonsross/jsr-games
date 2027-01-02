@@ -58,7 +58,6 @@ export interface LevelFile {
   shoreRocks?: M[];
   ropes?: M[][];
   seats?: M[];
-  crates?: M[];
   boulders?: M[];
   tables?: M[];
   /** What visitors use, such as bins and a snack cart: the middle, its size, and which way it's turned. `low`: keepers see over it. */

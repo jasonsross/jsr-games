@@ -275,7 +275,6 @@ export function buildBlocks(ground: Ground, rest = false): Scenery {
     group.add(startDoor);
   }
 
-  for (const c of (LEVEL.crates ?? []).map(at)) add(box(1.1, 1, 1), WOOD, c.x, 0, c.z);
   for (const p of LEVEL.props ?? []) add(box(p.size[0], p.low ? 0.8 : 1.3, p.size[1]), WOOD, at(p.at).x, 0, at(p.at).z);
   for (const tree of LEVEL.trees) {
     const p = at(tree);
