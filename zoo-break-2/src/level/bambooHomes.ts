@@ -1,0 +1,46 @@
+import type { BambooTools } from './bambooKit';
+import { along, facing, runs, type Skip } from './edges';
+import { glassPanes } from './glass';
+import type { Ground } from './Ground';
+import type { Spot } from './kit';
+
+/** What keeps each animal in: a different kind for each, as in a real zoo. */
+export function bambooHomes(ground: Ground, { group, many, random }: BambooTools): void {
+  const pen = (id: string) => ground.enclosures.find((e) => e.id === id)!;
+  const one: [number, number, number] = [1, 1, 1];
+
+  // Pandas: glass where visitors stand, round the west and east ends; a clipped hedge where nobody does
+  const pandas = pen('pandas').wall;
+  const glazed: Skip = (x, z) => {
+    const [mx, my] = [x + ground.halfX, ground.halfZ - z];
+    return my < 28.6 && (mx < 14.4 || mx > 22.6);
+  };
+  for (const posts of runs(pandas.pts, glazed, 1.45)) glassPanes(group, posts, { frame: '#7d4a2c', post: 0.1, plinth: '#b9a582' });
+  many('hedge', along(pandas.pts, 0.94, glazed).map((s) => ({ ...s, y: -0.04, turn: s.turn + (random() < 0.5 ? Math.PI : 0), size: [1, 0.94 + random() * 0.1, 1] })));
+
+  // Red pandas: a yard sunk below the visitors, who look down over a handrail
+  const red = pen('redpandas').wall;
+  many('sunken_wall', along(red.pts, 0.8).map((s) => ({ ...facing(red, s), y: 0, size: one })));
+  many('handrail', along(red.pts, 0.96).map((s) => ({ ...facing(red, s, -0.02), y: 0.08, size: one })));
+
+  // Rhinos: a moat on the visitors' side, and heavy posts with steel cable round the rest
+  const { wall: yard, stream } = pen('rhinos');
+  const moat: Skip = (x, z) => stream!.line.distance(x, z) < 1;
+  many('moat_kerb', along(yard.pts, 0.8, (x, z) => !moat(x, z)).map((s) => ({ ...facing(yard, s), y: 0, size: one })));
+  many('cable_post', along(yard.pts, 0.96, moat).map((s) => ({ ...s, y: -0.03, size: one })));
+
+  // Peacocks: low hoops of split bamboo, with flowers behind them
+  const lawn = pen('peacocks').wall;
+  many('hoop_fence', along(lawn.pts, 0.9).map((s) => ({ ...s, y: -0.02, size: one })));
+  many('flower_hedge', along(lawn.pts, 0.9).map((s) => ({ ...facing(lawn, s, 0.34), y: -0.1, size: one })), 0.01);
+
+  // The monkey: tall bamboo poles, lower at the front so that you can see in
+  const home = pen('home').wall;
+  const gate = ground.startGate!;
+  const poles: Spot[] = along(home.pts, 0.96, (x, z) => Math.hypot(x - gate.x, z - gate.z) < gate.w / 2 + 0.5).map((s) => {
+    const { turn } = facing(home, s);
+    const front = Math.max(0, -Math.cos(turn));
+    return { ...s, y: -0.03, size: [1.02, 1.3 - 0.62 * front, 1] };
+  });
+  many('pole_fence', poles);
+}

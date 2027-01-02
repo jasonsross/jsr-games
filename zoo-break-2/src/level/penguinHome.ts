@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { glassPanes } from './glass';
+import { WATER_Y, type Ground } from './Ground';
+import { at, curve, ROCKY as LEVEL, type P } from './layout';
+import type { Spot, Tools } from './kit';
+import { clock } from './materials';
+
+export const ICE_KIT = ['ice_wall', 'ice_ledges', 'ice_rock_a', 'ice_rock_b', 'snow_rock', 'ice_slab_a', 'ice_slab_b', 'ice_slab_c', 'snow_drift', 'snow_cap', 'penguin_den', 'fish_bucket', 'penguin_sign'] as const;
+type IceName = (typeof ICE_KIT)[number];
+
+const HOME = LEVEL.enclosures.find((e) => e.id === 'penguins')! as (typeof LEVEL.enclosures)[number] & { glass: number[][]; den: number[]; pool: number[][] };
+
+/** Whether this stretch of wall is glass: everything between the two ends given in the layout, the short way round. */
+export function glassWall(pts: P[]): boolean[] {
+  const nearest = (m: number[]) => {
+    const q = at(m);
+    return pts.reduce((b, p, i) => (Math.hypot(p.x - q.x, p.z - q.z) < Math.hypot(pts[b].x - q.x, pts[b].z - q.z) ? i : b), 0);
+  };
+  const [a, b] = HOME.glass.map(nearest).sort((x, y) => x - y);
+  const inner = b - a < pts.length / 2;
+  return pts.map((_, i) => (i >= a && i < b) === inner);
+}
+
+/** A cold place to live: ice steps to stand on and dive from, a deep pool with a broken icy edge, a den, and glass to look through. */
+export function buildPenguinHome(ground: Ground, { group, kit, put, many, random }: Tools): (time: number) => void {
+  const pen = ground.enclosures.find((e) => e.id === 'penguins')!;
+
+  // Light passes through ice: let it glow a little from inside, and shine.
+  for (const n of ICE_KIT) {
+    if (!/^ice_/.test(n)) continue;
+    kit[n].traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m) return;
+      m.emissive = new THREE.Color('#8fd0f2');
+      m.emissiveMap = m.map;
+      m.emissiveIntensity = 0.1;
+    });
+  }
+
+  const corner = at(HOME.pool[0]);
+  put('ice_ledges', corner.x, 0, corner.z);
+  pen.rocks.forEach((r, i) => put(i % 2 ? 'ice_rock_b' : 'ice_rock_a', r.x, ground.landHeight(r.x, r.z) + r.r * 0.12, r.z, [0.5, 2.2, -0.6][i % 3], r.r));
+  for (const [x, y, size, turn] of [[19.7, 24.6, 0.55, 1], [18.2, 20.9, 0.42, 3.4], [8.1, 20.3, 0.55, 2], [11, 14.2, 0.5, 0.3]]) {
+    const p = at([x, y]);
+    put('snow_rock', p.x, ground.landHeight(p.x, p.z), p.z, turn, size);
+  }
+  const den = at(HOME.den);
+  put('penguin_den', den.x, ground.landHeight(den.x, den.z) - 0.04, den.z, 0.75);
+
+  // The pool's edge: broken plates of ice, overlapping, some hanging over the water
+  const slabs: Record<'a' | 'b' | 'c', Spot[]> = { a: [], b: [], c: [] };
+  const pick = () => slabs[(['a', 'b', 'c'] as const)[Math.floor(random() * 3)]];
+  const rim = curve(HOME.pool, true, 0.1);
+  let run = 0;
+  rim.forEach((p, i) => {
+    const q = rim[(i + 1) % rim.length];
+    run += Math.hypot(q.x - p.x, q.z - p.z);
+    if (run < 0.58) return;
+    run = random() * 0.16;
+    const along = Math.atan2(q.z - p.z, q.x - p.x);
+    // Uneven: big plates, small ones, and gaps where the snow runs down to the water.
+    const roll = random();
+    if (roll < 0.2) return;
+    const big = roll < 0.4 ? 1.5 + random() * 0.6 : 0.6 + random() * 0.6;
+    const out = (random() - 0.35) * 0.4;
+    pick().push({ x: p.x + Math.sin(along) * out, y: -0.2 + random() * 0.05, z: p.z - Math.cos(along) * out, turn: -along + (random() - 0.5) * 0.5, size: [big, 1, big * (0.75 + random() * 0.4)], tilt: (random() - 0.5) * 0.09 });
+  });
+  for (const k of ['a', 'b', 'c'] as const) many(`ice_slab_${k}`, slabs[k]);
+  // and a few loose ones afloat
+  const floes = [[13.4, 21.3, 1.5], [11.3, 19.7, 1.05], [15.6, 20.3, 0.8]].map(([x, y, size], i) => ({ o: put(`ice_slab_${'abc'[i]}` as IceName, at([x, y]).x, WATER_Y, at([x, y]).z, i * 2, size), x: at([x, y]).x, z: at([x, y]).z, i }));
+
+  // Snow drifted against the walls and lying on top of them
+  const glass = glassWall(pen.wall.pts);
+  const pts = pen.wall.pts;
+  const caps: Spot[] = [];
+  const drifts: Spot[] = [];
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const along = Math.atan2(q.z - p.z, q.x - p.x);
+    // Keep the way through the gate clear.
+    const gate = Math.hypot(p.x - ground.penGate!.x, p.z - ground.penGate!.z);
+    if (gate < ground.penGate!.w / 2 + 0.5) return;
+    if (!glass[i]) caps.push({ x: p.x, y: 0.56 + random() * 0.05, z: p.z, turn: -along + (random() - 0.5) * 0.4, size: [1 + random() * 0.5, 0.8 + random() * 0.6, 1 + random() * 0.3] });
+    if (i % 3 === 0 && gate > ground.penGate!.w / 2 + 1) {
+      // Inside is whichever side the enclosure says it is.
+      const nx = Math.sin(along);
+      const nz = -Math.cos(along);
+      const side = pen.wall.contains(p.x + nx * 0.5, p.z + nz * 0.5) ? 1 : -1;
+      const x = p.x + nx * side * 0.4;
+      const z = p.z + nz * side * 0.4;
+      const size = 0.6 + random() * 0.5;
+      drifts.push({ x, y: ground.landHeight(x, z) - 0.05, z, turn: -along + (random() - 0.5) * 0.5, size: [size * 1.7, size * (glass[i] ? 0.3 : 0.5 + random() * 0.35), size * 0.9] });
+    }
+  });
+  many('snow_cap', caps);
+  many('snow_drift', drifts);
+
+  // The glass: panes between posts, standing on one row of stones
+  const first = glass.findIndex((g, i) => g && !glass[(i + pts.length - 1) % pts.length]);
+  const count = glass.filter(Boolean).length;
+  const posts: P[] = [];
+  for (let k = 0; k <= 5; k++) posts.push(pts[(first + Math.round((count * k) / 5)) % pts.length]);
+  glassPanes(group, posts, { frame: '#3f6878' });
+  many('snow_cap', posts.map((p) => ({ x: p.x, y: 1.3, z: p.z, turn: random() * 3, size: [0.42, 0.8, 0.62] })));
+
+  // Left by the keepers
+  const bucket = at([17.5, 18.9]);
+  put('fish_bucket', bucket.x, ground.landHeight(bucket.x, bucket.z), bucket.z, 0.6, 1.25);
+  const sign = at([10.2, 11.85]);
+  put('penguin_sign', sign.x, 0, sign.z, 0.12, 1.05);
+
+  // Glitter on the snow: specks that catch the sun in turn
+  const specks = new Float32Array(260 * 3);
+  const phase = new Float32Array(260);
+  for (let i = 0, tries = 0; i < 260 && tries < 5000; tries++) {
+    const x = (random() - 0.5) * 16 + at([13.8, 0]).x;
+    const z = (random() - 0.5) * 18 + at([0, 20.5]).z;
+    if (!pen.wall.contains(x, z) || ground.landHeight(x, z) < WATER_Y + 0.1) continue;
+    specks.set([x, ground.landHeight(x, z) + 0.05, z], i * 3);
+    phase[i++] = random();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(specks, 3));
+  geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+  group.add(
+    new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: clock },
+        vertexShader: `attribute float phase; uniform float uTime; varying float vOn;
+          void main() { vOn = pow(max(0., sin(uTime * (1. + phase) + phase * 40.)), 14.); vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = 190. * (.5 + phase * .5) / -p.z; }`,
+        fragmentShader: `varying float vOn; void main() { vec2 c = abs(gl_PointCoord - .5) * 2.; float star = max(0., 1. - (c.x + c.y) - 3. * c.x * c.y); gl_FragColor = vec4(1., 1., 1., star * vOn); }`,
+      }),
+    ),
+  );
+
+  return (time) => {
+    for (const f of floes) {
+      f.o.position.set(f.x + Math.sin(time * 0.17 + f.i * 2) * 0.3, WATER_Y + 0.04 + Math.sin(time * 1.2 + f.i) * 0.02, f.z + Math.cos(time * 0.13 + f.i) * 0.25);
+      f.o.rotation.set(Math.sin(time * 0.9 + f.i) * 0.03, f.i * 2 + Math.sin(time * 0.1) * 0.4, Math.cos(time * 0.8 + f.i) * 0.03);
+    }
+  };
+}

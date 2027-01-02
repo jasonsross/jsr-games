@@ -1,0 +1,1095 @@
+[
+  {
+    "file": "characters/monkey.glb",
+    "name": "Monkey",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_monkey_meshy.py",
+    "raw": "monkey_walk.glb",
+    "reference": "char-monkey.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Playable. Banana Peel"
+  },
+  {
+    "file": "characters/penguin.glb",
+    "name": "Penguin",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_penguin_t3.py",
+    "raw": "penguin_t3.glb",
+    "reference": "char-penguin.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Swim",
+      "Action"
+    ],
+    "note": "Playable. Belly Slide; hand-made 7-bone rig"
+  },
+  {
+    "file": "characters/elephant.glb",
+    "name": "Elephant",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_elephant_meshy.py",
+    "raw": "elephant_walk.glb, elephant_run.glb",
+    "reference": "char-elephant.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Playable after rescue. Charge"
+  },
+  {
+    "file": "characters/cheetah.glb",
+    "name": "Cheetah",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_cheetah_meshy.py",
+    "raw": "cheetah_walk.glb, cheetah_run.glb",
+    "reference": "char-cheetah.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Modelled, not in the game yet. Sprint"
+  },
+  {
+    "file": "characters/chameleon.glb",
+    "name": "Chameleon",
+    "group": "playable",
+    "status": "keep",
+    "source": "characters/animate_chameleon_meshy.py",
+    "raw": "chameleon_walk.glb, chameleon_run.glb",
+    "reference": "char-chameleon.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Modelled, not in the game yet. Camo"
+  },
+  {
+    "file": "characters/zookeeper.glb",
+    "name": "Zookeeper Male 1",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-male.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ]
+  },
+  {
+    "file": "characters/zookeeper_male_2.glb",
+    "name": "Zookeeper Male 2",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-male-2.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_male_3.glb",
+    "name": "Zookeeper Male 3",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-male-3.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_male_4.glb",
+    "name": "Zookeeper Male 4",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_male_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-male-4.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_female.glb",
+    "name": "Zookeeper Female 1",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-female.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_female_2.glb",
+    "name": "Zookeeper Female 2",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_2_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-female-2.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_female_3.glb",
+    "name": "Zookeeper Female 3",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_3_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-female-3.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/zookeeper_female_4.glb",
+    "name": "Zookeeper Female 4",
+    "group": "keeper",
+    "status": "keep",
+    "source": "characters/build_keepers.py",
+    "raw": "zookeeper_female_4_t3.glb, zookeeper_walk.glb, zookeeper_run.glb",
+    "reference": "char-zookeeper-female-4.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Curious",
+      "NetSwing",
+      "HoldNet",
+      "Slip",
+      "Dizzy",
+      "GetUp",
+      "Stagger"
+    ],
+    "note": "Uses Male 1's skeleton; hands and motions fitted to this keeper"
+  },
+  {
+    "file": "characters/giraffe.glb",
+    "name": "Giraffe",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "giraffe_walk.glb, giraffe_run.glb",
+    "reference": "char-giraffe.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/flamingo.glb",
+    "name": "Flamingo",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_flamingo_t3.py",
+    "raw": "flamingo_t3.glb",
+    "reference": "char-flamingo.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/lion.glb",
+    "name": "Lion",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "lion_walk.glb, lion_run.glb",
+    "reference": "char-lion.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/panda.glb",
+    "name": "Giant Panda",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "panda_walk.glb, panda_run.glb",
+    "reference": "char-panda.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "characters/otter.glb",
+    "name": "Otter",
+    "group": "exhibit",
+    "status": "keep",
+    "source": "characters/animate_exhibits_meshy.py",
+    "raw": "otter_walk.glb, otter_run.glb",
+    "reference": "char-otter.jpg",
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run",
+      "Action",
+      "Float",
+      "Swim"
+    ],
+    "note": "Action is a cheer"
+  },
+  {
+    "file": "courtyard/fountain.glb",
+    "name": "Fountain",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "fountain_dry_t3.glb",
+    "reference": "prop-1-fountain.jpg",
+    "note": "Dry version, processed by hand (no script). Water is added by the game. Largest prop file; slim it down in Phase 4"
+  },
+  {
+    "file": "courtyard/bridge.glb",
+    "name": "Arched Bridge",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "bridge_t3.glb",
+    "reference": "prop-2-bridge.jpg"
+  },
+  {
+    "file": "courtyard/bench.glb",
+    "name": "Park Bench",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "bench_t3.glb",
+    "reference": "prop-3-bench.jpg"
+  },
+  {
+    "file": "courtyard/lamp.glb",
+    "name": "Victorian Lamp",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_hero_props_t3.py",
+    "raw": "lamp_t3.glb",
+    "reference": "prop-4-lamp.jpg"
+  },
+  {
+    "file": "courtyard/tree_oak.glb",
+    "name": "Storybook Oak Tree",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "tree_oak_t3.glb",
+    "reference": "foliage-1-oak-tree.jpg",
+    "note": "Needs 2 more variants in Phase 3"
+  },
+  {
+    "file": "courtyard/bush_round.glb",
+    "name": "Leafy Round Bush",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "bush_round_t3.glb",
+    "reference": "foliage-2-round-bush.jpg",
+    "note": "Needs variants in Phase 3"
+  },
+  {
+    "file": "courtyard/bush_flowering.glb",
+    "name": "Flowering Bush",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "bush_flowering_t3.glb",
+    "reference": "foliage-3-flowering-bush.jpg",
+    "note": "Needs variants in Phase 3"
+  },
+  {
+    "file": "courtyard/pond_rocks.glb",
+    "name": "Pond Rocks & Reeds",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/process_foliage_t3.py",
+    "raw": "pond_rocks_t3.glb",
+    "reference": "foliage-4-pond-rocks-cattails.jpg"
+  },
+  {
+    "file": "courtyard/golden_key.glb",
+    "name": "Golden Key",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/build_courtyard_assets.py"
+  },
+  {
+    "file": "courtyard/banana_peel.glb",
+    "name": "Banana Peel",
+    "group": "courtyard",
+    "status": "keep",
+    "source": "courtyard/build_courtyard_assets.py"
+  },
+  {
+    "file": "courtyard/gate_pillar.glb",
+    "name": "Gate Pillar",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Bricks read as blocks, not brickwork"
+  },
+  {
+    "file": "courtyard/gate_leaf.glb",
+    "name": "Gate Leaf",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Concept gate has scrollwork and an arched top"
+  },
+  {
+    "file": "courtyard/flower_barrel.glb",
+    "name": "Flower Barrel",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Flowers and foliage are plain blobs"
+  },
+  {
+    "file": "courtyard/hay_feeder.glb",
+    "name": "Hay Feeder",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_courtyard_assets.py",
+    "note": "Hay is a plain blob"
+  },
+  {
+    "file": "courtyard/flower_bed.glb",
+    "name": "Stone Flowerbed",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "Too sparse next to the concept"
+  },
+  {
+    "file": "courtyard/boardwalk_exhibit.glb",
+    "name": "Boardwalk & Exhibit",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "One fixed piece tied to the old layout; becomes snap-together parts"
+  },
+  {
+    "file": "courtyard/pond_basin.glb",
+    "name": "Sunken Pond Basin",
+    "group": "courtyard",
+    "status": "rebuild",
+    "source": "courtyard/build_storybook_park_kit.py",
+    "note": "Tied to the old layout; becomes part of the level ground"
+  },
+  {
+    "file": "coast/lighthouse.glb",
+    "name": "Lighthouse",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/crag.glb",
+    "name": "Lighthouse rock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Follows the outline in the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/net.glb",
+    "name": "Climbing net",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lever_base.glb",
+    "name": "Lever base",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lever_arm.glb",
+    "name": "Lever arm",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/dock.glb",
+    "name": "Dock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Stretched to fit each dock"
+  },
+  {
+    "file": "coast/plank.glb",
+    "name": "Plank",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Boardwalk, bridge, seats, door"
+  },
+  {
+    "file": "coast/post.glb",
+    "name": "Rope post",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Fences and boardwalk"
+  },
+  {
+    "file": "coast/boat.glb",
+    "name": "Rowing boat",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/buoy.glb",
+    "name": "Buoy",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/lifebuoy.glb",
+    "name": "Lifebuoy",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_a.glb",
+    "name": "Rock, wide",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_b.glb",
+    "name": "Rock, tall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/rock_c.glb",
+    "name": "Rock, small",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Also pebbles"
+  },
+  {
+    "file": "coast/grass.glb",
+    "name": "Grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/marram.glb",
+    "name": "Beach grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/thrift.glb",
+    "name": "Sea pinks",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/starfish.glb",
+    "name": "Starfish",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/shell.glb",
+    "name": "Shell",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_ledges.glb",
+    "name": "Penguins: ice ledges",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Follows the steps in the layout file; rebuild if those change"
+  },
+  {
+    "file": "coast/ice_rock_a.glb",
+    "name": "Penguins: ice rock, wide",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_rock_b.glb",
+    "name": "Penguins: ice rock, tall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_rock.glb",
+    "name": "Penguins: snowy rock",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_slab_a.glb",
+    "name": "Penguins: ice plate 1",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Pool edge and floating"
+  },
+  {
+    "file": "coast/ice_slab_b.glb",
+    "name": "Penguins: ice plate 2",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/ice_slab_c.glb",
+    "name": "Penguins: ice plate 3",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_drift.glb",
+    "name": "Snow drift",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/snow_cap.glb",
+    "name": "Snow on a wall stone",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/penguin_den.glb",
+    "name": "Penguins: den",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/fish_bucket.glb",
+    "name": "Fish bucket",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py"
+  },
+  {
+    "file": "coast/penguin_sign.glb",
+    "name": "Penguin sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_coast_kit.py",
+    "note": "Picture only, no words"
+  },
+  {
+    "file": "coast/puffin_cliff.glb",
+    "name": "Cove: puffin cliff",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "Follows the cliff in the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/sea_ice.glb",
+    "name": "Cove: floating ice bridge",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "Follows the layout file; rebuild if that changes"
+  },
+  {
+    "file": "coast/flat_rock_a.glb",
+    "name": "Cove: flat rock 1",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/flat_rock_b.glb",
+    "name": "Cove: flat rock 2",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/puffin.glb",
+    "name": "Puffin, standing",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "No skeleton; the game moves it"
+  },
+  {
+    "file": "coast/puffin_fly.glb",
+    "name": "Puffin, flying and diving",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/sea_lion.glb",
+    "name": "Sea lion, sitting up",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py",
+    "note": "No skeleton; the game moves it"
+  },
+  {
+    "file": "coast/sea_lion_rest.glb",
+    "name": "Sea lion, asleep",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/sea_lion_swim.glb",
+    "name": "Sea lion, swimming",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_cove_kit.py"
+  },
+  {
+    "file": "coast/spruce_tall.glb",
+    "name": "Tall spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_wide.glb",
+    "name": "Broad blue spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_young.glb",
+    "name": "Young spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/spruce_snow.glb",
+    "name": "Snowy spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "Near the penguins and on the hills outside"
+  },
+  {
+    "file": "coast/spruce_snow_young.glb",
+    "name": "Young snowy spruce",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/pine_bent.glb",
+    "name": "Pine bent by the sea wind",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "Harbour and cliff"
+  },
+  {
+    "file": "coast/pine_upright.glb",
+    "name": "Scots pine",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/birch_a.glb",
+    "name": "Birch, three stems",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py",
+    "note": "By the otters"
+  },
+  {
+    "file": "coast/birch_b.glb",
+    "name": "Birch, two stems",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/juniper.glb",
+    "name": "Juniper",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/heather.glb",
+    "name": "Heather",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/fern.glb",
+    "name": "Fern",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/cotton_grass.glb",
+    "name": "Cotton grass",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/arctic_poppy.glb",
+    "name": "Arctic poppies",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/reeds.glb",
+    "name": "Reeds",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/moss_rock_a.glb",
+    "name": "Mossy boulder A",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/moss_rock_b.glb",
+    "name": "Mossy boulder B",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/driftwood.glb",
+    "name": "Driftwood",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_flora_kit.py"
+  },
+  {
+    "file": "coast/house_cafe.glb",
+    "name": "Café",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py",
+    "note": "Sizes come from the layout file"
+  },
+  {
+    "file": "coast/house_shop.glb",
+    "name": "Toy shop",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/house_keepers.glb",
+    "name": "Keepers' hut",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/house_kiosk.glb",
+    "name": "Ice-cream kiosk",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/gate_arch.glb",
+    "name": "Park gateway",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/gate_leaf.glb",
+    "name": "Gate leaf",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py",
+    "note": "Also the penguins' gate, scaled down"
+  },
+  {
+    "file": "coast/outer_wall.glb",
+    "name": "Outer wall",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/outer_pillar.glb",
+    "name": "Outer wall pillar",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {"file": "coast/ice_wall.glb", "name": "Penguins: wall of ice blocks", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/willow_fence.glb", "name": "Otters: woven willow fence", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/rope_rail.glb", "name": "Cove: sea wall with rope rail", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/lobster_pots.glb", "name": "Lobster pots", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/boat_planter.glb", "name": "Old boat full of flowers", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/anchor.glb", "name": "Anchor", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/coast_map.glb", "name": "Park map", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/cocoa_cart.glb", "name": "Cocoa cart", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/harbour_bench.glb", "name": "Harbour bench", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/barrel_bin.glb", "name": "Barrel bin", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {"file": "coast/harbour_fountain.glb", "name": "Drinking fountain", "group": "coast", "status": "keep", "source": "coast/build_coast_zoo.py"},
+  {
+    "file": "coast/lamp.glb",
+    "name": "Lamp post",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/table.glb",
+    "name": "Table with stump seats",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/otter_sign.glb",
+    "name": "Otter sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/puffin_sign.glb",
+    "name": "Puffin sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/sealion_sign.glb",
+    "name": "Sea lion sign",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/waterfall_rocks.glb",
+    "name": "Waterfall rocks",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/otter_holt.glb",
+    "name": "Otter holt",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {
+    "file": "coast/mossy_log.glb",
+    "name": "Mossy log",
+    "group": "coast",
+    "status": "keep",
+    "source": "coast/build_park_kit.py"
+  },
+  {"file": "jungle/bamboo_tall.glb", "name": "Tall bamboo", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/bamboo_old.glb", "name": "Old green bamboo", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/bamboo_gold.glb", "name": "Golden bamboo", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/bamboo_slim.glb", "name": "Slim bamboo", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/bamboo_young.glb", "name": "Young bamboo", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/bamboo_shoots.glb", "name": "Bamboo shoots", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/fig_tree.glb", "name": "Great fig", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/maple_a.glb", "name": "Red maple A", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/maple_b.glb", "name": "Red maple B", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/banana_plant.glb", "name": "Banana plant", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/tree_fern.glb", "name": "Tree fern", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/taro.glb", "name": "Elephant ears", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/ginger.glb", "name": "Torch ginger", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/azalea_pink.glb", "name": "Pink azalea", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/azalea_white.glb", "name": "White azalea", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/orchid.glb", "name": "Orchids", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/fallen_leaves.glb", "name": "Fallen leaves", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/lotus.glb", "name": "Lotus", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/jungle_rock_a.glb", "name": "Mossy rock, wide", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/jungle_rock_b.glb", "name": "Mossy rock, tall", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_flora.py"},
+  {"file": "jungle/pagoda.glb", "name": "Pagoda", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/pagoda_rock.glb", "name": "Pagoda terrace", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py", "note": "Follows the outline in the layout file; rebuild if that changes"},
+  {"file": "jungle/tree_stump.glb", "name": "Tree-stump lookout", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py", "note": "Follows the outline in the layout file; rebuild if that changes"},
+  {"file": "jungle/stump_branch.glb", "name": "Lookout's living branch", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/bridge_tread.glb", "name": "Bridge tread", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py", "note": "Stretched to the width of the bridge"},
+  {"file": "jungle/bridge_post.glb", "name": "Red post", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/paper_lantern.glb", "name": "Paper lantern", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/stone_lantern.glb", "name": "Stone lantern", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/sunken_wall.glb", "name": "Red pandas: sunken wall", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/moat_kerb.glb", "name": "Rhinos: moat kerb", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/handrail.glb", "name": "Visitors' handrail", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/cable_post.glb", "name": "Rhinos: post and steel cable", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/pole_fence.glb", "name": "Monkey's pole fence", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/hoop_fence.glb", "name": "Peacocks: bamboo hoops", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/hedge.glb", "name": "Pandas: clipped hedge", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/flower_hedge.glb", "name": "Peacocks: flower border", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/snack_cart.glb", "name": "Snack cart", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/map_board.glb", "name": "Park map", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/planter.glb", "name": "Glazed planter", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/bin.glb", "name": "Litter bin", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/drinking_fountain.glb", "name": "Drinking fountain", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/viewer.glb", "name": "Viewer", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/pushchair.glb", "name": "Pushchair", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_zoo.py"},
+  {"file": "jungle/home_gate.glb", "name": "Monkey's gate", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/garden_wall.glb", "name": "Garden wall", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/garden_pillar.glb", "name": "Garden wall pillar", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/jungle_gate.glb", "name": "Great gateway", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/jungle_leaf.glb", "name": "Great gate leaf", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/tea_house.glb", "name": "Tea house", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py", "note": "Size comes from the layout file"},
+  {"file": "jungle/panda_sign.glb", "name": "Panda sign", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/redpanda_sign.glb", "name": "Red panda sign", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/peacock_sign.glb", "name": "Peacock sign", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/rhino_sign.glb", "name": "Rhino sign", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/panda_frame.glb", "name": "Pandas: climbing frame", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/climbing_tree.glb", "name": "Red pandas: climbing tree", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/monkey_frame.glb", "name": "Monkey: climbing frame", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/bamboo_bench.glb", "name": "Bamboo bench", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/hay.glb", "name": "Rhinos: hay", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/rubbing_post.glb", "name": "Rhinos: rubbing post", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_kit.py"},
+  {"file": "jungle/red_panda.glb", "name": "Red panda", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_animals.py", "clips": ["Idle", "Walk", "Action"]},
+  {"file": "jungle/peacock_fan.glb", "name": "Peacock, tail open", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_animals.py", "clips": ["Idle", "Walk", "Action"]},
+  {"file": "jungle/peacock.glb", "name": "Peacock, tail folded", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_animals.py", "clips": ["Idle", "Walk", "Action"]},
+  {"file": "jungle/peahen.glb", "name": "Peahen", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_animals.py", "clips": ["Idle", "Walk", "Action"], "note": "Small ones are the chicks"},
+  {"file": "jungle/rhino.glb", "name": "Rhino", "group": "jungle", "status": "keep", "source": "jungle/build_jungle_animals.py", "clips": ["Idle", "Walk", "Action"]}
+]

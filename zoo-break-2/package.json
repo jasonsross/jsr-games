@@ -1,0 +1,26 @@
+{
+  "name": "zoo-break-2",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "playtest": "node tools/playtest.mjs",
+    "assets": "node tools/check-assets.mjs",
+    "rebuild": "node tools/rebuild.mjs",
+    "pack": "node tools/pack/pack.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@fontsource/grandstander": "^6.0.2",
+    "@types/three": "^0.174.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "vitest": "^5.1.2"
+  }
+}

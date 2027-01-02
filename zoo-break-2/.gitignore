@@ -1,0 +1,7 @@
+node_modules/
+dist/
+art/raw/
+art/_bakes/
+art/_previews/
+**/__pycache__/
+*.pyc

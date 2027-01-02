@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- Any level by name, in plain shapes until it has its finished art: level.html?level=test-park -->
+  <title>Zoo Break 2</title>
+  <meta name="theme-color" content="#5d9148" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./app.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <style>html, body { background: #5d9148; }</style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <div id="curtain" class="curtain visible">
+      <img id="place" alt="" />
+      <h1></h1>
+      <div class="bar"><div id="loader-fill"></div></div>
+      <p class="subtitle"></p>
+    </div>
+  </div>
+  <script type="module" src="/src/level/main.ts"></script>
+</body>
+</html>

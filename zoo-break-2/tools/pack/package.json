@@ -1,0 +1,14 @@
+{
+  "name": "zoo-break-2-pack",
+  "private": true,
+  "type": "module",
+  "description": "What tools/pack/pack.mjs needs. Kept apart so that building the game doesn't install it.",
+  "dependencies": {
+    "@gltf-transform/core": "^4.0.0",
+    "@gltf-transform/extensions": "^4.0.0",
+    "@gltf-transform/functions": "^4.0.0",
+    "ktx2-encoder": "0.6.0",
+    "meshoptimizer": "^1.0.0",
+    "sharp": "^0.34.0"
+  }
+}
